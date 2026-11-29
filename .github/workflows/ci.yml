@@ -1,0 +1,81 @@
+# Runs on every push and pull request: type checks for the API, website and app,
+# then the API tests against a fresh PostgreSQL database (migrations + demo data).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    name: Type check (API, website, app)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4   # version from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @unret/shared build
+      - run: npx prisma generate
+        working-directory: apps/api
+      - name: API
+        run: npx tsc --noEmit -p tsconfig.json
+        working-directory: apps/api
+      - name: Website
+        run: npx tsc --noEmit
+        working-directory: apps/web
+      - name: App
+        run: npx tsc --noEmit
+        working-directory: apps/mobile
+
+  api-tests:
+    name: API tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: unret
+          POSTGRES_PASSWORD: unret
+          POSTGRES_DB: unret
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U unret" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+    env:
+      DATABASE_URL: postgresql://unret:unret@localhost:5432/unret?schema=public
+      REDIS_URL: redis://localhost:6379
+      # Test-only values; never real secrets.
+      JWT_ACCESS_SECRET: ci-access-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret
+      FILE_SIGNING_SECRET: ci-file-secret
+      STORAGE_DIR: /tmp/unret-uploads
+      PAYMENT_PROVIDER: mock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4   # version from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @unret/shared build
+      - name: Database (migrations + demo data)
+        working-directory: apps/api
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx ts-node prisma/seed.ts
+      - name: Tests
+        working-directory: apps/api
+        run: npx jest --runInBand --ci

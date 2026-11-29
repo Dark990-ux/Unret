@@ -40,7 +40,11 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     JwtModule.register({ global: true }),
-    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+      // Automated tests sign in many times a minute; the switch only works in test mode.
+      skipIf: () => process.env.NODE_ENV === 'test' && process.env.THROTTLE_DISABLED === 'true',
+    }),
     ScheduleModule.forRoot(),
     PrismaModule,
     AuditModule,
