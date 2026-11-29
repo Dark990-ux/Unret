@@ -74,6 +74,9 @@ export default function ProfileEditor() {
 
   return (
     <Screen onRefresh={() => { refresh(); }} refreshing={refreshing}>
+      {/* Not in public search yet: say why, so nobody wonders where their customers went. */}
+      {p.visibility === 'LIMITED' && <Alert tone="amber">{t('Customers cannot find you in search yet. You still receive matching requests. Complete the items below to appear in search.')}</Alert>}
+      {p.visibility === 'HIDDEN' && <Alert>{t('Your profile is hidden: you do not receive requests and nobody can find you. Complete the required items below.')}</Alert>}
       {/* How complete the profile is, and what is still missing. */}
       {c && c.percent < 100 && (
         <Card>

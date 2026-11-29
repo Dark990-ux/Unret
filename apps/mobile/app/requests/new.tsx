@@ -15,7 +15,7 @@ import { CITIES } from '@unret/shared';
 export default function NewRequest() {
   const { t, intl } = useT();
   const { me } = useAuth();
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{ category?: string; professionalId?: string; professionalName?: string }>();
   const { flat } = useCategories();
   const [f, setF] = useState({ categoryId: params.category ?? '', title: '', description: '', serviceMode: 'ON_SITE', city: me?.city ?? '', lat: undefined as number | undefined, lng: undefined as number | undefined, addressText: me?.addressText ?? '', budgetMax: '', urgency: 'NORMAL', timeWindow: '' });
   // When the customer is available for the work
@@ -41,6 +41,8 @@ export default function NewRequest() {
         city: remote ? undefined : f.city, lat: remote ? undefined : f.lat, lng: remote ? undefined : f.lng, addressText: remote ? undefined : f.addressText || undefined,
         availabilityMode: when, availableWeekdays: when === 'weekdays' ? days : undefined, availableDates: when === 'dates' ? dates.map(ymd) : undefined, preferredTimeWindow: f.timeWindow || undefined, budgetMaxMinor: majorToMinor(f.budgetMax), urgency: f.urgency,
         attachmentKeys: files.map((x) => x.key), publish, paymentMethod: payment ?? undefined,
+        // Opened from a professional's profile: the request goes to that professional only.
+        professionalId: params.professionalId || undefined,
       } });
       router.replace(`/requests/${r.id}`);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -48,7 +50,9 @@ export default function NewRequest() {
 
   return (
     <Screen>
-      <Text variant="small">{t('Free and without obligation. Matching professionals will send you offers.')}</Text>
+      {params.professionalId ? (
+        <Alert tone="blue">✦ {t('This request goes only to {name}. They will reply with an offer.', { name: params.professionalName || t('this professional') })}</Alert>
+      ) : <Text variant="small">{t('Free and without obligation. Matching professionals will send you offers.')}</Text>}
       <Card>
         <Text variant="h2">1. {t('What do you need?')}</Text>
         <Field label={t('Service')} required><CategorySelect value={f.categoryId} onChange={(categoryId) => setF({ ...f, categoryId, serviceMode: 'ON_SITE' })} /></Field>
