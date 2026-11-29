@@ -1,16 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCategories } from '@/components/domain';
 import { hero, useTheme } from '@/components/theme';
-import { Badge, Button, Card, Loader, Row, Screen, Section, StatusBadge, Text } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Loader, Row, Screen, Section, Text } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
-import { InboxCard } from '@/components/cards';
 import { api } from '@/lib/api';
-import { dateTime, money, timeAgo } from '@/lib/format';
+import { money, timeAgo } from '@/lib/format';
 import { useRealtime } from '@/lib/realtime';
 import { jobNeedsMe, requestHasOffersToChoose } from '@/lib/work';
 
@@ -114,30 +113,58 @@ function ProHome() {
   const { t, intl } = useT();
   const th = useTheme();
   const pro = useApi<any>('/professionals/me');
-  const inbox = useApi<{ items: any[]; total: number }>('/requests/inbox', { filter: 'new', pageSize: 50 });
+  const dash = useApi<any>('/professionals/me/dashboard');
   const plan = useApi<any>('/subscriptions/summary');
-  const jobs = useApi<{ items: any[] }>('/jobs', { as: 'professional', filter: 'active', pageSize: 50 });
-  const offers = useApi<any[]>('/offers/mine');
   const [accepting, setAccepting] = useState<boolean | null>(null);
-  useRealtime('notification', () => { inbox.reload(); jobs.reload(); offers.reload(); });
+  const [reply, setReply] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useRealtime('notification', () => dash.reload());
   if (!pro.data) return <Loader />;
   const p = pro.data;
+  const d = dash.data;
   const on = accepting ?? p.acceptingRequests;
   const toggle = async () => {
     const v = !on; setAccepting(v);
     try { await api('/availability/me/settings', { method: 'PUT', body: { acceptingRequests: v } }); } catch { setAccepting(!v); }
   };
+  const flash = (x: string) => { setNote(x); setTimeout(() => setNote(null), 2500); };
+  const share = async () => {
+    const url = `${process.env.EXPO_PUBLIC_WEB_URL || 'https://unret.ro'}/pros/${p.id}`;
+    const message = t('{name} on UNRET: {url}', { name: p.displayName, url });
+    try { await Share.share({ message, url, title: p.displayName }); }
+    catch { try { await (globalThis as any).navigator.clipboard.writeText(url); flash(t('Link to your profile copied')); } catch { flash(url); } }
+  };
+  const sendReply = async () => {
+    if (!d?.latestReview || !reply?.trim()) return;
+    setBusy(true);
+    try { await api(`/reviews/${d.latestReview.id}/respond`, { body: { response: reply.trim() } }); setReply(null); dash.reload(); flash(t('Your reply is published.')); }
+    catch (e) { flash((e as Error).message); } finally { setBusy(false); }
+  };
+  const time = (x: string) => new Date(x).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit', timeZone: d?.timezone });
+  const dayName = (ymd: string, style: 'short' | 'long' = 'short') => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(intl, { weekday: style, timeZone: 'UTC' });
+  const e = d?.earnings;
+  const maxMonth = Math.max(1, ...(e?.months ?? []).map((m: any) => m.minor));
+  const change = e && e.lastMonthMinor > 0 ? Math.round(((e.thisMonthMinor - e.lastMonthMinor) / e.lastMonthMinor) * 100) : null;
 
-  // Jobs "on the roll": what needs me first, then work in progress, then the next visits.
-  const all = jobs.data?.items ?? [];
-  const start = (j: any) => (j.scheduledStartAt ? new Date(j.scheduledStartAt).getTime() : Infinity);
-  const rank = (j: any) => (jobNeedsMe(j, 'professional') ? 0 : j.status === 'IN_PROGRESS' ? 1 : j.scheduledStartAt ? 2 : 3);
-  const roll = [...all].sort((a, b) => rank(a) - rank(b) || start(a) - start(b));
-  const next = all.filter((j) => j.scheduledStartAt && start(j) > Date.now() - 2 * 3600e3).sort((a, b) => start(a) - start(b))[0];
-  const waiting = (offers.data ?? []).filter((o) => ['PENDING', 'MODIFICATION_REQUESTED'].includes(o.status) && o.request?.status !== 'CANCELLED')
-    .sort((a, b) => (a.status === 'MODIFICATION_REQUESTED' ? 0 : 1) - (b.status === 'MODIFICATION_REQUESTED' ? 0 : 1));
-  const limitReached = plan.data?.remainingToday === 0;
-  const refresh = () => { pro.refresh(); inbox.refresh(); jobs.refresh(); offers.refresh(); plan.refresh(); };
+  // Tips that actually apply to this professional (at most 3).
+  const tips: { icon: string; text: string; go: () => void }[] = [];
+  if (!on) tips.push({ icon: '⏸', text: t('New requests are paused. Turn them on at the top when you are ready for work.'), go: toggle });
+  for (const c of (p.completeness?.checks ?? []).filter((x: any) => !x.done)) tips.push({ icon: '✏️', text: t('Add to your profile: {item}', { item: t(c.label) }), go: () => router.push('/pro/profile') });
+  if ((p.portfolio?.length ?? 0) < 3) tips.push({ icon: '📷', text: t('Profiles with at least 3 photos of real work get more requests.'), go: () => router.push('/pro/profile') });
+  if (d?.performance.avgResponseMinutes > 120) tips.push({ icon: '⚡', text: t('Reply faster: customers often choose one of the first offers.'), go: () => router.push('/(tabs)/requests') });
+  if (d?.offers30d.sent >= 5 && d.offers30d.winRate < 25) tips.push({ icon: '💬', text: t('Few of your offers are accepted. Add more details and a clear price to stand out.'), go: () => router.push('/(tabs)/requests') });
+  if (plan.data?.missedToday > 0) tips.push({ icon: '📈', text: t('{n} more requests matched you today, but your plan limit was reached.', { n: plan.data.missedToday }), go: () => router.push('/pro/plans') });
+  if (d?.latestReview && !d.latestReview.answered) tips.push({ icon: '⭐', text: t('Reply to {name}’s review: it shows customers you care.', { name: d.latestReview.customerName }), go: () => setReply('') });
+
+  const actions: [string, string, () => void][] = [
+    ['📅', t('Calendar'), () => router.push('/pro/availability')],
+    ['✏️', t('Edit profile'), () => router.push('/pro/profile')],
+    ['📷', t('Add work photo'), () => router.push('/pro/profile')],
+    ['🔗', t('Share profile'), share],
+    ['🏦', t('Payouts'), () => router.push('/pro/payout')],
+    ['👁', t('My public page'), () => router.push(`/pros/${p.id}`)],
+  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: th.bg }}>
@@ -150,85 +177,122 @@ function ProHome() {
           <Text style={{ color: hero.text, fontWeight: '700', fontSize: 13 }}>{on ? t('Accepting new requests') : t('Paused — tap to resume')}</Text>
         </Pressable>
       </Header>
-      <Screen onRefresh={refresh} refreshing={pro.refreshing}>
-        {/* At a glance */}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {([
-            [String(inbox.data?.total ?? '—'), t('new requests'), () => router.push('/(tabs)/requests')],
-            [String(all.length), t('active jobs'), () => router.push('/(tabs)/jobs')],
-            [String(waiting.length), t('offers waiting'), null],
-            [p.ratingCount ? `★ ${p.ratingAvg.toFixed(1)}` : '—', t('{n} reviews', { n: p.ratingCount }), () => router.push(`/pros/${p.id}`)],
-          ] as const).map(([v, l, go]) => (
-            <Pressable key={l} onPress={go ?? undefined} disabled={!go} accessibilityRole={go ? 'button' : undefined}
-              style={{ flex: 1, backgroundColor: th.card, borderRadius: 14, borderWidth: 1, borderColor: th.line, paddingVertical: 10, paddingHorizontal: 4, alignItems: 'center', gap: 2 }}>
-              <Text variant="h2" numberOfLines={1}>{v}</Text>
-              <Text variant="small" numberOfLines={2} style={{ textAlign: 'center', fontSize: 11 }}>{l}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {limitReached && (
-          <Card onPress={() => router.push('/pro/plans')}>
-            <Text variant="label">📈 {t('You reached today’s limit of new requests')}</Text>
-            <Text variant="small">{t('More requests matched you, but your plan stops at {n} per day. See plans in Account.', { n: plan.data.requestsPerDay })}</Text>
-          </Card>
-        )}
-
-        {p.visibility !== 'PUBLIC' && (
-          <Card>
-            <Row style={{ justifyContent: 'space-between' }}><Text variant="h2">{t('Complete your profile ({n}%)', { n: p.completeness.percent })}</Text><StatusBadge status={p.visibility} /></Row>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: th.sunk, overflow: 'hidden' }}><View style={{ width: `${p.completeness.percent}%`, height: 6, backgroundColor: th.brand }} /></View>
-            {p.completeness.checks.filter((c: any) => !c.done).map((c: any) => <Text key={c.key} variant="small">○ {t(c.label)}{c.essential ? ` (${t('Required')})` : ''}</Text>)}
-            <Button small title={`✏️ ${t('Complete my profile')}`} onPress={() => router.push('/pro/profile')} />
-          </Card>
-        )}
-
-        {next && (
-          <Pressable onPress={() => router.push(`/jobs/${next.id}`)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 12, backgroundColor: th.brandSoft, borderRadius: 16, padding: 14, alignItems: 'center' }}>
-            <View style={{ width: 58, alignItems: 'center', backgroundColor: th.card, borderRadius: 12, paddingVertical: 6 }}>
-              <Text variant="small" style={{ color: th.brand, fontWeight: '700' }}>{new Date(next.scheduledStartAt).toLocaleDateString(intl, { month: 'short' }).toUpperCase()}</Text>
-              <Text style={{ fontSize: 22, fontWeight: '800', color: th.text }}>{new Date(next.scheduledStartAt).getDate()}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="small" style={{ color: th.brand, fontWeight: '700' }}>{t('Next appointment')}</Text>
-              <Text variant="label" numberOfLines={1}>{next.title}</Text>
-              <Text variant="small" numberOfLines={1}>🕒 {new Date(next.scheduledStartAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })} · {next.customerName}{next.city ? ` · ${next.city}` : ''}</Text>
-            </View>
-            <Text style={{ color: th.brand, fontSize: 20 }}>›</Text>
-          </Pressable>
-        )}
-
-        <Section title={t('New requests for you')} action={inbox.data?.total ? <Text color={th.brand} onPress={() => router.push('/(tabs)/requests')}>{t('See all ({n})', { n: inbox.data.total })}</Text> : undefined}>
-          {inbox.loading ? <Loader /> : !inbox.data?.items.length
-            ? <Card><Text variant="small">{on ? t('No new requests right now. We notify you as soon as a matching request is posted.') : t('New requests are paused. Turn them on at the top to receive requests again.')}</Text></Card>
-            : inbox.data.items.slice(0, 3).map((r) => <InboxCard key={r.requestId} r={r} />)}
-        </Section>
-
-        <Section title={t('On the roll')} action={all.length ? <Text color={th.brand} onPress={() => router.push('/(tabs)/jobs')}>{t('See all ({n})', { n: all.length })}</Text> : undefined}>
-          {!roll.length ? <Card><Text variant="small">{t('No active jobs. When a customer accepts your offer, the job appears here.')}</Text></Card> : roll.slice(0, 4).map((j) => (
-            <Card key={j.id} onPress={() => router.push(`/jobs/${j.id}`)}>
-              <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}><Text variant="label" numberOfLines={1} style={{ flex: 1 }}>{j.title}</Text><StatusBadge status={j.status} /></Row>
-              <Text variant="small">{j.customerName} · {money(j.agreedPriceMinor, j.currency, intl)} · {j.scheduledStartAt ? dateTime(j.scheduledStartAt, intl) : t('Not scheduled yet')}</Text>
-              {jobNeedsMe(j, 'professional') && <Badge tone="violet">{j.paymentActionForMe ? t('Confirm the payment') : j.awaitingMyConfirmation ? t('Mark the work as done') : t('Needs your action')}</Badge>}
+      <Screen onRefresh={() => { pro.refresh(); dash.refresh(); plan.refresh(); }} refreshing={pro.refreshing || dash.refreshing}>
+        {note && <Alert tone="blue">{note}</Alert>}
+        {!d ? <Loader /> : (
+          <>
+            {/* Today + the week */}
+            <Card>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <View>
+                  <Text variant="small" style={{ color: th.brand, fontWeight: '700' }}>{t('Today')}</Text>
+                  <Text variant="h2">{new Date(`${d.today}T12:00:00Z`).toLocaleDateString(intl, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</Text>
+                </View>
+                <Text style={{ fontSize: 28 }}>{d.todayVisits.length ? '🧰' : '☕'}</Text>
+              </Row>
+              {d.todayVisits.length ? d.todayVisits.map((v: any) => (
+                <Pressable key={v.id} onPress={() => router.push(`/jobs/${v.id}`)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}>
+                  <View style={{ width: 54, alignItems: 'center', backgroundColor: th.brandSoft, borderRadius: 10, paddingVertical: 6 }}><Text variant="label" style={{ color: th.brand }}>{time(v.startsAt)}</Text></View>
+                  <View style={{ flex: 1 }}><Text variant="label" numberOfLines={1}>{v.title}</Text><Text variant="small" numberOfLines={1}>{v.customerName}{v.city ? ` · ${v.city}` : ''}</Text></View>
+                  <Text style={{ color: th.brand, fontSize: 18 }}>›</Text>
+                </Pressable>
+              )) : (
+                <Text variant="small">{d.nextVisit ? t('No visits today. Next: {day} at {time}, {title}', { day: dayName(d.nextVisit.day, 'long'), time: time(d.nextVisit.startsAt), title: d.nextVisit.title }) : t('No visits planned. A free day to send offers!')}</Text>
+              )}
+              <Pressable onPress={() => router.push('/pro/availability')} accessibilityRole="button" accessibilityLabel={t('Calendar')} style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
+                {d.week.map((w: any, i: number) => (
+                  <View key={w.day} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: i === 0 ? th.brand : th.sunk, gap: 2 }}>
+                    <Text style={{ fontSize: 11, color: i === 0 ? th.onBrand : th.muted }}>{dayName(w.day).slice(0, 2)}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '700', color: i === 0 ? th.onBrand : th.text }}>{Number(w.day.slice(8))}</Text>
+                    <View style={{ flexDirection: 'row', gap: 2, height: 6 }}>{Array.from({ length: Math.min(w.visits, 3) }).map((_, k) => <View key={k} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: i === 0 ? th.sun : th.brand }} />)}</View>
+                  </View>
+                ))}
+              </Pressable>
             </Card>
-          ))}
-        </Section>
 
-        <Section title={t('Your offers')}>
-          {!waiting.length ? <Card><Text variant="small">{t('Offers you send appear here until the customer answers.')}</Text></Card> : (
-            <>
-            {waiting.slice(0, 3).map((o) => (
-                <Card key={o.id} onPress={() => router.push(`/pro/requests/${o.request.id}`)}>
-                  <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-                    <Text variant="label" numberOfLines={1} style={{ flex: 1 }}>{o.request.title}</Text>
-                    {o.status === 'MODIFICATION_REQUESTED' ? <Badge tone="amber">{t('Changes requested')}</Badge> : <Badge tone="blue">{t('Waiting for the customer')}</Badge>}
-                  </Row>
-                  <Text variant="small">{o.latest ? money(o.latest.priceMinor, o.latest.currency ?? 'RON', intl) : ''}{o.request.city ? ` · ${o.request.city}` : ''} · {t('sent {when}', { when: timeAgo(o.createdAt, intl) })}</Text>
+            {/* Earnings */}
+            <Card onPress={() => router.push('/pro/payout')}>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <View style={{ gap: 2 }}>
+                  <Text variant="small">{t('Earned this month')}</Text>
+                  <Text style={{ fontSize: 28, fontWeight: '800', color: th.text }}>{money(e.thisMonthMinor, e.currency, intl)}</Text>
+                  {change !== null && <Text variant="small" style={{ color: change >= 0 ? '#15803d' : th.danger, fontWeight: '600' }}>{change >= 0 ? '▲' : '▼'} {Math.abs(change)}% {t('vs last month')}</Text>}
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 56 }}>
+                  {e.months.map((m: any, i: number) => (
+                    <View key={m.month} style={{ alignItems: 'center', gap: 3 }}>
+                      <View style={{ width: 12, height: Math.max(3, (m.minor / maxMonth) * 44), borderRadius: 4, backgroundColor: i === e.months.length - 1 ? th.brand : th.line }} />
+                      <Text style={{ fontSize: 9, color: th.muted }}>{new Date(`${m.month}-15T12:00:00Z`).toLocaleDateString(intl, { month: 'narrow', timeZone: 'UTC' })}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Row>
+              {e.heldMinor > 0 && <Text variant="small">💳 {t('{amount} paid through UNRET, sent to you when the jobs are done', { amount: money(e.heldMinor, e.currency, intl) })}</Text>}
+            </Card>
+
+            {/* How you're doing (last 30 days) */}
+            <Section title={t('How you’re doing')}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {([
+                  [d.offers30d.winRate != null ? `${d.offers30d.winRate}%` : '—', t('offers accepted'), t('{won} of {sent} in 30 days', { won: d.offers30d.won, sent: d.offers30d.sent })],
+                  [d.performance.avgResponseMinutes ? (d.performance.avgResponseMinutes < 60 ? t('{n} min', { n: d.performance.avgResponseMinutes }) : t('{n} h', { n: Math.round(d.performance.avgResponseMinutes / 60) })) : '—', t('average reply time'), d.performance.avgResponseMinutes > 120 ? t('Faster replies win more jobs') : t('Good, keep it up')],
+                  [d.performance.ratingCount ? `★ ${d.performance.ratingAvg.toFixed(1)}` : '—', t('rating'), t('{n} reviews', { n: d.performance.ratingCount })],
+                  [String(d.performance.completedJobs), t('jobs completed'), t('on UNRET')],
+                ] as const).map(([v, l, h]) => (
+                  <View key={l} style={{ width: '48.5%', backgroundColor: th.card, borderRadius: 14, borderWidth: 1, borderColor: th.line, padding: 12, gap: 2 }}>
+                    <Text style={{ fontSize: 20, fontWeight: '800', color: th.text }}>{v}</Text>
+                    <Text variant="label" style={{ fontSize: 13 }}>{l}</Text>
+                    <Text variant="small" style={{ fontSize: 11 }}>{h}</Text>
+                  </View>
+                ))}
+              </View>
+            </Section>
+
+            {/* Tips that apply now */}
+            {tips.length > 0 && (
+              <Section title={t('Get more work')}>
+                <Card>
+                  {tips.slice(0, 3).map((x, i) => (
+                    <Pressable key={i} onPress={x.go} accessibilityRole="button" style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: th.line }}>
+                      <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: th.sunSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 16 }}>{x.icon}</Text></View>
+                      <Text style={{ flex: 1, fontSize: 14, color: th.text }}>{x.text}</Text>
+                      <Text style={{ color: th.brand }}>›</Text>
+                    </Pressable>
+                  ))}
                 </Card>
+              </Section>
+            )}
+
+            {/* Quick actions */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {actions.map(([icon, label, go]) => (
+                <Pressable key={label} onPress={go} accessibilityRole="button" accessibilityLabel={label}
+                  style={{ width: '31.8%', alignItems: 'center', gap: 6, paddingVertical: 14, backgroundColor: th.card, borderRadius: 14, borderWidth: 1, borderColor: th.line }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: th.brandSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 18 }}>{icon}</Text></View>
+                  <Text variant="small" style={{ textAlign: 'center', fontSize: 12, color: th.text }} numberOfLines={1}>{label}</Text>
+                </Pressable>
               ))}
-            </>
-          )}
-        </Section>
+            </View>
+
+            {/* Latest review */}
+            {d.latestReview && (
+              <Section title={t('Latest review')}>
+                <Card>
+                  <Row style={{ justifyContent: 'space-between' }}><Text variant="label">{d.latestReview.customerName}</Text><Text style={{ color: th.star }}>{'★'.repeat(d.latestReview.overall)}<Text style={{ color: th.line }}>{'★'.repeat(5 - d.latestReview.overall)}</Text></Text></Row>
+                  <Text style={{ fontStyle: d.latestReview.text ? 'normal' : 'italic', color: d.latestReview.text ? th.text : th.muted }}>{d.latestReview.text ? `“${d.latestReview.text}”` : t('Rated without a comment.')}</Text>
+                  <Text variant="small">{timeAgo(d.latestReview.createdAt, intl)}</Text>
+                  {!d.latestReview.answered && reply === null && <Button small variant="outline" title={`💬 ${t('Reply publicly')}`} onPress={() => setReply('')} />}
+                  {reply !== null && (
+                    <>
+                      <Input multiline value={reply} onChangeText={setReply} placeholder={t('Thank the customer or add a short note…')} maxLength={2000} accessibilityLabel={t('Reply publicly')} style={{ minHeight: 80 }} />
+                      <Row><Button small title={t('Publish reply')} onPress={sendReply} loading={busy} disabled={(reply?.trim().length ?? 0) < 2} /><Button small variant="ghost" title={t('Cancel')} onPress={() => setReply(null)} /></Row>
+                    </>
+                  )}
+                </Card>
+              </Section>
+            )}
+          </>
+        )}
       </Screen>
     </View>
   );

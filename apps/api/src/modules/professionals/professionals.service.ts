@@ -123,6 +123,65 @@ export class ProfessionalsService {
     return { ok: true };
   }
 
+  // ───────── Dashboard (Home of the professional app) ─────────
+
+  /**
+   * What a professional needs when opening the app: today's visits, the week ahead, money earned,
+   * how their offers do, and the latest review. Days are counted in the professional's time zone.
+   */
+  async dashboard(pid: string) {
+    const p = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { id: pid }, select: { timezone: true, avgResponseMinutes: true, ratingAvg: true, ratingCount: true, completedJobs: true } });
+    const tz = p.timezone || 'Europe/Bucharest';
+    const dayOf = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    const now = new Date();
+    const today = dayOf(now);
+    const days = Array.from({ length: 7 }, (_, i) => dayOf(new Date(now.getTime() + i * 864e5)));
+
+    const [upcoming, payments, offers, review] = await Promise.all([
+      this.prisma.job.findMany({
+        where: { professionalId: pid, status: { in: ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'] }, scheduledStartAt: { gte: new Date(now.getTime() - 864e5), lt: new Date(now.getTime() + 8 * 864e5) } },
+        orderBy: { scheduledStartAt: 'asc' },
+        select: { id: true, status: true, scheduledStartAt: true, scheduledEndAt: true, request: { select: { title: true, city: true, addressText: true } }, customer: { select: { name: true } } },
+      }),
+      this.prisma.payment.findMany({
+        where: { job: { professionalId: pid }, status: { in: ['CONFIRMED', 'SUCCEEDED', 'RECORDED', 'PARTIALLY_REFUNDED'] }, createdAt: { gte: new Date(now.getFullYear(), now.getMonth() - 5, 1) } },
+        select: { method: true, status: true, grossMinor: true, payoutMinor: true, refundedMinor: true, payoutStatus: true, currency: true, confirmedAt: true, createdAt: true },
+      }),
+      this.prisma.offer.findMany({ where: { professionalId: pid, createdAt: { gte: new Date(now.getTime() - 30 * 864e5) } }, select: { status: true } }),
+      this.prisma.review.findFirst({ where: { professionalId: pid, status: 'PUBLISHED' }, orderBy: { createdAt: 'desc' }, select: { id: true, overall: true, text: true, createdAt: true, professionalResponse: true, customer: { select: { name: true } } } }),
+    ]);
+
+    const visits = upcoming.filter((j) => j.scheduledStartAt).map((j) => ({
+      id: j.id, status: j.status, startsAt: j.scheduledStartAt, endsAt: j.scheduledEndAt, day: dayOf(j.scheduledStartAt!),
+      title: j.request.title, city: j.request.city, customerName: j.customer.name.split(' ')[0],
+    }));
+
+    // Money the professional received: cash/transfer confirmed by them, or paid out by UNRET (after the fee), minus refunds.
+    const earned = (x: (typeof payments)[number]) => (x.method === 'PLATFORM' ? x.payoutMinor ?? 0 : x.grossMinor ?? 0) - (x.method === 'PLATFORM' ? 0 : x.refundedMinor ?? 0);
+    const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const months = Array.from({ length: 6 }, (_, i) => monthKey(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)));
+    const byMonth = Object.fromEntries(months.map((m) => [m, 0]));
+    let held = 0;
+    for (const x of payments) {
+      if (x.method === 'PLATFORM' && x.payoutStatus === 'HELD') { held += x.payoutMinor ?? 0; continue; }
+      const k = monthKey(x.confirmedAt ?? x.createdAt);
+      if (k in byMonth) byMonth[k] += earned(x);
+    }
+    const currency = payments[0]?.currency ?? 'RON';
+    const sent = offers.length, won = offers.filter((o) => o.status === 'ACCEPTED').length;
+
+    return {
+      today, timezone: tz,
+      todayVisits: visits.filter((v) => v.day === today),
+      week: days.map((d) => ({ day: d, visits: visits.filter((v) => v.day === d).length })),
+      nextVisit: visits.find((v) => new Date(v.startsAt!).getTime() > now.getTime() - 3600e3) ?? null,
+      earnings: { currency, thisMonthMinor: byMonth[months[5]], lastMonthMinor: byMonth[months[4]], heldMinor: held, months: months.map((m) => ({ month: m, minor: byMonth[m] })) },
+      offers30d: { sent, won, pending: offers.filter((o) => ['PENDING', 'MODIFICATION_REQUESTED'].includes(o.status)).length, winRate: sent ? Math.round((won / sent) * 100) : null },
+      performance: { avgResponseMinutes: p.avgResponseMinutes, ratingAvg: p.ratingAvg, ratingCount: p.ratingCount, completedJobs: p.completedJobs },
+      latestReview: review ? { id: review.id, overall: review.overall, text: review.text, createdAt: review.createdAt, answered: !!review.professionalResponse, customerName: review.customer.name.split(' ')[0] } : null,
+    };
+  }
+
   // ───────── Completeness & visibility ─────────
 
   completeness(p: {

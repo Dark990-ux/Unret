@@ -29,6 +29,12 @@ export class ProfessionalsController {
     return this.pros.getMine(requirePro(user));
   }
 
+  /** Home of the professional app: today, the week, earnings, offers and the latest review. */
+  @Get('me/dashboard')
+  dashboard(@CurrentUser() user: AuthUser) {
+    return this.pros.dashboard(requirePro(user));
+  }
+
   @ApiBearerAuth()
   @Patch('me')
   update(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
