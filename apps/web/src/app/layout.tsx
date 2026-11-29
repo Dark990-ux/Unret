@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Footer, SiteHeader } from '@/components/shell';
 import { Providers } from './providers';
 import { NotificationToasts } from '@/components/notify';
+import { ErrorReporter } from '@/components/error-reporter';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" className="flex-1">{children}</main>
           <Footer />
           <NotificationToasts />
+          <ErrorReporter />
         </Providers>
       </body>
     </html>

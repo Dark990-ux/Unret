@@ -1,4 +1,6 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
+import { useEffect } from 'react';
+import { installErrorReporting, reportError, setCurrentScreen } from '@/lib/errors';
 import { Platform, Pressable, Text } from 'react-native';
 import { saveSession } from '@/lib/api';
 import { secureStorage } from '@/lib/storage';
@@ -22,10 +24,15 @@ function BackButton() {
   );
 }
 
+installErrorReporting();
+
 function Nav() {
   const t = useTheme();
   const { t: tr } = useT();
   usePushNavigation();
+  // Errors are reported with the screen the person was on (ids removed by the server).
+  const pathname = usePathname();
+  useEffect(() => { setCurrentScreen(pathname); }, [pathname]);
   return (
     <>
       <StatusBar style="auto" />
@@ -87,6 +94,8 @@ export default function RootLayout() {
  */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   if (__DEV__) console.error(error);
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  useEffect(() => { reportError(error, { screenCrash: true }); }, [error]);
   const btn = { backgroundColor: '#2f33d6', paddingVertical: 12, paddingHorizontal: 22, borderRadius: 12, marginTop: 12, minWidth: 200, alignItems: 'center' as const };
   return (
     <SafeAreaProvider>

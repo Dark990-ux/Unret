@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, Briefcase, CreditCard, Flag, LifeBuoy, Scale, ShieldCheck, UserPlus } from 'lucide-react';
+import { AlertTriangle, Briefcase, CreditCard, Flag, LifeBuoy, Scale, ShieldCheck, UserPlus, Bug } from 'lucide-react';
 import { Card, PageHeader, PageLoader, StatusBadge, cx } from '@/components/ui-exports';
 import { AdminShell } from '@/components/shell';
 import { ticketRef } from '@/components/support';
@@ -43,6 +43,7 @@ function Overview() {
         {queue('/admin/payments?status=FAILED', <CreditCard className="h-4 w-4" />, 'Failed payments (7 days)', o.failedPayments)}
         {queue('/admin/payments', <CreditCard className="h-4 w-4" />, 'Payouts stuck > 1 day', o.stuckPayouts, t('Completed jobs whose money is still held'), true)}
         {queue('/admin/plans', <CreditCard className="h-4 w-4" />, 'Plans with failed renewal', o.pastDue)}
+        {o.errors && queue('/admin/errors', <Bug className="h-4 w-4" />, 'Errors to fix', o.errors.open, t('{n} occurrences in 24 hours', { n: o.errors.last24h }), o.errors.last24h > 0)}
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {o.tickets && (

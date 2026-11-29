@@ -152,7 +152,8 @@ export class AdminService {
       this.prisma.job.count({ where: { status: { in: ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'] } } }),
       can('tickets.manage') ? this.prisma.supportTicket.findMany({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } }, orderBy: [{ priority: 'desc' }, { lastMessageAt: 'desc' }], take: 6, include: { user: { select: { name: true } } } }) : [],
     ]);
-    return { tickets, reports, disputes, verifications, failedPayments, stuckPayouts, pastDue, today: { newUsers, newRequests, activeJobs }, recentTickets };
+    const errors = can('errors.view') ? { open: await this.prisma.errorGroup.count({ where: { status: 'OPEN' } }), last24h: await this.prisma.errorEvent.count({ where: { createdAt: { gt: dayAgo } } }) } : null;
+    return { tickets, reports, disputes, verifications, failedPayments, stuckPayouts, pastDue, errors, today: { newUsers, newRequests, activeJobs }, recentTickets };
   }
 
   // ── Helping users ──

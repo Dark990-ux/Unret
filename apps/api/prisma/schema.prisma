@@ -1204,3 +1204,62 @@ model PasswordResetToken {
 
   @@index([userId])
 }
+
+enum ErrorStatus {
+  OPEN
+  RESOLVED
+  IGNORED
+}
+
+/// One kind of error (same place, same message), from the app, the website or the server.
+model ErrorGroup {
+  id          String      @id @default(uuid())
+  /// Hash of source + error name + message (numbers and ids removed) + where it happened
+  fingerprint String      @unique
+  /// api | web | app
+  source      String
+  name        String
+  message     String
+  /// The screen / page / route where it happens most recently
+  where       String?
+  status      ErrorStatus @default(OPEN)
+  count       Int         @default(0)
+  firstSeenAt DateTime    @default(now())
+  lastSeenAt  DateTime    @default(now())
+  /// Last app/website version that reported it
+  lastRelease String?
+  resolvedAt  DateTime?
+  resolvedById String?
+  /// Last time administrators were alerted about this group
+  alertedAt   DateTime?
+
+  events ErrorEvent[]
+
+  @@index([status, lastSeenAt])
+  @@index([source, lastSeenAt])
+}
+
+/// One occurrence of an error (kept 30 days; the group stays).
+model ErrorEvent {
+  id        String   @id @default(uuid())
+  groupId   String
+  createdAt DateTime @default(now())
+  message   String
+  stack     String?
+  where     String?
+  userId    String?
+  /// ios | android | web | server
+  platform  String?
+  /// Phone model / browser
+  device    String?
+  release   String?
+  /// HTTP method and status for server errors
+  method    String?
+  status    Int?
+  extra     Json?
+
+  group ErrorGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, createdAt])
+  @@index([createdAt])
+}

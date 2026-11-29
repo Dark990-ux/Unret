@@ -21,6 +21,7 @@ export const ADMIN_PERMISSIONS = {
   'fraud.view': 'See fraud signals',
   'audit.view': 'See the audit log',
   'team.manage': 'Add and remove administrators',
+  'errors.view': 'See errors from the app, website and server, and mark them fixed',
 } as const;
 export type AdminPermission = keyof typeof ADMIN_PERMISSIONS;
 

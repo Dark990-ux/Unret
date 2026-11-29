@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell, Briefcase, Calendar, ChevronDown, ClipboardList, Globe, Inbox, LayoutDashboard, LogOut, Menu, MessageSquare,
-  Search, Settings, Shield, ShieldCheck, Star, User, Users, Wallet, X, Heart, BarChart3, FolderTree, Flag, Scale, CreditCard, ScrollText, Landmark, Layers, AlertTriangle, Building2, Plus, Archive, LifeBuoy, UserCog,
+  Search, Settings, Shield, ShieldCheck, Star, User, Users, Wallet, X, Heart, BarChart3, FolderTree, Flag, Scale, CreditCard, ScrollText, Landmark, Layers, AlertTriangle, Building2, Plus, Archive, Bug, LifeBuoy, UserCog,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useT, LOCALES } from '@/lib/i18n';
@@ -283,6 +283,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { href: '/admin/categories', label: t('Categories'), icon: <FolderTree className="h-4 w-4" />, perm: 'catalog.manage' },
     { href: '/admin/countries', label: t('Countries'), icon: <Landmark className="h-4 w-4" />, perm: 'catalog.manage' },
     { href: '/admin/team', label: t('Admin team'), icon: <UserCog className="h-4 w-4" />, perm: 'dashboard.view' },
+    { href: '/admin/errors', label: t('Errors'), icon: <Bug className="h-4 w-4" />, perm: 'errors.view' },
     { href: '/admin/audit', label: t('Audit log'), icon: <ScrollText className="h-4 w-4" />, perm: 'audit.view' },
   ];
   const items: NavItem[] = all.filter((i) => [i.perm].flat().some((p) => perms.includes(p)));

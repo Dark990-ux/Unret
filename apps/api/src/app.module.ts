@@ -6,6 +6,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { SupportModule } from './modules/support/support.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuditModule } from './common/audit.service';
+import { ErrorsModule } from './modules/errors/errors.module';
 import { JwtAuthGuard, RolesGuard } from './common/guards';
 import { PrismaModule } from './common/prisma.service';
 import { HealthController } from './health.controller';
@@ -48,6 +49,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     ScheduleModule.forRoot(),
     PrismaModule,
     AuditModule,
+    ErrorsModule,
     // Platform
     FilesModule,
     RealtimeModule,

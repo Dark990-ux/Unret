@@ -82,6 +82,8 @@ export const NotificationType = {
   SUBSCRIPTION_UPDATED: 'SUBSCRIPTION_UPDATED',
   /** Support ticket replies and status changes (and admin team notices). */
   SUPPORT_UPDATED: 'SUPPORT_UPDATED',
+  /** Administrators: a new kind of error appeared (or a fixed one came back). */
+  ERROR_ALERT: 'ERROR_ALERT',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 
