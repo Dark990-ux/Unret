@@ -25,7 +25,7 @@ function Payments() {
   };
   return (
     <>
-      <PageHeader title={t('Payments')} actions={<Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('Status')}><option value="">{t('All statuses')}</option>{['AWAITING_CONFIRMATION', 'CONFIRMED', 'PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'RECORDED'].map((s) => <option key={s}>{s}</option>)}</Select>} />
+      <PageHeader title={t('Payments')} actions={<Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('Status')}><option value="">{t('All statuses')}</option>{([['AWAITING_CONFIRMATION', 'Waiting for confirmation'], ['CONFIRMED', 'Confirmed'], ['PENDING', 'Processing'], ['SUCCEEDED', 'Paid'], ['FAILED', 'Failed'], ['REFUNDED', 'Refunded'], ['PARTIALLY_REFUNDED', 'Partly refunded'], ['RECORDED', 'Recorded']] as const).map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</Select>} />
       {loading ? <PageLoader /> : (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
