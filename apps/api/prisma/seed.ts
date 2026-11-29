@@ -101,8 +101,8 @@ const CATEGORIES: Cat[] = [
     { slug: 'tailoring', en: 'Tailoring & alterations', ro: 'Croitorie și retușuri', icon: '🧵' },
   ] },
   // Professionals describe services that aren't listed yet; admins can later promote frequent ones to real categories.
-  { slug: 'other-services', en: 'Other', ro: 'Altele', icon: '✨', remote: true, children: [
-    { slug: 'other', en: 'Something else', ro: 'Altceva', icon: '✨', remote: true },
+  { slug: 'other-services', en: 'More services', ro: 'Mai multe servicii', icon: '✨', remote: true, children: [
+    { slug: 'other', en: 'Other service', ro: 'Alt serviciu', icon: '🔎', remote: true },
   ] },
 ];
 
@@ -126,6 +126,8 @@ async function upsertCategory(c: Cat, parentId: string | null, order: number): P
   for (const [i, child] of (c.children ?? []).entries()) await upsertCategory(child, cat.id, i);
 }
 
+import { MORE_PROS } from './seed-pros';
+
 const PASSWORD = 'Unret-demo-2026!';
 
 async function user(email: string, name: string, extra: Partial<{ role: 'ADMIN' | 'USER'; city: string }> = {}) {
@@ -144,7 +146,7 @@ const weekdays = (start = '08:00', end = '18:00') => [1, 2, 3, 4, 5].map((weekda
 
 async function pro(opts: {
   email: string; name: string; business?: string; headline: string; bio: string; city: string; lat: number; lng: number;
-  radius: number; services: { slug: string; price?: number; pricing: 'FIXED' | 'HOURLY' | 'ESTIMATE' | 'ON_REQUEST'; desc: string }[];
+  radius: number; services: { slug: string; price?: number; pricing: 'FIXED' | 'HOURLY' | 'ESTIMATE' | 'ON_REQUEST'; desc: string; custom?: string }[];
   years: number; remote?: boolean; verified?: VerificationType[]; qualifiedFor?: string[];
   hours?: { weekday: number; startTime: string; endTime: string }[]; emergency?: boolean;
 }) {
@@ -162,7 +164,7 @@ async function pro(opts: {
   });
   for (const [i, s] of opts.services.entries())
     await prisma.professionalService.create({
-      data: { professionalId: p.id, categoryId: await catId(s.slug), pricingType: s.pricing, indicativePriceMinor: s.price ? s.price * 100 : null, currency: 'RON', description: s.desc, isPrimary: i === 0 },
+      data: { professionalId: p.id, categoryId: await catId(s.slug), pricingType: s.pricing, indicativePriceMinor: s.price ? s.price * 100 : null, currency: 'RON', description: s.desc, isPrimary: i === 0, customName: s.custom ?? null },
     });
   for (const type of opts.verified ?? [])
     await prisma.verification.create({ data: { professionalId: p.id, type, documentKey: `verification/${u.id}/seed.pdf`, documentName: 'seed.pdf', status: 'APPROVED', reviewedAt: new Date() } });
@@ -271,6 +273,9 @@ async function main() {
     verified: ['IDENTITY'],
     hours: [{ weekday: 0, startTime: '10:00', endTime: '20:00' }, ...weekdays('10:00', '18:00'), { weekday: 6, startTime: '10:00', endTime: '22:00' }],
   });
+
+  console.log('Seeding more sample professionals…');
+  for (const p of MORE_PROS) await pro(p);
 
   // A completed job with a verified review, so profiles show real data.
   const existingJob = await prisma.job.findFirst({ where: { customerId: ana.id } });

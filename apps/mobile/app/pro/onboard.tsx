@@ -41,8 +41,8 @@ export default function Onboard() {
           </Row>
         ))}
         <Row gap={6} style={{ marginBottom: 6 }}>
-          <Text variant="small" style={{ width: '100%' }}>✨ {t('Other')}</Text>
-          <Chip label={`＋ ${t('Other — describe your service')}`} selected={otherOn} onPress={() => setOtherOn((x) => !x)} />
+          <Text variant="small" style={{ width: '100%' }}>✨ {t('More services')}</Text>
+          <Chip label={`＋ ${t('Other service — describe it')}`} selected={otherOn} onPress={() => setOtherOn((x) => !x)} />
         </Row>
         {otherOn && (
           <Field label={t('What exactly do you offer?')} hint={t('e.g. Piano tuning, Pool maintenance, Drone filming')} required>

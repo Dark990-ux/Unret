@@ -87,10 +87,10 @@ function Onboard() {
             </fieldset>
           ))}
           <fieldset>
-            <legend className="mb-2 text-sm font-medium text-ink-soft dark:text-white/70">✨ {t('Other')}</legend>
+            <legend className="mb-2 text-sm font-medium text-ink-soft dark:text-white/70">✨ {t('More services')}</legend>
             <button type="button" onClick={() => setOtherOn((x) => !x)} aria-pressed={otherOn}
               className={cx('rounded-full border px-3 py-1.5 text-sm', otherOn ? 'border-accent-600 bg-accent-500 text-accent-ink' : 'border-dashed border-surface-line text-ink-soft hover:border-brand-600 dark:border-white/20 dark:text-white/70')}>
-              ＋ {t('Other — describe your service')}
+              ＋ {t('Other service — describe it')}
             </button>
             {otherOn && (
               <div className="mt-3 max-w-md">

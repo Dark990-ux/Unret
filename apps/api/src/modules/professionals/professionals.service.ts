@@ -42,7 +42,7 @@ export class ProfessionalsService {
     if (dto.accountType === 'COMPANY' && (!dto.businessName || !dto.registrationNumber))
       throw new BadRequestException('Company accounts require a business name and registration number');
     const other = dto.otherService?.trim();
-    if (!dto.categoryIds.length && !other) throw new BadRequestException('Choose at least one service, or describe yours under "Other"');
+    if (!dto.categoryIds.length && !other) throw new BadRequestException('Choose at least one service, or describe yours under "Other service"');
     for (const id of dto.categoryIds) await this.categories.getForCountry(id, user.countryCode);
     const otherCat = other ? await this.prisma.serviceCategory.findUnique({ where: { slug: 'other' } }) : null;
     const serviceRows = dto.categoryIds.filter((id) => id !== otherCat?.id).map((categoryId) => ({ categoryId, customName: null as string | null }));
@@ -306,7 +306,10 @@ export class ProfessionalsService {
       const c = CITIES.find((x) => x.name.toLowerCase() === q.city!.toLowerCase() && x.countryCode === country);
       if (c) { lat = c.lat; lng = c.lng; }
     }
-    const categoryIds = q.category ? await this.resolveCategory(q.category) : null;
+    // "Other service" (and its group) searches every professional: the words typed decide who matches.
+    const anyService = q.category === 'other' || q.category === 'other-services';
+    const categoryIds = q.category && !anyService ? await this.resolveCategory(q.category) : null;
+    const words = searchWords(q.q);
 
     const where: Prisma.ProfessionalProfileWhereInput = {
       countryCode: country,
@@ -318,23 +321,12 @@ export class ProfessionalsService {
       ...(q.verified
         ? { verifications: { some: { status: 'APPROVED', type: q.verified.toUpperCase() as any, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } } }
         : {}),
-      ...(q.q
-        ? {
-            OR: [
-              { businessName: { contains: q.q, mode: 'insensitive' } },
-              { headline: { contains: q.q, mode: 'insensitive' } },
-              { biography: { contains: q.q, mode: 'insensitive' } },
-              { user: { name: { contains: q.q, mode: 'insensitive' } } },
-              { services: { some: { category: { translations: { some: { name: { contains: q.q, mode: 'insensitive' } } } } } } },
-              { services: { some: { customName: { contains: q.q, mode: 'insensitive' } } } },
-            ],
-          }
-        : {}),
     };
 
     const candidates = await this.prisma.professionalProfile.findMany({
       where,
-      take: 500,
+      // Text matching happens below (word by word, without diacritics), so more candidates are read when words were typed.
+      take: words.length ? 3000 : 500,
       include: {
         user: { select: { name: true, avatarKey: true } },
         services: { include: { category: { include: { translations: true } } } },
@@ -345,7 +337,9 @@ export class ProfessionalsService {
     type Scored = { p: (typeof candidates)[number]; distanceKm: number | null; relevance: number; location: number; service?: (typeof candidates)[number]['services'][number] };
     const scored: Scored[] = [];
     for (const p of candidates) {
-      const service = categoryIds ? p.services.find((s) => categoryIds.includes(s.categoryId)) : p.services.find((s) => s.isPrimary) ?? p.services[0];
+      const text = words.length ? textMatch(words, p) : null;
+      if (text && text.score === 0) continue;
+      const service = categoryIds ? p.services.find((s) => categoryIds.includes(s.categoryId)) : text?.service ?? p.services.find((s) => s.isPrimary) ?? p.services[0];
       let distanceKm: number | null = null;
       let location = 0.5;
       if (lat !== undefined && lng !== undefined && p.baseLat !== null && p.baseLng !== null) {
@@ -355,7 +349,9 @@ export class ProfessionalsService {
         location = onSiteOk ? 1 - (distanceKm / Math.max(p.serviceRadiusKm, 1)) * 0.7 : 0.4;
       }
       if (q.maxPriceMinor !== undefined && service?.indicativePriceMinor != null && service.indicativePriceMinor > q.maxPriceMinor) continue;
-      const relevance = !categoryIds ? 0.7 : service?.categoryId === categoryIds[0] ? (service.isPrimary ? 1 : 0.85) : 0.7;
+      const catRelevance = !categoryIds ? 0.7 : service?.categoryId === categoryIds[0] ? (service.isPrimary ? 1 : 0.85) : 0.7;
+      // Typed words weigh most: a professional matching every word comes first.
+      const relevance = text ? 0.3 * catRelevance + 0.7 * text.score : catRelevance;
       scored.push({ p, distanceKm, relevance, location, service });
     }
 
@@ -373,7 +369,7 @@ export class ProfessionalsService {
       const availability = await this.availability.availabilityScore(s.p.id, date, false, s.p.emergencyAvailable);
       if (date && availability < 1) continue;
       const plan = vis.get(s.p.id) ?? null;
-      withAvail.push({ ...s, plan, availability: s.p.acceptingRequests ? availability : availability * 0.5, score: pre(s) + MATCH_WEIGHTS.availability * availability + VISIBILITY_BOOST[plan?.visibility ?? 0] });
+      withAvail.push({ ...s, plan, availability: s.p.acceptingRequests ? availability : availability * 0.5, score: pre(s) + MATCH_WEIGHTS.availability * availability + VISIBILITY_BOOST[plan?.visibility ?? 0] + (words.length ? s.relevance : 0) });
     }
     const sorters: Record<string, (a: (typeof withAvail)[number], b: (typeof withAvail)[number]) => number> = {
       relevance: (a, b) => b.score - a.score,
@@ -423,4 +419,54 @@ export class ProfessionalsService {
 export function shortName(name: string) {
   const [first, ...rest] = name.trim().split(/\s+/);
   return rest.length ? `${first} ${rest[rest.length - 1][0]}.` : first;
+}
+
+// ── Search words ──
+
+const STOP = new Set(['si', 'de', 'la', 'in', 'pe', 'cu', 'un', 'o', 'a', 'al', 'ale', 'ai', 'din', 'pentru', 'sau', 'mi', 'imi', 'am', 'vreau', 'caut', 'nevoie', 'the', 'and', 'for', 'of', 'to', 'my', 'i', 'need', 'want', 'someone', 'an']);
+/** Lowercase, without diacritics (ș→s, ă→a…), so "instalatii" finds "Instalații". */
+export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function searchWords(q?: string) {
+  if (!q) return [];
+  return [...new Set(fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !STOP.has(w)))].slice(0, 8);
+}
+/**
+ * A typed word matches the start of a word in the text ("pian" → "pianine"). Short words (≤ 3 letters, e.g. "cos")
+ * must be the whole word; longer ones also match by their stem ("lectii" ~ "lectie", "electrician" ~ "electrice").
+ */
+function hit(w: string, hay: string): number {
+  const words = hay.split(/[^a-z0-9]+/);
+  if (w.length <= 3) return words.includes(w) ? 1 : 0;
+  if (words.some((x) => x.startsWith(w))) return 1;
+  const stems = [...(w.length >= 5 ? [w.slice(0, w.length - 1)] : []), ...(w.length >= 6 ? [w.slice(0, w.length - 2)] : []), ...(w.length >= 9 ? [w.slice(0, 6)] : [])];
+  return words.some((x) => stems.some((st) => x.startsWith(st))) ? 0.85 : 0;
+}
+
+type TextPro = {
+  businessName: string | null; headline: string | null; biography: string | null; city: string | null; user: { name: string };
+  services: { categoryId: string; customName: string | null; description: string | null; isPrimary: boolean; category: { slug: string; translations: { name: string }[] } }[];
+};
+/**
+ * How well a professional matches the typed words (0 = not at all, 1 = every word in a strong place).
+ * Names and services count most, the headline less, the description least. Also returns the best-matching service.
+ */
+export function textMatch<P extends TextPro>(words: string[], p: P): { score: number; service?: P['services'][number] } {
+  const strong = fold([p.businessName, p.user.name].filter(Boolean).join(' '));
+  const head = fold(p.headline ?? '');
+  const low = fold([p.biography, p.city].filter(Boolean).join(' '));
+  const svc = p.services.map((s) => ({ s, name: fold([s.customName, ...s.category.translations.map((t) => t.name), s.category.slug.replace(/-/g, ' ')].filter(Boolean).join(' ')), desc: fold(s.description ?? '') }));
+  let total = 0;
+  const serviceHits = new Map<P['services'][number], number>();
+  for (const w of words) {
+    let best = hit(w, strong);
+    for (const x of svc) {
+      const v = Math.max(hit(w, x.name), 0.6 * hit(w, x.desc));
+      if (v) serviceHits.set(x.s, (serviceHits.get(x.s) ?? 0) + v);
+      best = Math.max(best, v);
+    }
+    best = Math.max(best, 0.8 * hit(w, head), 0.4 * hit(w, low));
+    total += best;
+  }
+  const service = [...serviceHits.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return { score: total / words.length, service };
 }

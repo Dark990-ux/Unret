@@ -28,22 +28,38 @@ function SearchPage() {
     verified: get('verified'), remote: get('remote'), availableOn: get('availableOn'), sort: get('sort'), page, pageSize: 12, locale,
   });
 
-  const apply = (e?: React.FormEvent, p = 1) => {
+  const apply = (e?: React.FormEvent, p = 1, next = f, replace = false) => {
     e?.preventDefault();
     const q = new URLSearchParams();
-    Object.entries(f).forEach(([k, v]) => v && !(k === 'sort' && v === 'relevance') && q.set(k, v));
+    Object.entries(next).forEach(([k, v]) => v && !(k === 'sort' && v === 'relevance') && q.set(k, v));
     if (p > 1) q.set('page', String(p));
-    router.push(`/search?${q}`);
+    (replace ? router.replace : router.push)(`/search?${q}`, { scroll: false });
     setFiltersOpen(false);
   };
+  // Results follow the words as you type (after a short pause).
+  useEffect(() => {
+    if (f.q === get('q')) return;
+    const id = setTimeout(() => apply(undefined, 1, f, true), 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f.q]);
+  // "Other service": every professional; the words typed decide who appears.
+  const anyService = f.category === 'other' || f.category === 'other-services';
+  const ideas = ['Piano tuning', 'Chimney sweep', 'Bike repair', 'Upholstery', 'Knife sharpening', 'Event decorations'];
 
   return (
     <Container>
-      <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">{t('Find professionals')}</h1>
+      {anyService ? (
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">🔎 {t('What do you need?')}</h1>
+          <p className="mt-1 text-sm text-ink-muted">{t('Not in the list? Write it in your own words and we search every professional on UNRET.')}</p>
+          <div className="mt-3 flex flex-wrap gap-2">{ideas.map((x) => <button key={x} type="button" onClick={() => { const n = { ...f, q: t(x) }; setF(n); apply(undefined, 1, n); }} className="rounded-full border border-surface-line px-3 py-1 text-sm text-ink-soft hover:border-brand-400 dark:border-white/15 dark:text-white/80">{t(x)}</button>)}</div>
+        </div>
+      ) : <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">{t('Find professionals')}</h1>}
       <form onSubmit={apply} className="mt-5 grid gap-2 sm:grid-cols-[1.3fr_1fr_1fr_auto_auto]">
         <CategorySelect value={f.category} onChange={(v) => setF({ ...f, category: v })} includeParents placeholder={t('All services')} />
         <CitySelect value={f.city} onChange={(c) => setF({ ...f, city: c })} allowEmpty />
-        <Input placeholder={t('Name or keyword')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label={t('Name or keyword')} />
+        <Input placeholder={anyService ? t('e.g. piano tuning, bike repair, chimney sweep') : t('Name or keyword')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label={t('Name or keyword')} autoFocus={anyService} data-testid="search-words" />
         <Button type="button" variant="outline" onClick={() => setFiltersOpen((x) => !x)} aria-expanded={filtersOpen}><SlidersHorizontal className="h-4 w-4" />{t('Filters')}</Button>
         <Button type="submit">{t('Search')}</Button>
       </form>
@@ -78,7 +94,7 @@ function SearchPage() {
         <span className="ml-2 text-xs">{t('Ranked by relevance, distance, availability, reliability and rating. Professionals with a paid plan are shown higher and marked Promoted.')}</span>
       </p>
       <div className="mt-4">
-        {loading ? <PageLoader /> : !data?.items.length ? (
+        {loading && !data ? <PageLoader /> : !data?.items.length ? (
           <Empty icon={<SearchX className="h-8 w-8" />} title={t('No professionals match your search')} text={t('Try a nearby city or broader category, or post a request and let professionals contact you.')} action={<Button href="/requests/new">{t('Post a request')}</Button>} />
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">{data.items.map((p) => <ProCard key={p.id} p={p} />)}</div>
