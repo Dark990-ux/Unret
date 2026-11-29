@@ -430,6 +430,20 @@ export function searchWords(q?: string) {
   if (!q) return [];
   return [...new Set(fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !STOP.has(w)))].slice(0, 8);
 }
+/** English words people type → the Romanian words most profiles use (and a few Romanian synonyms). */
+export const SYNONYMS: Record<string, string[]> = {
+  chimney: ['cos', 'horn'], sweep: ['curatare'], piano: ['pian', 'pianine'], tuning: ['acordaj'], bike: ['biciclete', 'bicicleta'], bicycle: ['biciclete'],
+  upholstery: ['tapiterie'], knife: ['cutite'], knives: ['cutite'], sharpening: ['ascutire'], decorations: ['decoratiuni'], decoration: ['decoratiuni'],
+  lessons: ['lectii', 'cursuri'], lesson: ['lectie', 'lectii'], english: ['engleza'], german: ['germana'], math: ['matematica'], maths: ['matematica'], tutor: ['meditatii', 'profesor'],
+  cleaning: ['curatenie'], cleaner: ['curatenie'], plumber: ['instalator', 'sanitare'], plumbing: ['sanitare', 'instalator'], electrician: ['electrice', 'electrician'],
+  painter: ['zugrav', 'zugraveli'], painting: ['zugraveli', 'vopsitorii'], repair: ['reparatii', 'repar'], repairs: ['reparatii'], wedding: ['nunta', 'nunti', 'mirese'],
+  photographer: ['fotograf', 'fotografie'], car: ['auto', 'masina'], tires: ['anvelope'], locksmith: ['lacatus'], garden: ['gradina', 'gazon'], moving: ['mutari'],
+  roof: ['acoperis'], windows: ['ferestre', 'termopan'], heating: ['centrale', 'termice'], boiler: ['centrala'], massage: ['masaj'], babysitter: ['bona'], nanny: ['bona'],
+  dog: ['caini'], pets: ['animale'], cook: ['bucatar'], chef: ['bucatar'], lawyer: ['avocat'], accountant: ['contabil', 'contabilitate'], website: ['site', 'site-uri'],
+  phone: ['telefoane', 'telefon'], laptop: ['laptop', 'calculatoare'], computer: ['calculatoare', 'pc'], tiles: ['faianta', 'gresie'], floor: ['parchet'], furniture: ['mobilier', 'mobila'],
+  instalatii: ['instalator'], instalator: ['instalatii'], zugrav: ['zugraveli'], meditatii: ['lectii', 'profesor'],
+};
+
 /**
  * A typed word matches the start of a word in the text ("pian" → "pianine"). Short words (≤ 3 letters, e.g. "cos")
  * must be the whole word; longer ones also match by their stem ("lectii" ~ "lectie", "electrician" ~ "electrice").
@@ -457,14 +471,18 @@ export function textMatch<P extends TextPro>(words: string[], p: P): { score: nu
   const svc = p.services.map((s) => ({ s, name: fold([s.customName, ...s.category.translations.map((t) => t.name), s.category.slug.replace(/-/g, ' ')].filter(Boolean).join(' ')), desc: fold(s.description ?? '') }));
   let total = 0;
   const serviceHits = new Map<P['services'][number], number>();
-  for (const w of words) {
-    let best = hit(w, strong);
-    for (const x of svc) {
-      const v = Math.max(hit(w, x.name), 0.6 * hit(w, x.desc));
-      if (v) serviceHits.set(x.s, (serviceHits.get(x.s) ?? 0) + v);
-      best = Math.max(best, v);
+  for (const typed of words) {
+    let best = 0;
+    // The word itself, or one of its translations / synonyms.
+    for (const w of [typed, ...(SYNONYMS[typed] ?? [])]) {
+      best = Math.max(best, hit(w, strong));
+      for (const x of svc) {
+        const v = Math.max(hit(w, x.name), 0.6 * hit(w, x.desc));
+        if (v) serviceHits.set(x.s, Math.max(serviceHits.get(x.s) ?? 0, v));
+        best = Math.max(best, v);
+      }
+      best = Math.max(best, 0.8 * hit(w, head), 0.4 * hit(w, low));
     }
-    best = Math.max(best, 0.8 * hit(w, head), 0.4 * hit(w, low));
     total += best;
   }
   const service = [...serviceHits.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
