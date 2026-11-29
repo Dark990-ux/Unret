@@ -18,23 +18,44 @@ export class UsersService {
     return { ...u, avatarUrl: this.storage.signedUrl(u.avatarKey) };
   }
 
+  /**
+   * GDPR right of access (Art. 15) and portability (Art. 20): everything UNRET keeps about the person,
+   * in one JSON file. Secrets (password, two-factor key, full IBAN) and staff-only notes are left out.
+   */
   async exportData(userId: string) {
     await this.audit.log({ actorId: userId, action: 'user.data_export', entityType: 'User', entityId: userId });
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       include: {
-        professional: { include: { services: true, portfolio: true, availabilityRules: true, verifications: { select: { id: true, type: true, status: true, createdAt: true } } } },
+        professional: {
+          include: {
+            services: true, portfolio: true, availabilityRules: true, availabilityBlock: true, bookingPeriods: true,
+            verifications: { select: { id: true, type: true, status: true, createdAt: true, reviewedAt: true } },
+            offers: { include: { revisions: true } },
+            jobs: { include: { changes: true, payments: true, events: true } },
+            reviews: true,
+            subscriptions: true,
+            payoutAccount: { select: { holderName: true, ibanLast4: true, countryCode: true, bankCode: true, showToCustomers: true, createdAt: true, updatedAt: true } },
+          },
+        },
         requests: { include: { attachments: true } },
-        customerJobs: { include: { changes: true, payments: true } },
+        customerJobs: { include: { changes: true, payments: true, events: true } },
         reviewsWritten: true,
-        messages: { select: { id: true, conversationId: true, body: true, createdAt: true } },
+        messages: { select: { id: true, conversationId: true, body: true, kind: true, createdAt: true } },
+        notifications: { orderBy: { createdAt: 'desc' }, take: 500 },
         notificationPrefs: true,
+        pushDevices: { select: { platform: true, createdAt: true } },
         savedProfessionals: true,
+        availabilityAlerts: true,
         reports: true,
+        supportTickets: { include: { messages: { where: { internal: false }, select: { body: true, fromStaff: true, createdAt: true, attachmentKeys: true } } } },
+        companyMemberships: true,
       },
     });
-    const { passwordHash, mfaSecret, ...safe } = user;
-    return { exportedAt: new Date().toISOString(), format: 'unret-export-v1', data: safe };
+    const { passwordHash: _p, mfaSecret: _m, ...safe } = user;
+    // Staff names on support replies stay private, as in the app ("UNRET Support").
+    const supportTickets = safe.supportTickets.map(({ assigneeId: _a, resolvedById: _r, ...t }) => t);
+    return { exportedAt: new Date().toISOString(), format: 'unret-export-v2', note: 'Personal data UNRET keeps about you (GDPR art. 15 and 20). Passwords, security keys and the full bank account number are never included.', data: { ...safe, supportTickets } };
   }
 
   /**

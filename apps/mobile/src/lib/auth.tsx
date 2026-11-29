@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, loadSession, logout as apiLogout, onSessionChange, saveSession } from './api';
 import { secureStorage } from './storage';
-import { registerForPush } from './push';
+import { registerForPush, unregisterPush } from './push';
 
 export interface Me {
   id: string; name: string; email: string | null; phone: string | null; role: 'USER' | 'ADMIN'; countryCode: string; preferredLanguage: string;
@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return {};
   };
   const register = async (body: Record<string, unknown>) => { await saveSession(await api('/auth/register', { body })); };
-  const logout = async () => { await apiLogout(); setMe(null); setModeState(null); await secureStorage.set('unret.mode', null); };
+  const logout = async () => { await unregisterPush(); await apiLogout(); setMe(null); setModeState(null); await secureStorage.set('unret.mode', null); };
   const setMode = (m: Mode) => { setModeState(m); secureStorage.set('unret.mode', m); };
 
   return <C.Provider value={{ me, loading, reload, login, register, logout, mode: me?.professional ? savedMode ?? 'professional' : 'customer', setMode }}>{children}</C.Provider>;

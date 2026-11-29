@@ -9,6 +9,9 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowAlert: false, shouldPlaySound: false, shouldSetBadge: true }),
 });
 
+/** The token registered for the signed-in person on this phone (removed again at sign-out). */
+let registeredToken: string | null = null;
+
 /** Asks permission and registers the Expo push token with the API (POST /notifications/devices). */
 export async function registerForPush() {
   if (Platform.OS === 'web' || !Device.isDevice) return;
@@ -22,4 +25,16 @@ export async function registerForPush() {
   if (!projectId) return; // set after `eas init`
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
   await api('/notifications/devices', { body: { token, platform: Platform.OS } });
+  registeredToken = token;
+}
+
+/**
+ * Stops this phone receiving the person's notifications. Called before signing out,
+ * so a shared or second-hand phone never shows someone else's messages.
+ */
+export async function unregisterPush() {
+  const token = registeredToken;
+  registeredToken = null;
+  if (!token) return;
+  await api(`/notifications/devices/${encodeURIComponent(token)}`, { method: 'DELETE' }).catch(() => undefined);
 }

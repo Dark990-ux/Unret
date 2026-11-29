@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { Switch, View } from 'react-native';
-import { LOCALES } from '@unret/shared';
+import { Linking, Switch, View } from 'react-native';
+import { COMPANY, CONSUMER_LINKS, LOCALES } from '@unret/shared';
 import { useTheme } from '@/components/theme';
 import { Alert, Avatar, Badge, Button, Card, Divider, Row, Screen, Segmented, StatusBadge, Text } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -83,6 +83,15 @@ export default function Account() {
           <Button small title={t('Help & support')} onPress={() => router.push('/help')} />
           <Button small variant="outline" title={t('Report a problem')} onPress={() => router.push({ pathname: '/help/new', params: { kind: 'problem' } })} />
         </Row>
+      </Card>
+      {/* Legal and privacy (the documents live on the website). */}
+      <Card>
+        <Text variant="h2">⚖️ {t('Legal and privacy')}</Text>
+        {([['Terms of service', '/terms'], ['Privacy policy', '/privacy'], ['Cookie policy', '/cookies'], ['Download my data', '/settings']] as const).map(([l, path]) => (
+          <Button key={path} title={t(l)} variant="ghost" onPress={() => Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL || 'https://unret.ro'}${path}`)} style={{ justifyContent: 'flex-start' }} />
+        ))}
+        <Text variant="small">{COMPANY.legalName} · {t('Fiscal code')} {COMPANY.cui} · {COMPANY.tradeRegister}</Text>
+        <Text variant="small" color={th.brand} onPress={() => Linking.openURL(CONSUMER_LINKS.anpcSal)}>ANPC · {t('Alternative dispute resolution (SAL)')} ›</Text>
       </Card>
       <Button title={t('Sign out')} variant="outline" onPress={async () => { await logout(); router.replace('/login'); }} />
       <Text variant="small" style={{ textAlign: 'center' }}>UNRET · {t('Version')} {Constants.expoConfig?.version}</Text>

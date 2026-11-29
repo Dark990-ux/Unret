@@ -1,5 +1,6 @@
 'use client';
 
+import { COMPANY, CONSUMER_LINKS, isPlaceholder } from '@unret/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -180,7 +181,26 @@ export function Footer() {
         <FooterCol title={t('Customers')} links={[['/search', t('Find professionals')], ['/requests/new', t('Post a request')], ['/how-it-works', t('How it works')]]} />
         <FooterCol title={t('Professionals')} links={[['/become-a-pro', t('Become a professional')], ['/pro', t('Professional dashboard')], ['/trust', t('Verification & trust')]]} />
         <FooterCol title={t('Help')} links={[['/help', t('Help & support')], ['/help/new?kind=contact', t('Contact us')], ['/help/new?kind=problem', t('Report a problem')]]} />
-        <FooterCol title="UNRET" links={[['/terms', t('Terms of service')], ['/privacy', t('Privacy policy')], ['/trust', t('Trust & safety')]]} />
+        <FooterCol title="UNRET" links={[['/terms', t('Terms of service')], ['/privacy', t('Privacy policy')], ['/cookies', t('Cookie policy')], ['/trust', t('Trust & safety')]]} />
+      </div>
+      {/* Legal identification (Legea 365/2002) and consumer protection (ANPC, Ordinul 449/2022). */}
+      <div className="border-t border-surface-line dark:border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <p className="text-xs leading-relaxed text-ink-muted" data-testid="company-details">
+            {COMPANY.legalName} · {t('Fiscal code')} {COMPANY.cui} · {t('Trade register')} {COMPANY.tradeRegister} · {COMPANY.address} · {COMPANY.email}
+            {Object.values(COMPANY).some(isPlaceholder) && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">{t('company details to complete')}</span>}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <a href={CONSUMER_LINKS.anpcSal} target="_blank" rel="noopener noreferrer" data-testid="anpc-sal"
+              className="inline-flex items-center gap-2 rounded-lg border border-surface-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand-400 dark:border-white/15 dark:bg-white/5 dark:text-white">
+              <span className="rounded bg-[#0a3d8f] px-1.5 py-0.5 text-[10px] font-bold text-white">ANPC</span>{t('Alternative dispute resolution (SAL)')}
+            </a>
+            <a href={CONSUMER_LINKS.anpc} target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-surface-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand-400 dark:border-white/15 dark:bg-white/5 dark:text-white">
+              <span className="rounded bg-[#0a3d8f] px-1.5 py-0.5 text-[10px] font-bold text-white">ANPC</span>{t('Consumer protection')}
+            </a>
+          </div>
+        </div>
       </div>
       <div className="border-t border-surface-line py-4 text-center text-xs text-ink-muted dark:border-white/10">© {new Date().getFullYear()} UNRET · România</div>
     </footer>

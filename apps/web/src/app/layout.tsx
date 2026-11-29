@@ -3,6 +3,7 @@ import { Footer, SiteHeader } from '@/components/shell';
 import { Providers } from './providers';
 import { NotificationToasts } from '@/components/notify';
 import { ErrorReporter } from '@/components/error-reporter';
+import { ConsentBanner } from '@/components/consent';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Footer />
           <NotificationToasts />
           <ErrorReporter />
+          <ConsentBanner />
         </Providers>
       </body>
     </html>
