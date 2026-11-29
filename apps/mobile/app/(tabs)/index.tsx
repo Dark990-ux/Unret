@@ -124,7 +124,7 @@ function ProHome() {
             <Row style={{ justifyContent: 'space-between' }}><Text variant="h2">{t('Complete your profile ({n}%)', { n: p.completeness.percent })}</Text><StatusBadge status={p.visibility} /></Row>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: th.sunk, overflow: 'hidden' }}><View style={{ width: `${p.completeness.percent}%`, height: 6, backgroundColor: th.brand }} /></View>
             {p.completeness.checks.filter((c: any) => !c.done).map((c: any) => <Text key={c.key} variant="small">○ {t(c.label)}{c.essential ? ` (${t('Required')})` : ''}</Text>)}
-            <Text variant="small">{t('Open on the website for full editing.')}</Text>
+            <Button small title={`✏️ ${t('Complete my profile')}`} onPress={() => router.push('/pro/profile')} />
           </Card>
         )}
         {/* New requests and jobs have their own tabs; Home only shows how many and links there. */}
