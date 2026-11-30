@@ -67,6 +67,8 @@ export const NotificationType = {
   JOB_STATUS_CHANGED: 'JOB_STATUS_CHANGED',
   JOB_CHANGE_PROPOSED: 'JOB_CHANGE_PROPOSED',
   JOB_CANCELLED: 'JOB_CANCELLED',
+  /** The professional is on the way / has arrived. */
+  PRO_ON_THE_WAY: 'PRO_ON_THE_WAY',
   PAYMENT_COMPLETED: 'PAYMENT_COMPLETED',
   PAYMENT_TO_CONFIRM: 'PAYMENT_TO_CONFIRM',
   /** The job's time is over and the payment is not confirmed yet (reminders, then the UNRET team checks). */

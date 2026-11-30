@@ -748,6 +748,14 @@ model Job {
   /// When the payment was finally settled after reminders started
   paymentCheckResolvedAt  DateTime?
   completedAt             DateTime?
+  /// "On my way": when the professional set off and when they expect to arrive
+  enRouteAt               DateTime?
+  etaAt                   DateTime?
+  arrivedAt               DateTime?
+  /// Live position shared while on the way (only with the professional's permission); cleared on arrival, start or cancel
+  proLat                  Float?
+  proLng                  Float?
+  proLocationAt           DateTime?
   cancelledAt             DateTime?
   cancelledById           String?
   cancellationReason      String?

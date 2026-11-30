@@ -29,6 +29,14 @@ export class SchedulerService {
     if (n) this.log.log(`Deleted ${n} old error occurrences`);
   }
 
+  /** "On my way": positions shared by professionals are deleted once the trip is over (at most TRIP_HOURS old). */
+  @Cron(CronExpression.EVERY_30_MINUTES)
+  async clearOldPositions() {
+    if (!this.enabled) return;
+    const n = await this.jobs.clearOldPositions();
+    if (n) this.log.log(`Deleted ${n} old shared positions`);
+  }
+
   /** Payment follow-up: reminders after the job's time is over, then the UNRET team checks. */
   @Cron(CronExpression.EVERY_HOUR)
   async paymentFollowUp() {

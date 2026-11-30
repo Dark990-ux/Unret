@@ -14,7 +14,9 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { decrypt } from '../../common/crypto';
 import { PayoutsService } from '../payments/payouts.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
-import { DisputeDto, JobsQuery, ProposeChangeDto } from './jobs.dto';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { CLEAR_POSITION, TRIP_HOURS, arrivalView, canSetOff } from './arrival';
+import { DisputeDto, JobsQuery, LocationDto, OnMyWayDto, ProposeChangeDto } from './jobs.dto';
 
 type Tx = Prisma.TransactionClient;
 export type JobRole = 'customer' | 'professional' | 'admin';
@@ -101,6 +103,7 @@ export class JobsService {
     private audit: AuditService,
     private payouts: PayoutsService,
     private alerts: AvailabilityAlertsService,
+    private realtime: RealtimeGateway,
   ) {}
 
   /** Resolves the caller's role on a job: customer, the professional (or their company team), or admin. */
@@ -231,6 +234,8 @@ export class JobsService {
       paymentCheck: this.paymentCheckView(j, summary, role),
       paymentProvider: process.env.PAYMENT_PROVIDER || 'mock',
       payTo: role === 'customer' && ['TRANSFER', 'DIRECT'].includes(j.paymentMethod) && summary.remainingMinor > 0 ? await this.payTo(j.professionalId) : null,
+      ...CLEAR_POSITION,
+      arrival: arrivalView(j),
       allowedActions: this.allowedActions({ ...j, summary }, role, user.id),
     };
   }
@@ -242,10 +247,12 @@ export class JobsService {
     try { return { holderName: acc.holderName, iban: decrypt(acc.ibanEncrypted) }; } catch { return null; }
   }
 
-  private allowedActions(j: { status: JobStatus; customerConfirmedAt: Date | null; professionalConfirmedAt: Date | null; review: unknown; completedAt: Date | null; paymentMethod: string; summary: PaymentSummary }, role: JobRole, _uid: string) {
+  private allowedActions(j: { status: JobStatus; scheduledStartAt: Date | null; enRouteAt: Date | null; arrivedAt: Date | null; etaAt: Date | null; proLat: number | null; proLng: number | null; proLocationAt: Date | null; customerConfirmedAt: Date | null; professionalConfirmedAt: Date | null; review: unknown; completedAt: Date | null; paymentMethod: string; summary: PaymentSummary }, role: JobRole, _uid: string) {
     const a: string[] = [];
     const open = ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'].includes(j.status);
     if (role === 'professional' && ['ACCEPTED', 'SCHEDULED'].includes(j.status)) a.push('start');
+    if (role === 'professional' && canSetOff(j)) a.push('on_my_way');
+    if (role === 'professional' && arrivalView(j)?.state === 'on_the_way') a.push('arrived', 'share_location');
     if (j.status === 'IN_PROGRESS') {
       if (role === 'professional' && !j.professionalConfirmedAt) a.push('confirm_completion');
       if (role === 'customer' && !j.customerConfirmedAt) a.push('confirm_completion');
@@ -278,7 +285,7 @@ export class JobsService {
   async start(user: AuthUser, jobId: string) {
     const { job, role, otherUserId } = await this.access(user, jobId);
     if (role !== 'professional') throw new ForbiddenException('Only the professional can start the job');
-    await this.prisma.$transaction((tx) => this.transition(tx, jobId, job.status, 'IN_PROGRESS', user.id));
+    await this.prisma.$transaction((tx) => this.transition(tx, jobId, job.status, 'IN_PROGRESS', user.id, 'STATUS_CHANGE', undefined, { ...CLEAR_POSITION, arrivedAt: job.enRouteAt && !job.arrivedAt ? new Date() : undefined }));
     await this.payouts.releaseDeposit(jobId);
     await this.notifyStatus(otherUserId, jobId, job.request.title, 'Work has started');
     return this.detail(user, jobId);
@@ -337,13 +344,85 @@ export class JobsService {
     return due.length;
   }
 
+  /** "On my way": the customer is told the professional set off and when they should arrive. */
+  async onMyWay(user: AuthUser, jobId: string, dto: OnMyWayDto) {
+    const { job, role } = await this.access(user, jobId);
+    if (role !== 'professional') throw new ForbiddenException('Only the professional can do this');
+    if (!canSetOff(job)) throw new BadRequestException(job.arrivedAt ? 'You already arrived' : 'You can tap "On my way" on the day of the job');
+    const now = new Date();
+    const etaAt = new Date(now.getTime() + dto.etaMinutes * 60e3);
+    const again = !!job.enRouteAt && arrivalView(job, now)?.state === 'on_the_way';
+    const share = dto.lat != null && dto.lng != null;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.job.update({ where: { id: jobId }, data: { enRouteAt: again ? undefined : now, etaAt, ...(share ? { proLat: dto.lat, proLng: dto.lng, proLocationAt: now } : again ? {} : CLEAR_POSITION) } });
+      await tx.jobEvent.create({ data: { jobId, actorId: user.id, type: again ? 'ETA_UPDATED' : 'ON_THE_WAY', note: `Arrives in about ${dto.etaMinutes} min` } });
+    });
+    const pro = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { id: job.professionalId }, select: { businessName: true, timezone: true, user: { select: { name: true } } } });
+    const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: job.customerId }, select: { preferredLanguage: true } });
+    const name = pro.businessName ?? pro.user.name;
+    const at = new Intl.DateTimeFormat(customer.preferredLanguage === 'en' ? 'en-GB' : 'ro-RO', { timeZone: pro.timezone, hour: '2-digit', minute: '2-digit' }).format(etaAt);
+    await this.notifications.notify({
+      userId: job.customerId, type: 'PRO_ON_THE_WAY',
+      title: again ? `${name}: new arrival time` : `${name} is on the way 🚗`,
+      body: `Arrives in about ${dto.etaMinutes} min (around ${at}) · "${job.request.title}"`,
+      data: { jobId, url: `/jobs/${jobId}` },
+    });
+    this.realtime.emitToUser(job.customerId, 'job_arrival', { jobId });
+    return this.detail(user, jobId);
+  }
+
+  /** Live position while on the way (sent by the app every ~30 s, only with permission). No notification: the job page updates live. */
+  async location(user: AuthUser, jobId: string, dto: LocationDto) {
+    const { job, role } = await this.access(user, jobId);
+    if (role !== 'professional') throw new ForbiddenException('Only the professional can do this');
+    if (arrivalView(job)?.state !== 'on_the_way') throw new BadRequestException('Location is only shared while you are on the way');
+    // At most one update every 10 seconds.
+    if (job.proLocationAt && Date.now() - job.proLocationAt.getTime() < 10e3) return { ok: true, skipped: true };
+    await this.prisma.job.update({ where: { id: jobId }, data: { proLat: dto.lat, proLng: dto.lng, proLocationAt: new Date() } });
+    this.realtime.emitToUser(job.customerId, 'job_arrival', { jobId });
+    return { ok: true };
+  }
+
+  /** Stop sharing the position (the trip itself goes on). */
+  async stopSharing(user: AuthUser, jobId: string) {
+    const { role } = await this.access(user, jobId);
+    if (role !== 'professional') throw new ForbiddenException('Only the professional can do this');
+    const job = await this.prisma.job.update({ where: { id: jobId }, data: CLEAR_POSITION });
+    this.realtime.emitToUser(job.customerId, 'job_arrival', { jobId });
+    return this.detail(user, jobId);
+  }
+
+  /** Deletes shared positions from trips that are over (scheduler). */
+  async clearOldPositions() {
+    const before = new Date(Date.now() - TRIP_HOURS * 3600e3);
+    const r = await this.prisma.job.updateMany({ where: { proLocationAt: { not: null }, OR: [{ enRouteAt: { lt: before } }, { proLocationAt: { lt: before } }, { arrivedAt: { not: null } }, { status: { notIn: ['ACCEPTED', 'SCHEDULED'] } }] }, data: CLEAR_POSITION });
+    return r.count;
+  }
+
+  async arrived(user: AuthUser, jobId: string) {
+    const { job, role } = await this.access(user, jobId);
+    if (role !== 'professional') throw new ForbiddenException('Only the professional can do this');
+    if (arrivalView(job)?.state !== 'on_the_way') throw new BadRequestException('Tap "On my way" first');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.job.update({ where: { id: jobId }, data: { arrivedAt: new Date(), ...CLEAR_POSITION } });
+      await tx.jobEvent.create({ data: { jobId, actorId: user.id, type: 'ARRIVED', note: 'The professional arrived' } });
+    });
+    const pro = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { id: job.professionalId }, select: { businessName: true, user: { select: { name: true } } } });
+    await this.notifications.notify({
+      userId: job.customerId, type: 'PRO_ON_THE_WAY', title: `${pro.businessName ?? pro.user.name} has arrived 📍`,
+      body: `"${job.request.title}"`, data: { jobId, url: `/jobs/${jobId}` },
+    });
+    this.realtime.emitToUser(job.customerId, 'job_arrival', { jobId });
+    return this.detail(user, jobId);
+  }
+
   async cancel(user: AuthUser, jobId: string, reason: string) {
     const { job, role, otherUserId } = await this.access(user, jobId);
     if (role === 'admin') throw new ForbiddenException('Admins resolve disputes instead');
     if (!['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'].includes(job.status)) throw new BadRequestException('This job can no longer be cancelled');
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, jobId, job.status, 'CANCELLED', user.id, role === 'professional' ? 'CANCELLED_BY_PROFESSIONAL' : 'CANCELLED_BY_CUSTOMER', reason, {
-        cancelledAt: new Date(), cancelledById: user.id, cancellationReason: reason,
+        cancelledAt: new Date(), cancelledById: user.id, cancellationReason: reason, ...CLEAR_POSITION,
       });
       await this.availability.release(tx, jobId);
       await tx.jobChange.updateMany({ where: { jobId, status: 'PROPOSED' }, data: { status: 'WITHDRAWN' } });

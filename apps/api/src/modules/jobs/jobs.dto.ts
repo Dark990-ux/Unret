@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsInt, IsOptional, IsString, Length, MaxLength, Min } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { PageQuery } from '../../common/pagination';
 
 export class JobsQuery extends PageQuery {
@@ -16,6 +16,18 @@ export class ProposeChangeDto {
 
 export class RespondChangeDto {
   @IsIn(['accept', 'reject']) decision: 'accept' | 'reject';
+}
+
+export class OnMyWayDto {
+  /** Minutes until arrival (the professional's estimate) */
+  @IsInt() @Min(5) @Max(240) etaMinutes: number;
+  /** Current position, only if the professional agreed to share it */
+  @IsOptional() @IsLatitude() lat?: number;
+  @IsOptional() @IsLongitude() lng?: number;
+}
+export class LocationDto {
+  @IsLatitude() lat: number;
+  @IsLongitude() lng: number;
 }
 
 export class CancelJobDto {

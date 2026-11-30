@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE "Job" ADD COLUMN     "arrivedAt" TIMESTAMP(3),
+ADD COLUMN     "enRouteAt" TIMESTAMP(3),
+ADD COLUMN     "etaAt" TIMESTAMP(3),
+ADD COLUMN     "proLat" DOUBLE PRECISION,
+ADD COLUMN     "proLng" DOUBLE PRECISION,
+ADD COLUMN     "proLocationAt" TIMESTAMP(3);
+

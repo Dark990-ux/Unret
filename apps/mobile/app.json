@@ -27,7 +27,8 @@
       "expo-localization",
       "@react-native-community/datetimepicker",
       ["expo-notifications", { "color": "#2b2fd6" }],
-      ["expo-image-picker", { "photosPermission": "UNRET uses your photos so you can attach pictures to requests, messages and your portfolio." }]
+      ["expo-image-picker", { "photosPermission": "UNRET uses your photos so you can attach pictures to requests, messages and your portfolio." }],
+      ["expo-location", { "locationWhenInUsePermission": "When you tap \"On my way\", UNRET can show the customer where you are until you arrive. Your location is not kept afterwards." }]
     ],
     "experiments": { "typedRoutes": false }
   }

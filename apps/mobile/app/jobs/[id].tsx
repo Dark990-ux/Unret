@@ -4,6 +4,7 @@ import { Linking, View } from 'react-native';
 import { DateTimeField } from '@/components/domain';
 import { PaymentFollowUp, PaymentPanel } from '@/components/payment';
 import { bookAgain } from '@/components/my-pros';
+import { ArrivalBanner, OnMyWayPanel } from '@/components/arrival';
 import { useTheme } from '@/components/theme';
 import { Alert, Avatar, Badge, Button, Card, Divider, Empty, Field, Input, KV, Loader, Row, Screen, Section, Segmented, Sheet, StarInput, StatusBadge, Text } from '@/components/ui';
 import { absUrl, api } from '@/lib/api';
@@ -34,6 +35,7 @@ export default function JobDetail() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useRealtime('notification', (n: any) => n.data?.jobId === id && reload());
+  useRealtime('job_arrival', (p: any) => p?.jobId === id && reload());
   const act = async (path: string, body: unknown = {}) => {
     setBusy(true); setErr(null);
     try { setData(await api(path, { method: 'POST', body })); setSheet(null); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -56,6 +58,8 @@ export default function JobDetail() {
       {err && <Alert>{err}</Alert>}
       {booked && isCustomer && j.status === 'SCHEDULED' && <Alert tone="green">🎉 {t('Booking confirmed! {name} has been notified. You can message them from here.', { name: j.professional.displayName })}</Alert>}
       {j.request.instantBooking && !booked && <Text variant="small">⚡ {t('Booked instantly at the listed price')}</Text>}
+      {isCustomer ? <ArrivalBanner arrival={j.arrival} name={j.professional.displayName} active={['ACCEPTED', 'SCHEDULED'].includes(j.status)} />
+        : <OnMyWayPanel jobId={j.id} arrival={j.arrival} canSetOff={can('on_my_way')} onUpdated={setData} />}
       {j.status === 'DISPUTED' && <Alert tone="amber">{t('This job is in dispute. The UNRET team is reviewing it and will contact both parties.')}</Alert>}
       {j.status === 'IN_PROGRESS' && j.professionalConfirmedAt && !j.customerConfirmedAt && (
         <Alert tone="blue">{isCustomer ? t('The professional marked the job as finished. Please confirm, or open a dispute if something is wrong. Without a response the job completes automatically after 7 days.') : t('Waiting for the customer to confirm completion.')}</Alert>

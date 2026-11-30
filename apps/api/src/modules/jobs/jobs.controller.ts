@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../../common/decorators';
-import { AssignDto, CancelJobDto, DisputeDto, JobsQuery, ProposeChangeDto, RespondChangeDto } from './jobs.dto';
+import { AssignDto, CancelJobDto, DisputeDto, LocationDto, OnMyWayDto, JobsQuery, ProposeChangeDto, RespondChangeDto } from './jobs.dto';
 import { JobsService } from './jobs.service';
 
 @ApiTags('jobs')
@@ -23,6 +23,26 @@ export class JobsController {
   @Post(':id/start')
   start(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.jobs.start(user, id);
+  }
+
+  @Post(':id/on-my-way')
+  onMyWay(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: OnMyWayDto) {
+    return this.jobs.onMyWay(user, id, dto);
+  }
+
+  @Post(':id/location')
+  location(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: LocationDto) {
+    return this.jobs.location(user, id, dto);
+  }
+
+  @Post(':id/stop-sharing')
+  stopSharing(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.jobs.stopSharing(user, id);
+  }
+
+  @Post(':id/arrived')
+  arrived(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.jobs.arrived(user, id);
   }
 
   @Post(':id/confirm-completion')
