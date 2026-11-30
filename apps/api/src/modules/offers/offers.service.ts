@@ -74,7 +74,8 @@ export class OffersService {
       if (dto.message) await tx.message.create({ data: { conversationId: conv.id, senderId: user.id, body: dto.message } });
       return o;
     });
-    await this.audit.log({ actorId: user.id, action: 'offer.create', entityType: 'Offer', entityId: offer.id, metadata: { requestId: req.id, priceMinor: dto.priceMinor } });
+    await this.audit.log({ actorId: user.id, action: 'offer.create', entityType: 'Offer', entityId: offer.id, metadata: { requestId: req.id, priceMinor: dto.priceMinor, templateId: dto.templateId } });
+    await this.templateUsed(pid, dto.templateId);
     const pro = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { id: pid }, include: { user: { select: { name: true } } } });
     await this.notifications.notify({
       userId: req.customerId, type: 'NEW_OFFER',
@@ -104,12 +105,18 @@ export class OffersService {
       await this.conversations.system(conv.id, `Offer revised (v${next}): ${formatMoney(dto.priceMinor, offer.request.currency)}`, tx);
     });
     await this.audit.log({ actorId: user.id, action: 'offer.revise', entityType: 'Offer', entityId: offerId, metadata: { revision: next, priceMinor: dto.priceMinor } });
+    await this.templateUsed(offer.professionalId, dto.templateId);
     await this.notifications.notify({
       userId: offer.request.customerId, type: 'OFFER_REVISED', title: 'An offer was updated',
       body: `New price: ${formatMoney(dto.priceMinor, offer.request.currency)} for "${offer.request.title}"`,
       data: { requestId: offer.requestId, offerId, url: `/requests/${offer.requestId}` },
     });
     return this.get(user, offerId);
+  }
+
+  /** Most used templates are offered first. Only the professional's own templates count. */
+  private async templateUsed(professionalId: string, templateId?: string) {
+    if (templateId) await this.prisma.offerTemplate.updateMany({ where: { id: templateId, professionalId }, data: { useCount: { increment: 1 }, lastUsedAt: new Date() } });
   }
 
   async withdraw(user: AuthUser, offerId: string) {

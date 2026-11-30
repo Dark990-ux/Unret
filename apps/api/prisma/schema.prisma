@@ -356,6 +356,7 @@ model ProfessionalProfile {
   availabilityAlerts       AvailabilityAlert[]
   subscriptions            ProfessionalSubscription[]
   directRequests           ServiceRequest[]           @relation("DirectRequests")
+  offerTemplates           OfferTemplate[]
 
   @@index([countryCode, visibility])
   @@index([companyId])
@@ -410,14 +411,15 @@ model ServiceCategory {
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
-  parent        ServiceCategory?      @relation("CategoryTree", fields: [parentId], references: [id])
-  children      ServiceCategory[]     @relation("CategoryTree")
-  translations  CategoryTranslation[]
-  countries     CategoryCountry[]
-  services      ProfessionalService[]
-  requests      ServiceRequest[]
-  portfolio     PortfolioItem[]
-  verifications Verification[]
+  parent         ServiceCategory?      @relation("CategoryTree", fields: [parentId], references: [id])
+  children       ServiceCategory[]     @relation("CategoryTree")
+  translations   CategoryTranslation[]
+  countries      CategoryCountry[]
+  services       ProfessionalService[]
+  requests       ServiceRequest[]
+  portfolio      PortfolioItem[]
+  verifications  Verification[]
+  offerTemplates OfferTemplate[]
 
   @@index([parentId])
 }
@@ -1220,25 +1222,25 @@ enum ErrorStatus {
 
 /// One kind of error (same place, same message), from the app, the website or the server.
 model ErrorGroup {
-  id          String      @id @default(uuid())
+  id           String      @id @default(uuid())
   /// Hash of source + error name + message (numbers and ids removed) + where it happened
-  fingerprint String      @unique
+  fingerprint  String      @unique
   /// api | web | app
-  source      String
-  name        String
-  message     String
+  source       String
+  name         String
+  message      String
   /// The screen / page / route where it happens most recently
-  where       String?
-  status      ErrorStatus @default(OPEN)
-  count       Int         @default(0)
-  firstSeenAt DateTime    @default(now())
-  lastSeenAt  DateTime    @default(now())
+  where        String?
+  status       ErrorStatus @default(OPEN)
+  count        Int         @default(0)
+  firstSeenAt  DateTime    @default(now())
+  lastSeenAt   DateTime    @default(now())
   /// Last app/website version that reported it
-  lastRelease String?
-  resolvedAt  DateTime?
+  lastRelease  String?
+  resolvedAt   DateTime?
   resolvedById String?
   /// Last time administrators were alerted about this group
-  alertedAt   DateTime?
+  alertedAt    DateTime?
 
   events ErrorEvent[]
 
@@ -1291,4 +1293,33 @@ model SavedAddress {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Saved offers a professional reuses ("Socket replacement – 150 lei + materials"): one tap fills the offer form.
+model OfferTemplate {
+  id                 String         @id @default(uuid())
+  professionalId     String
+  name               String
+  /// Shown first for requests in this service (optional)
+  categoryId         String?
+  priceMinor         Int
+  priceType          OfferPriceType @default(FIXED)
+  description        String
+  materialsIncluded  Boolean        @default(false)
+  materialsNote      String?
+  additionalExpenses String?
+  depositPercent     Int?
+  depositNote        String?
+  /// Usual length of the job, to fill the appointment end
+  durationMinutes    Int?
+  message            String?
+  useCount           Int            @default(0)
+  lastUsedAt         DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  category     ServiceCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([professionalId])
 }

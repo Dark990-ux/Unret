@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Bell, Briefcase, Calendar, ChevronDown, ClipboardList, Globe, Inbox, LayoutDashboard, LogOut, Menu, MessageSquare,
   Search, Settings, Shield, ShieldCheck, Star, User, Users, Wallet, X, Heart, BarChart3, FolderTree, Flag, Scale, CreditCard, ScrollText, Landmark, Layers, AlertTriangle, Building2, Plus, Archive, Bug, LifeBuoy, UserCog,
+  FileText,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useT, LOCALES } from '@/lib/i18n';
@@ -262,6 +263,7 @@ export function ProShell({ children }: { children: React.ReactNode }) {
     { href: '/pro', label: t('Overview'), icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: '/pro/requests', label: t('Requests'), icon: <Inbox className="h-4 w-4" /> },
     { href: '/pro/offers', label: t('My offers'), icon: <ClipboardList className="h-4 w-4" /> },
+    { href: '/pro/templates', label: t('Offer templates'), icon: <FileText className="h-4 w-4" /> },
     { href: '/jobs?as=professional', label: t('Jobs'), icon: <Briefcase className="h-4 w-4" /> },
     { href: '/pro/availability', label: t('Calendar'), icon: <Calendar className="h-4 w-4" /> },
     { href: '/pro/profile', label: t('Profile'), icon: <User className="h-4 w-4" /> },

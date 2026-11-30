@@ -60,6 +60,7 @@ export default function Account() {
           <Divider />
           <Button title={`✏️ ${t('Edit profile')}`} onPress={() => router.push('/pro/profile')} />
           <Button title={t('Calendar & availability')} variant="outline" onPress={() => router.push('/pro/availability')} />
+          <Button title={`📋 ${t('Offer templates')}`} variant="outline" onPress={() => router.push('/pro/templates')} />
           <Button title={`🏦 ${t('Payout account (IBAN)')}`} variant="outline" onPress={() => router.push('/pro/payout')} />
           <Button title={t('View public profile')} variant="ghost" onPress={() => router.push(`/pros/${me.professional!.id}`)} />
         </Card>

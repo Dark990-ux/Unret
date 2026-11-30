@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { date, dateTime, fromLocalInput, majorToMinor, money, period, toLocalInput } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { OfferTemplate, SaveAsTemplate, TemplateChips, fieldsFromTemplate } from '@/components/offer-templates';
 import { describeAvailability } from '@/lib/availability';
 
 export default function Page() {
@@ -90,7 +91,7 @@ function ProRequest() {
               )}
             </Card>
           ) : open && !r.match?.declined ? (
-            <OfferForm requestId={id} currency={r.currency} existing={editing ? { offer, latest } : null} onDone={() => { setEditing(false); reload(); }} onCancel={editing ? () => setEditing(false) : undefined} />
+            <OfferForm requestId={id} categoryId={r.categoryId} currency={r.currency} existing={editing ? { offer, latest } : null} onDone={() => { setEditing(false); reload(); }} onCancel={editing ? () => setEditing(false) : undefined} />
           ) : (
             <Card className="p-5 text-sm text-ink-muted">{r.match?.declined ? t('You marked this request as not interesting.') : t('This request is no longer accepting offers.')}</Card>
           )}
@@ -100,7 +101,7 @@ function ProRequest() {
   );
 }
 
-function OfferForm({ requestId, currency, existing, onDone, onCancel }: { requestId: string; currency: string; existing: { offer: any; latest: any } | null; onDone: () => void; onCancel?: () => void }) {
+function OfferForm({ requestId, categoryId, currency, existing, onDone, onCancel }: { requestId: string; categoryId?: string; currency: string; existing: { offer: any; latest: any } | null; onDone: () => void; onCancel?: () => void }) {
   const { t } = useT();
   const l = existing?.latest;
   const defaultExpiry = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
@@ -112,6 +113,14 @@ function OfferForm({ requestId, currency, existing, onDone, onCancel }: { reques
   });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Template picked above the form: fills price, description, materials, deposit; its duration fills the end time.
+  const [tpl, setTpl] = useState<OfferTemplate | null>(null);
+  const pick = (x: OfferTemplate) => {
+    setTpl(x);
+    const v = fieldsFromTemplate(x);
+    setF((s) => ({ ...s, ...v, message: existing ? s.message : v.message || s.message, end: s.start && x.durationMinutes ? toLocalInput(new Date(new Date(s.start).getTime() + x.durationMinutes * 60e3)) : s.end }));
+  };
+  const minutes = f.start && f.end ? Math.round((new Date(f.end).getTime() - new Date(f.start).getTime()) / 60e3) : null;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -122,6 +131,7 @@ function OfferForm({ requestId, currency, existing, onDone, onCancel }: { reques
       proposedStartAt: fromLocalInput(f.start), proposedEndAt: fromLocalInput(f.end), message: f.message || undefined,
       expiresAt: new Date(f.expiresAt + 'T23:59:00').toISOString(),
       depositPercent: f.depositPercent ? Number(f.depositPercent) : undefined, depositNote: f.depositPercent && f.depositNote ? f.depositNote : undefined,
+      templateId: tpl?.id,
     };
     try {
       if (existing) await api(`/offers/${existing.offer.id}/revise`, { body });
@@ -138,6 +148,7 @@ function OfferForm({ requestId, currency, existing, onDone, onCancel }: { reques
       <h2 className="mb-4 font-semibold text-ink dark:text-white">{existing ? t('Revise your offer') : t('Send an offer')}</h2>
       {existing && <div className="mb-4"><Alert tone="blue">{t('A new version is created; the customer sees the full history.')}</Alert></div>}
       <form onSubmit={submit} className="space-y-4">
+        <TemplateChips requestId={requestId} currency={currency} selected={tpl?.id ?? null} onPick={pick} />
         <div className="grid grid-cols-[1fr_auto] gap-3">
           <Field label={t('Price ({cur})', { cur: currency })} required><Input type="number" min={0} step="0.01" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} required /></Field>
           <Field label={t('Type')}>
@@ -150,7 +161,7 @@ function OfferForm({ requestId, currency, existing, onDone, onCancel }: { reques
         <Field label={t('Additional expenses')}><Input value={f.additionalExpenses} onChange={(e) => setF({ ...f, additionalExpenses: e.target.value })} placeholder={t('e.g. transport 50 RON outside the city')} /></Field>
         <DepositPicker value={f.depositPercent} note={f.depositNote} price={f.price} currency={currency} onChange={(depositPercent, depositNote) => setF({ ...f, depositPercent, depositNote })} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('Proposed start')}><Input type="datetime-local" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field>
+          <Field label={t('Proposed start')}><Input type="datetime-local" value={f.start} onChange={(e) => { const start = e.target.value; setF({ ...f, start, end: start && tpl?.durationMinutes && !f.end ? toLocalInput(new Date(new Date(start).getTime() + tpl.durationMinutes * 60e3)) : f.end }); }} /></Field>
           <Field label={t('Proposed end')}><Input type="datetime-local" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
         </div>
         <Field label={t('Offer valid until')}><Input type="date" min={new Date().toISOString().slice(0, 10)} value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></Field>
@@ -160,6 +171,7 @@ function OfferForm({ requestId, currency, existing, onDone, onCancel }: { reques
           <Button type="submit" loading={busy} className="flex-1">{existing ? t('Send revised offer') : t('Send offer')}</Button>
           {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>{t('Cancel')}</Button>}
         </div>
+        <SaveAsTemplate fields={f} categoryId={categoryId} durationMinutes={minutes && minutes > 0 ? minutes : tpl?.durationMinutes} />
         <p className="text-xs text-ink-muted"><Badge tone="gray">{t('Tip')}</Badge> {t('Clear offers that list what is included are accepted more often.')}</p>
       </form>
     </Card>

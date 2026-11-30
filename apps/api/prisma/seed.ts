@@ -321,6 +321,16 @@ async function main() {
     ] });
   }
 
+  // Offers Ion sends often (Offer templates).
+  if (!(await prisma.offerTemplate.count({ where: { professionalId: ion.id } }))) {
+    const electrical = await catId('electrical');
+    await prisma.offerTemplate.createMany({ data: [
+      { professionalId: ion.id, categoryId: electrical, name: 'Înlocuire priză', priceMinor: 15000, priceType: 'FIXED', description: 'Înlocuire priză sau întrerupător existent, verificare circuit, curățenie după lucrare.', materialsIncluded: false, materialsNote: 'Priza o cumpără clientul sau o aduc eu la preț de magazin.', durationMinutes: 60, useCount: 12 },
+      { professionalId: ion.id, categoryId: electrical, name: 'Montaj corp de iluminat', priceMinor: 12000, priceType: 'FIXED', description: 'Montaj lustră, aplică sau spot, conectare și verificare funcționare.', materialsIncluded: false, durationMinutes: 60, useCount: 7 },
+      { professionalId: ion.id, categoryId: electrical, name: 'Tablou electric nou', priceMinor: 120000, priceType: 'ESTIMATED', description: 'Înlocuire tablou electric cu siguranțe automate și diferențial, etichetare circuite, verificare instalație.', materialsIncluded: true, depositPercent: 30, depositNote: 'Pentru materiale (tablou, siguranțe).', durationMinutes: 360, useCount: 3 },
+    ] });
+  }
+
   console.log(`\n✔ Seed complete. Demo password for all accounts: ${PASSWORD}`);
   console.log('  Admin:        admin@unret.ro');
   console.log('  Customer:     ana.popescu@example.com');

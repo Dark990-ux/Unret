@@ -10,6 +10,7 @@ import { date, dateTime, majorToMinor, money, period } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { openChat } from '@/lib/chat';
 import { useT } from '@/lib/i18n';
+import { OfferTemplate, SaveAsTemplate, TemplateChips, fieldsFromTemplate } from '@/components/offer-templates';
 import { describeAvailability } from '@/lib/availability';
 
 export default function ProRequest() {
@@ -58,13 +59,13 @@ export default function ProRequest() {
           </Card>
         </Section>
       ) : open && !r.match?.declined ? (
-        <OfferForm requestId={id} currency={r.currency} existing={editing ? { offer, latest } : null} onDone={() => { setEditing(false); reload(); }} />
+        <OfferForm requestId={id} categoryId={r.categoryId} currency={r.currency} existing={editing ? { offer, latest } : null} onDone={() => { setEditing(false); reload(); }} />
       ) : <Text variant="small">{r.match?.declined ? t('You marked this request as not interesting.') : t('This request is no longer accepting offers.')}</Text>}
     </Screen>
   );
 }
 
-function OfferForm({ requestId, currency, existing, onDone }: { requestId: string; currency: string; existing: { offer: any; latest: any } | null; onDone: () => void }) {
+function OfferForm({ requestId, categoryId, currency, existing, onDone }: { requestId: string; categoryId?: string; currency: string; existing: { offer: any; latest: any } | null; onDone: () => void }) {
   const { t } = useT();
   const th = useTheme();
   const l = existing?.latest;
@@ -73,6 +74,14 @@ function OfferForm({ requestId, currency, existing, onDone }: { requestId: strin
   const [hours, setHours] = useState(l?.proposedStartAt && l?.proposedEndAt ? String((new Date(l.proposedEndAt).getTime() - new Date(l.proposedStartAt).getTime()) / 36e5) : '2');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Template picked above the form fills everything; its usual duration sets the appointment length.
+  const [tpl, setTpl] = useState<OfferTemplate | null>(null);
+  const pick = (x: OfferTemplate) => {
+    setTpl(x);
+    const v = fieldsFromTemplate(x);
+    setF((s) => ({ ...s, ...v, message: existing ? s.message : v.message || s.message }));
+    if (x.durationMinutes) setHours(String(x.durationMinutes / 60));
+  };
   const submit = async () => {
     setBusy(true); setErr(null);
     const body = {
@@ -80,6 +89,7 @@ function OfferForm({ requestId, currency, existing, onDone }: { requestId: strin
       materialsNote: f.materialsNote || undefined, additionalExpenses: f.additionalExpenses || undefined, message: f.message || undefined,
       depositPercent: f.depositPercent ? Number(f.depositPercent) : undefined, depositNote: f.depositPercent && f.depositNote ? f.depositNote : undefined,
       proposedStartAt: start?.toISOString(), proposedEndAt: start ? new Date(start.getTime() + (Number(hours) || 1) * 36e5).toISOString() : undefined,
+      templateId: tpl?.id,
     };
     try {
       if (existing) await api(`/offers/${existing.offer.id}/revise`, { body }); else await api('/offers', { body: { ...body, requestId } });
@@ -90,6 +100,7 @@ function OfferForm({ requestId, currency, existing, onDone }: { requestId: strin
     <Section title={existing ? t('Revise your offer') : t('Send an offer')}>
       <Card style={{ gap: 12 }}>
         {existing && <Alert tone="blue">{t('A new version is created; the customer sees the full history.')}</Alert>}
+        <TemplateChips requestId={requestId} currency={currency} selected={tpl?.id ?? null} onPick={pick} />
         <Field label={t('Price ({cur})', { cur: currency })} required><Input value={f.price} onChangeText={(price) => setF({ ...f, price })} keyboardType="decimal-pad" accessibilityLabel={t('Price ({cur})', { cur: currency })} /></Field>
         <Segmented value={f.priceType} onChange={(priceType) => setF({ ...f, priceType })} items={[{ value: 'FIXED', label: t('Fixed price') }, { value: 'ESTIMATED', label: t('Estimate') }]} />
         <Field label={t('What is included')} required><Input multiline value={f.description} onChangeText={(description) => setF({ ...f, description })} placeholder={t('Describe the work you will do for this price.')} accessibilityLabel={t('What is included')} /></Field>
@@ -105,6 +116,7 @@ function OfferForm({ requestId, currency, existing, onDone }: { requestId: strin
         {!existing && <Field label={t('Message to the customer')}><Input multiline value={f.message} onChangeText={(message) => setF({ ...f, message })} style={{ minHeight: 70 }} /></Field>}
         {err && <Alert>{err}</Alert>}
         <Button title={existing ? t('Send revised offer') : t('Send offer')} onPress={submit} loading={busy} disabled={!f.price || f.description.trim().length < 10} />
+        <SaveAsTemplate fields={f} categoryId={categoryId} durationMinutes={start ? Math.round((Number(hours) || 0) * 60) || null : tpl?.durationMinutes} />
         <Text variant="small">{t('Clear offers that list what is included are accepted more often.')}</Text>
       </Card>
     </Section>
