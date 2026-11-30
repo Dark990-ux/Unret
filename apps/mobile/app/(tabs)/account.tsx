@@ -72,7 +72,7 @@ export default function Account() {
 
       <Card>
         <Button title={t('Notifications')} variant="ghost" onPress={() => router.push('/notifications')} style={{ justifyContent: 'flex-start' }} />
-        <Button title={t('Saved professionals')} variant="ghost" onPress={() => router.push('/search?saved=1')} style={{ justifyContent: 'flex-start' }} />
+        <Button title={`♥ ${t('Your professionals')}`} variant="ghost" onPress={() => router.push('/my-pros')} style={{ justifyContent: 'flex-start' }} />
         <Button title={t('Settings')} variant="ghost" onPress={() => router.push('/settings')} style={{ justifyContent: 'flex-start' }} />
       </Card>
       {me.role === 'ADMIN' && <Alert tone="blue">{t('Administration is available on the website.')}</Alert>}

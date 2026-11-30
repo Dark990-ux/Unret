@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { DateTimeField } from '@/components/domain';
 import { PaymentFollowUp, PaymentPanel } from '@/components/payment';
+import { bookAgain } from '@/components/my-pros';
 import { useTheme } from '@/components/theme';
 import { Alert, Avatar, Badge, Button, Card, Divider, Empty, Field, Input, KV, Loader, Row, Screen, Section, Segmented, Sheet, StarInput, StatusBadge, Text } from '@/components/ui';
 import { absUrl, api } from '@/lib/api';
@@ -66,6 +67,7 @@ export default function JobDetail() {
       {can('start') && <Button title={t('Start work')} onPress={() => act(`/jobs/${id}/start`)} loading={busy} />}
       {can('confirm_completion') && <Button title={isCustomer ? t('Confirm job is done') : t('Mark job as finished')} onPress={() => act(`/jobs/${id}/confirm-completion`)} loading={busy} />}
       {can('review') && <Button title={`★ ${t('Leave a review')}`} onPress={() => setSheet('review')} />}
+      {isCustomer && j.status === 'COMPLETED' && <Button title={`🔁 ${t('Book again')}`} variant={can('review') ? 'outline' : 'primary'} onPress={() => bookAgain(j.id)} />}
 
       {pending && (
         <Card style={{ borderColor: th.amber, borderWidth: 1 }}>

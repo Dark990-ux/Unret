@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Pressable, ScrollView, Share, View } from 'react-native';
+import { MyPro, MyProCard } from '@/components/my-pros';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCategories } from '@/components/domain';
 import { hero, useTheme } from '@/components/theme';
@@ -73,6 +74,7 @@ function CustomerHome() {
   const { tree } = useCategories();
   const jobs = useApi<{ items: any[] }>('/jobs', { as: 'customer', filter: 'active', pageSize: 50 });
   const reqs = useApi<{ items: any[] }>('/requests/mine', { filter: 'active', pageSize: 50 });
+  const myPros = useApi<MyPro[]>('/rebook/professionals');
   return (
     <View style={{ flex: 1, backgroundColor: th.bg }}>
       <Header subtitle={t('What do you need help with?')}>
@@ -81,13 +83,21 @@ function CustomerHome() {
           <Button title={t('Search')} icon="⌕" variant="glass" onPress={() => router.push('/search')} style={{ flex: 1 }} />
         </Row>
       </Header>
-      <Screen onRefresh={() => { jobs.refresh(); reqs.refresh(); }} refreshing={jobs.refreshing}>
+      <Screen onRefresh={() => { jobs.refresh(); reqs.refresh(); myPros.refresh(); }} refreshing={jobs.refreshing}>
 
         {/* Jobs and requests have their own tabs; Home only shows how many and links there. */}
         <Row style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
           <Shortcut icon="⚒" label={t('Upcoming and active jobs')} value={jobs.data?.items.length} alert={jobs.data?.items.filter((j) => jobNeedsMe(j, 'customer')).length} onPress={() => router.push('/(tabs)/jobs')} />
           <Shortcut icon="▤" label={t('Active requests')} value={reqs.data?.items.filter((r) => r.status !== 'OFFER_ACCEPTED').length} alert={reqs.data?.items.filter(requestHasOffersToChoose).length} alertLabel={t('with offers')} onPress={() => router.push('/(tabs)/requests')} />
         </Row>
+
+        {(myPros.data?.length ?? 0) > 0 && (
+          <Section title={`🔁 ${t('Book again')}`} action={<Text variant="small" style={{ color: th.brand }} onPress={() => router.push('/my-pros')}>{t('See all')} ›</Text>}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {myPros.data!.slice(0, 6).map((p) => <MyProCard key={p.professionalId} p={p} compact />)}
+            </ScrollView>
+          </Section>
+        )}
 
         <Section title={t('Browse services')}>
           {tree.map((c) => (

@@ -31,7 +31,9 @@ export function BookNowButton({ pro, service, className, size }: { pro: { id: st
   );
 }
 
-function BookingModal({ pro, service, onClose }: { pro: { id: string; displayName: string; city: string | null }; service: InstantService; onClose: () => void }) {
+export type BookingPrefill = { city?: string | null; lat?: number | null; lng?: number | null; addressText?: string | null; paymentMethod?: string | null };
+
+export function BookingModal({ pro, service, onClose, prefill }: { pro: { id: string; displayName: string; city: string | null }; service: InstantService; onClose: () => void; prefill?: BookingPrefill }) {
   const { t, intl } = useT();
   const { me: user } = useAuth();
   const router = useRouter();
@@ -40,12 +42,13 @@ function BookingModal({ pro, service, onClose }: { pro: { id: string; displayNam
   const [start, setStart] = useState<string | null>(null);
   const [place, setPlace] = useState<{ city: string; lat?: number; lng?: number }>(() => {
     // Start from the customer's city (or the professional's), with its coordinates.
+    if (prefill?.city && prefill.lat != null && prefill.lng != null) return { city: prefill.city, lat: prefill.lat, lng: prefill.lng };
     const c = citiesFor(user?.countryCode ?? 'RO').find((x) => x.name === (user?.city ?? pro.city));
     return c ? { city: c.name, lat: c.lat, lng: c.lng } : { city: '' };
   });
-  const [address, setAddress] = useState(user?.addressText ?? '');
+  const [address, setAddress] = useState(prefill?.addressText ?? user?.addressText ?? '');
   const [note, setNote] = useState('');
-  const [payment, setPayment] = useState<Method | null>(null);
+  const [payment, setPayment] = useState<Method | null>(prefill?.paymentMethod && prefill.paymentMethod !== 'DIRECT' ? (prefill.paymentMethod as Method) : null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -131,5 +134,42 @@ function BookingModal({ pro, service, onClose }: { pro: { id: string; displayNam
         </div>
       </div>
     </Modal>
+  );
+}
+
+type RebookInfo = {
+  jobId: string; professionalId: string; professionalName: string; available: boolean; reason: string | null; categoryId: string; title: string; description: string;
+  city: string | null; lat: number | null; lng: number | null; addressText: string | null; paymentMethod: string | null; lastPriceMinor: number; currency: string;
+  bookNow: { categoryId: string; priceMinor: number; currency: string; durationMinutes: number } | null;
+};
+
+/**
+ * "🔁 Book again" for a past job: opens "Book now" with the same address when the professional sells the service at a
+ * fixed price, otherwise a request with the old details, sent only to the same professional.
+ */
+export function BookAgainButton({ jobId, label, variant, size, className }: { jobId: string; label?: string; variant?: 'primary' | 'outline'; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+  const { t } = useT();
+  const router = useRouter();
+  const [info, setInfo] = useState<RebookInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await api<RebookInfo>(`/rebook/jobs/${jobId}`);
+      if (r.bookNow) setInfo(r);
+      else router.push(`/requests/new?repeat=${jobId}`);
+    } catch {
+      router.push(`/requests/new?repeat=${jobId}`);
+    } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <Button variant={variant} size={size} className={className} loading={busy} onClick={go} data-testid="book-again">🔁 {label ?? t('Book again')}</Button>
+      {info?.bookNow && (
+        <BookingModal onClose={() => setInfo(null)} pro={{ id: info.professionalId, displayName: info.professionalName, city: info.city }}
+          service={{ categoryId: info.bookNow.categoryId, categoryName: info.title, description: null, indicativePriceMinor: info.bookNow.priceMinor, currency: info.bookNow.currency, durationMinutes: info.bookNow.durationMinutes }}
+          prefill={info} />
+      )}
+    </>
   );
 }

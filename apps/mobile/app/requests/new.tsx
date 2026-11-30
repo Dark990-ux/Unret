@@ -16,7 +16,7 @@ import { CITIES } from '@unret/shared';
 export default function NewRequest() {
   const { t, intl, locale } = useT();
   const { me } = useAuth();
-  const params = useLocalSearchParams<{ category?: string; professionalId?: string; professionalName?: string }>();
+  const params = useLocalSearchParams<{ category?: string; professionalId?: string; professionalName?: string; repeat?: string }>();
   const { flat } = useCategories();
   const [f, setF] = useState({ categoryId: params.category ?? '', title: '', description: '', serviceMode: 'ON_SITE', city: me?.city ?? '', lat: undefined as number | undefined, lng: undefined as number | undefined, addressText: me?.addressText ?? '', budgetMax: '', urgency: 'NORMAL', timeWindow: '' });
   // When the customer is available for the work
@@ -26,6 +26,16 @@ export default function NewRequest() {
   const [calendar, setCalendar] = useState(false);
   const whenOk = when === 'any' || (when === 'weekdays' ? days.length > 0 : dates.length > 0);
   const [payment, setPayment] = useState<Method | null>(null);
+  // Repeating a past job: same service, description and address, sent to the same professional.
+  const repeat = useApi<any>(params.repeat ? `/rebook/jobs/${params.repeat}` : null);
+  const [toEveryone, setToEveryone] = useState(false);
+  const target = toEveryone ? null : repeat.data?.available ? { id: repeat.data.professionalId as string, name: repeat.data.professionalName as string } : params.professionalId ? { id: params.professionalId, name: params.professionalName || t('this professional') } : null;
+  useEffect(() => {
+    const d = repeat.data;
+    if (!d) return;
+    setF((s) => ({ ...s, categoryId: d.categoryId, title: d.title, description: d.description || s.description, serviceMode: d.serviceMode, city: d.city ?? s.city, lat: d.lat ?? undefined, lng: d.lng ?? undefined, addressText: d.addressText ?? s.addressText }));
+    if (d.paymentMethod && d.paymentMethod !== 'DIRECT') setPayment(d.paymentMethod);
+  }, [repeat.data]);
   const [files, setFiles] = useState<{ key: string; url: string }[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +69,7 @@ export default function NewRequest() {
         availabilityMode: when, availableWeekdays: when === 'weekdays' ? days : undefined, availableDates: when === 'dates' ? dates.map(ymd) : undefined, preferredTimeWindow: f.timeWindow || undefined, budgetMaxMinor: majorToMinor(f.budgetMax), urgency: f.urgency,
         attachmentKeys: files.map((x) => x.key), publish, paymentMethod: payment ?? undefined,
         // Opened from a professional's profile: the request goes to that professional only.
-        professionalId: params.professionalId || undefined,
+        professionalId: target?.id,
       } });
       router.replace(`/requests/${r.id}`);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -67,8 +77,14 @@ export default function NewRequest() {
 
   return (
     <Screen>
-      {params.professionalId ? (
-        <Alert tone="blue">✦ {t('This request goes only to {name}. They will reply with an offer.', { name: params.professionalName || t('this professional') })}</Alert>
+      {repeat.data && (repeat.data.available
+        ? <Alert tone="green">🔁 {t('Same job as last time with {name}. Check the details and choose when you are available.', { name: repeat.data.professionalName })}</Alert>
+        : <Alert tone="amber">{t(repeat.data.reason)} {t('Your request will go to matching professionals instead.')}</Alert>)}
+      {target ? (
+        <>
+          <Alert tone="blue">✦ {t('This request goes only to {name}. They will reply with an offer.', { name: target.name })}</Alert>
+          <Text variant="small" style={{ textDecorationLine: 'underline' }} onPress={() => setToEveryone(true)}>{t('Send it to all matching professionals instead')}</Text>
+        </>
       ) : <Text variant="small">{t('Free and without obligation. Matching professionals will send you offers.')}</Text>}
       {ai.data?.photoRequest && !aiState.filled && (
         <Card>

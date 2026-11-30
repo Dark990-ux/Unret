@@ -19,17 +19,19 @@ export default function BookNow() {
   const th = useTheme();
   const { t, intl } = useT();
   const { me } = useAuth();
-  const q = useLocalSearchParams<{ professionalId: string; categoryId: string; name?: string; service?: string; description?: string; city?: string }>();
+  const q = useLocalSearchParams<{ professionalId: string; categoryId: string; name?: string; service?: string; description?: string; city?: string; lat?: string; lng?: string; address?: string; payment?: string }>();
   const slots = useApi<Slots>(`/bookings/slots?professionalId=${q.professionalId}&categoryId=${q.categoryId}`);
   const [day, setDay] = useState<string | null>(null);
   const [start, setStart] = useState<string | null>(null);
   const [place, setPlace] = useState<{ city: string; lat?: number; lng?: number }>(() => {
+    // Booking again: the address of the last job.
+    if (q.city && q.lat && q.lng) return { city: q.city, lat: Number(q.lat), lng: Number(q.lng) };
     const c = CITIES.find((x) => x.name === ((me as any)?.city ?? q.city));
     return c ? { city: c.name, lat: c.lat, lng: c.lng } : { city: '' };
   });
-  const [address, setAddress] = useState<string>((me as any)?.addressText ?? '');
+  const [address, setAddress] = useState<string>(q.address || ((me as any)?.addressText ?? ''));
   const [note, setNote] = useState('');
-  const [payment, setPayment] = useState<Method | null>(null);
+  const [payment, setPayment] = useState<Method | null>(q.payment && q.payment !== 'DIRECT' ? (q.payment as Method) : null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 

@@ -8,6 +8,7 @@ import { RequireAuth } from '@/components/shell';
 import { useAuth } from '@/lib/auth';
 import { dateTime, money, timeAgo } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
+import { MyPro, MyProCard } from '@/components/my-pros';
 import { useT } from '@/lib/i18n';
 
 export default function Dashboard() {
@@ -20,11 +21,22 @@ function CustomerDashboard() {
   const [tab, setTab] = useState<'active' | 'draft' | 'closed' | 'all'>('active');
   const requests = useApi<{ items: any[]; total: number }>('/requests/mine', { filter: tab, pageSize: 50 });
   const jobs = useApi<{ items: any[] }>('/jobs', { as: 'customer', filter: 'active', pageSize: 10 });
+  const myPros = useApi<MyPro[]>('/rebook/professionals');
 
   return (
     <Container>
       <PageHeader title={t('Hello, {name}', { name: me?.name.split(' ')[0] ?? '' })} subtitle={t('Your requests, offers and upcoming jobs.')}
         actions={<Button href="/requests/new"><Plus className="h-4 w-4" />{t('Post a request')}</Button>} />
+
+      {(myPros.data?.length ?? 0) > 0 && (
+        <section className="mb-8" data-testid="book-again-section">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="font-semibold text-ink dark:text-white">🔁 {t('Book again')}</h2>
+            <Link href="/saved" className="text-sm text-brand-700 hover:underline dark:text-brand-300">{t('All your professionals')} →</Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{myPros.data!.slice(0, 3).map((p) => <MyProCard key={p.professionalId} p={p} />)}</div>
+        </section>
+      )}
 
       <section className="mb-8">
         <h2 className="mb-3 flex items-center gap-2 font-semibold text-ink dark:text-white"><CalendarClock className="h-5 w-5 text-brand-700" />{t('Upcoming and active jobs')}</h2>

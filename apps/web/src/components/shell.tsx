@@ -113,7 +113,7 @@ export function SiteHeader() {
                     <MenuItem onClick={switchMode} icon={<Briefcase className="h-4 w-4" />}>
                       {proMode ? t('Switch to customer mode') : isPro ? t('Switch to professional mode') : t('Offer your services')}
                     </MenuItem>
-                    <MenuItem href="/saved" icon={<Heart className="h-4 w-4" />}>{t('Saved professionals')}</MenuItem>
+                    <MenuItem href="/saved" icon={<Heart className="h-4 w-4" />}>{t('Your professionals')}</MenuItem>
                     <MenuItem href="/payments" icon={<Wallet className="h-4 w-4" />}>{t('Payments')}</MenuItem>
                     <MenuItem href="/settings" icon={<Settings className="h-4 w-4" />}>{t('Settings')}</MenuItem>
                     <MenuItem href="/help" icon={<LifeBuoy className="h-4 w-4" />}>{t('Help & support')}</MenuItem>

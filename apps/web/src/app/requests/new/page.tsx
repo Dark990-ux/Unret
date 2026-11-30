@@ -26,6 +26,18 @@ function NewRequest() {
     addressText: me?.addressText ?? '', preferredDate: '', preferredTimeWindow: '', budgetMin: '', budgetMax: '', urgency: 'NORMAL',
   });
   const [payment, setPayment] = useState<Method | null>(null);
+  // Sent to one professional: from their profile (?pro=) or repeating a past job with them (?repeat=jobId).
+  const repeat = useApi<any>(sp.get('repeat') ? `/rebook/jobs/${sp.get('repeat')}` : null);
+  const proProfile = useApi<{ id: string; displayName: string }>(sp.get('pro') ? `/professionals/${sp.get('pro')}` : null);
+  const [toEveryone, setToEveryone] = useState(false);
+  const target = toEveryone ? null : repeat.data?.available ? { id: repeat.data.professionalId as string, name: repeat.data.professionalName as string } : proProfile.data ? { id: proProfile.data.id, name: proProfile.data.displayName } : null;
+  useEffect(() => {
+    const d = repeat.data;
+    if (!d) return;
+    setF((s) => ({ ...s, categoryId: d.categoryId, title: d.title, description: d.description || s.description, serviceMode: d.serviceMode,
+      city: d.city ?? s.city, lat: d.lat ?? undefined, lng: d.lng ?? undefined, addressText: d.addressText ?? s.addressText }));
+    if (d.paymentMethod && d.paymentMethod !== 'DIRECT') setPayment(d.paymentMethod);
+  }, [repeat.data]);
   const [files, setFiles] = useState<{ key: string; name: string; url: string; mime: string }[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<'draft' | 'publish' | null>(null);
@@ -66,7 +78,7 @@ function NewRequest() {
           addressText: f.serviceMode === 'REMOTE' ? undefined : f.addressText || undefined,
           ...whenBody(when), preferredTimeWindow: f.preferredTimeWindow || undefined,
           budgetMinMinor: f.budgetMin ? majorToMinor(f.budgetMin) : undefined, budgetMaxMinor: f.budgetMax ? majorToMinor(f.budgetMax) : undefined,
-          urgency: f.urgency, attachmentKeys: files.map((x) => x.key), publish, paymentMethod: payment ?? undefined,
+          urgency: f.urgency, attachmentKeys: files.map((x) => x.key), publish, paymentMethod: payment ?? undefined, professionalId: target?.id,
         },
       });
       router.push(`/requests/${r.id}`);
@@ -92,6 +104,14 @@ function NewRequest() {
             </div>
             {aiState.busy ? <span className="text-sm text-ink-muted">{t('Looking at your photo…')}</span> : <FileUpload purpose="request" accept="image/jpeg,image/png,image/webp" onUploaded={fromPhoto} label={t('Upload a photo')} />}
           </Card>
+        )}
+        {repeat.data && (repeat.data.available
+          ? <Alert tone="green">🔁 {t('Same job as last time with {name}. Check the details and choose when you are available.', { name: repeat.data.professionalName })}</Alert>
+          : <Alert tone="amber">{t(repeat.data.reason)} {t('Your request will go to matching professionals instead.')}</Alert>)}
+        {target && (
+          <Alert tone="blue">✦ {t('This request goes only to {name}. They will reply with an offer.', { name: target.name })}{' '}
+            <button type="button" className="underline" onClick={() => setToEveryone(true)}>{t('Send it to all matching professionals instead')}</button>
+          </Alert>
         )}
         {aiState.filled && <Alert tone="green">✨ {t('Filled in from your photo. Check the service, title and description, and change anything that is not right.')}</Alert>}
         {aiState.warning && <Alert tone="amber">⚠️ {aiState.warning}</Alert>}
