@@ -8,6 +8,7 @@ import { PlanBadge, UsageCard } from '@/components/plans';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
+import { BillingCard, InvoicesCard } from '@/components/invoices';
 import { useT } from '@/lib/i18n';
 
 export default function Page() {
@@ -102,6 +103,10 @@ function Plans() {
         <p>{t('Billed monthly. Cancel at any time; your plan stays active until the end of the month you paid for. Changing plans takes effect right away and the price difference is settled on your next invoice.')}</p>
         <p>{t('Paid plans are shown higher in search and matching and are marked “Promoted” for customers. Ranking still depends first on the service, distance, availability and reviews.')}</p>
         {s.billing === 'simulated' && <p>{t('Test mode: no payment provider is connected, so plans start without payment.')}</p>}
+      </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <BillingCard />
+        <InvoicesCard />
       </div>
     </>
   );

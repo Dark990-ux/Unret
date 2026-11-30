@@ -357,6 +357,13 @@ model ProfessionalProfile {
   subscriptions            ProfessionalSubscription[]
   directRequests           ServiceRequest[]           @relation("DirectRequests")
   offerTemplates           OfferTemplate[]
+  planInvoices             PlanInvoice[]
+  /// Invoice details for the plans (buyer on the invoice). Company: legal name + CUI; individual: full name.
+  billingName              String?
+  billingVatCode           String?
+  billingAddress           String?
+  billingCity              String?
+  billingCounty            String?
 
   @@index([countryCode, visibility])
   @@index([companyId])
@@ -1025,6 +1032,7 @@ model ProfessionalSubscription {
 
   professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
   plan         SubscriptionPlan    @relation(fields: [planId], references: [id])
+  invoices     PlanInvoice[]
 
   @@index([professionalId, status])
 }
@@ -1332,4 +1340,45 @@ model OfferTemplate {
   category     ServiceCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@index([professionalId])
+}
+
+enum InvoiceStatus {
+  PENDING
+  ISSUED
+  FAILED
+  CANCELLED
+}
+
+/// One invoice per paid plan period. Amounts include VAT (when the company is a VAT payer).
+model PlanInvoice {
+  id             String        @id @default(uuid())
+  professionalId String
+  subscriptionId String
+  periodStart    DateTime
+  periodEnd      DateTime
+  description    String
+  grossMinor     Int
+  netMinor       Int
+  vatMinor       Int
+  vatRate        Int
+  currency       String        @db.Char(3)
+  /// Buyer as it was when the invoice was made (name, vatCode, address, city, county, email)
+  buyer          Json
+  status         InvoiceStatus @default(PENDING)
+  /// "test" or "smartbill"
+  provider       String
+  series         String?
+  number         String?
+  issuedAt       DateTime?
+  attempts       Int           @default(0)
+  lastError      String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  professional ProfessionalProfile      @relation(fields: [professionalId], references: [id])
+  subscription ProfessionalSubscription @relation(fields: [subscriptionId], references: [id])
+
+  @@unique([subscriptionId, periodStart])
+  @@index([professionalId, createdAt])
+  @@index([status])
 }

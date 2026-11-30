@@ -11,6 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PAYMENT_PROVIDER } from '../payments/payouts.service';
 import type { PaymentProvider, ProviderSubscription } from '../payments/provider';
 import { features, PlansService } from './plans.service';
+import { InvoicingService } from '../invoicing/invoicing.module';
 
 class PlanDto {
   @Matches(/^[a-z0-9_-]{2,30}$/) code: string;
@@ -42,6 +43,7 @@ export class SubscriptionsService {
     private prisma: PrismaService,
     private audit: AuditService,
     private plansSvc: PlansService,
+    private invoicing: InvoicingService,
     private notifications: NotificationsService,
     @Inject(PAYMENT_PROVIDER) private provider: PaymentProvider,
   ) {}
@@ -113,6 +115,7 @@ export class SubscriptionsService {
       // Development: no real billing. Start right away, renew monthly (simulated payment).
       if (active) await this.prisma.professionalSubscription.update({ where: { id: active.id }, data: { status: 'CANCELLED' } });
       const sub = await this.prisma.professionalSubscription.create({ data: { professionalId: pid, planId: plan.id, status: 'ACTIVE', provider: 'simulated', currentPeriodEnd: new Date(Date.now() + PERIOD_DAYS * 864e5) } });
+      await this.invoiceFor(sub.id, sub.createdAt, sub.currentPeriodEnd);
       await this.audit.log({ actorId: user.id, action: 'subscription.start', entityType: 'ProfessionalSubscription', entityId: sub.id, metadata: { plan: plan.code, simulated: true } });
       await this.notifyChange(pid, `You are now on ${plan.name}`, this.describe(plan));
       return { status: 'active', simulated: true, ...(await this.summary(user)) };
@@ -146,6 +149,7 @@ export class SubscriptionsService {
       this.prisma.professionalSubscription.update({ where: { id: sub.id }, data: { providerRef: s.ref, status: s.status === 'PENDING' ? 'ACTIVE' : s.status, currentPeriodEnd: s.currentPeriodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd } }),
     ]);
     await this.audit.log({ action: 'subscription.start', entityType: 'ProfessionalSubscription', entityId: sub.id, metadata: { plan: sub.plan.code, provider: sub.provider, ref: s.ref } });
+    await this.invoiceFor(sub.id, new Date(), s.currentPeriodEnd);
     await this.notifyChange(sub.professionalId, `Welcome to ${sub.plan.name}!`, `Payment received. ${this.describe(sub.plan)}`);
   }
 
@@ -160,6 +164,8 @@ export class SubscriptionsService {
     const sub = await this.prisma.professionalSubscription.findUnique({ where: { providerRef: s.ref }, include: { plan: true } });
     if (!sub) return; // not activated yet: the checkout event handles it
     const ended = s.status === 'CANCELLED';
+    // The paid-until date moved forward while active: a new month was paid.
+    if (!ended && s.status === 'ACTIVE' && s.currentPeriodEnd.getTime() > sub.currentPeriodEnd.getTime() + 864e5) await this.invoiceFor(sub.id, sub.currentPeriodEnd, s.currentPeriodEnd);
     await this.prisma.professionalSubscription.update({ where: { id: sub.id }, data: { status: ended ? (sub.currentPeriodEnd < new Date() ? 'EXPIRED' : 'CANCELLED') : s.status === 'PENDING' ? sub.status : s.status, currentPeriodEnd: s.currentPeriodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd } });
     if (ended && sub.status !== 'CANCELLED') await this.notifyChange(sub.professionalId, `Your ${sub.plan.name} plan has ended`, 'You are back on the Free plan (up to 8 new requests per day). You can choose a plan again at any time.');
   }
@@ -200,7 +206,9 @@ export class SubscriptionsService {
     const due = await this.prisma.professionalSubscription.findMany({ where: { status: { in: ['ACTIVE', 'PAST_DUE'] }, currentPeriodEnd: { lt: new Date() } }, include: { plan: true } });
     for (const sub of due) {
       if (sub.provider === 'simulated' && !sub.cancelAtPeriodEnd) {
-        await this.prisma.professionalSubscription.update({ where: { id: sub.id }, data: { currentPeriodEnd: new Date(sub.currentPeriodEnd.getTime() + PERIOD_DAYS * 864e5) } });
+        const next = new Date(sub.currentPeriodEnd.getTime() + PERIOD_DAYS * 864e5);
+        await this.prisma.professionalSubscription.update({ where: { id: sub.id }, data: { currentPeriodEnd: next } });
+        await this.invoiceFor(sub.id, sub.currentPeriodEnd, next);
       } else if (sub.provider === 'simulated' || sub.cancelAtPeriodEnd) {
         await this.prisma.professionalSubscription.update({ where: { id: sub.id }, data: { status: 'EXPIRED' } });
         await this.notifyChange(sub.professionalId, `Your ${sub.plan.name} plan has ended`, 'You are back on the Free plan (up to 8 new requests per day). You can choose a plan again at any time.');
@@ -208,6 +216,11 @@ export class SubscriptionsService {
         await this.onProviderUpdate(await this.provider.getSubscription(sub.providerRef)).catch((e) => this.log.warn((e as Error).message));
       }
     }
+  }
+
+  /** One invoice per paid period; an invoicing problem never blocks the plan (it is retried later). */
+  private async invoiceFor(subscriptionId: string, periodStart: Date, periodEnd: Date) {
+    await this.invoicing.recordPayment({ subscriptionId, periodStart, periodEnd }).catch((e) => this.log.warn(`Invoice not recorded: ${(e as Error).message}`));
   }
 
   private describe(plan: { name: string; features: unknown }) {
