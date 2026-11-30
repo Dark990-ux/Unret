@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { BookAgainButton } from '@/components/booking';
 import { ArrivalBanner, OnMyWayPanel } from '@/components/arrival';
 import { JobPhotosCard } from '@/components/job-photos';
+import { openDocument } from '@/components/earnings-report';
 import { AlertTriangle, CalendarDays, Check, CreditCard, FileText, MessageSquare, Pencil, Play, Scale, Star, Wallet, X } from 'lucide-react';
 import { Alert, Avatar, Badge, Button, Card, Container, Empty, Field, Input, KeyValue, Modal, PageHeader, PageLoader, Select, StarInput, StatusBadge, Textarea } from '@/components/ui-exports';
 import { RequireAuth } from '@/components/shell';
@@ -51,6 +52,7 @@ function JobDetail() {
         subtitle={<span className="flex flex-wrap items-center gap-2"><StatusBadge status={j.status} /><span>{j.categoryName}</span></span>}
         actions={<>
           {j.conversationId && <Button variant="outline" href={`/messages/${j.conversationId}`}><MessageSquare className="h-4 w-4" />{t('Messages')}</Button>}
+          {j.viewerRole !== 'admin' && <Button variant="outline" onClick={() => openDocument(() => api(`/documents/jobs/${id}/statement-link`, { body: {} }))} title={t('Work and payment statement (PDF / print)')}>🧾 {t('Statement')}</Button>}
           {can('start') && <Button onClick={() => act.run(`/jobs/${id}/start`)} loading={act.pending}><Play className="h-4 w-4" />{t('Start work')}</Button>}
           {can('confirm_completion') && <Button onClick={() => act.run(`/jobs/${id}/confirm-completion`)} loading={act.pending}><Check className="h-4 w-4" />{isCustomer ? t('Confirm job is done') : t('Mark as finished')}</Button>}
           {can('review') && <Button onClick={() => setModal('review')}><Star className="h-4 w-4" />{t('Leave a review')}</Button>}

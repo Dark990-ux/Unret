@@ -129,6 +129,7 @@ export default function JobDetail() {
       {j.review && <Section title={t('Review')}><Card><Text style={{ color: th.star }}>{'★'.repeat(j.review.overall)}</Text>{j.review.text && <Text>{j.review.text}</Text>}<Badge tone="green">{t('Verified job')}</Badge></Card></Section>}
 
       <JobPhotos job={j} onUpdated={setData} />
+      <Button variant="outline" title={`🧾 ${t('Work and payment statement')}`} onPress={async () => { try { const { url } = await api<{ url: string }>(`/documents/jobs/${id}/statement-link`, { body: {} }); await Linking.openURL(url); } catch (e) { setErr((e as Error).message); } }} />
       <Section title={t('Timeline')}>
         <Card>{j.events.map((e: any) => <View key={e.id}><Text variant="label">{e.toStatus ? `${t('Status')}: ${t(STATUS_NAMES[e.toStatus] ?? e.toStatus)}` : t(EVENT_NAMES[e.type] ?? e.type)}</Text><Text variant="small">{dateTime(e.createdAt, intl)}{e.actor ? ` · ${e.actor.name}` : ''}{e.note ? ` — ${e.note}` : ''}</Text></View>)}</Card>
       </Section>

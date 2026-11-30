@@ -23,6 +23,8 @@ export interface EmailMessage extends OutboundMessage {
   unsubscribePageUrl?: string;
   unsubscribePostUrl?: string;
   manageUrl?: string;
+  /** Files sent with the email (e.g. the monthly earnings report). */
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -82,7 +84,7 @@ export class EmailChannel {
     const { html, text } = renderNotificationEmail(m);
     const info = await transport.sendMail({
       from: process.env.EMAIL_FROM || 'UNRET <no-reply@unret.ro>',
-      to: m.to, subject: m.subject, html, text,
+      to: m.to, subject: m.subject, html, text, attachments: m.attachments,
       headers: m.unsubscribePostUrl ? { 'List-Unsubscribe': `<${m.unsubscribePostUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined,
     });
     this.log.log(`→ ${m.to}: ${m.subject} (${info.messageId})`);

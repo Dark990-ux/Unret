@@ -41,6 +41,7 @@ function Nav() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="search" options={{ title: tr('Find professionals') }} />
         <Stack.Screen name="pros/[id]" options={{ title: '' }} />
+        <Stack.Screen name="pro/earnings" options={{ title: tr('Earnings report') }} />
         <Stack.Screen name="pro/templates" options={{ title: tr('Offer templates') }} />
         <Stack.Screen name="my-pros" options={{ title: tr('Your professionals') }} />
         <Stack.Screen name="pros/book" options={{ title: tr('Book now'), presentation: 'modal' }} />
