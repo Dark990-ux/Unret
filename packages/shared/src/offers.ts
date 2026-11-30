@@ -88,3 +88,14 @@ export const OFFER_TAG_LABELS: Record<OfferTag, { icon: string; label: string }>
   soonest: { icon: '📅', label: 'Can start first' },
   fast_reply: { icon: '⚡', label: 'Replies fast' },
 };
+
+/**
+ * "Book again" reminders: for services people need regularly, how many days after a finished job the customer
+ * is asked once whether they want the same professional again. Other services get no reminder.
+ */
+export const REBOOK_AFTER_DAYS: Record<string, number> = {
+  cleaning: 14, gardening: 21, 'pet-care': 7, babysitting: 14, 'elderly-care': 14,
+  massage: 30, hairdressing: 42, 'beauty-services': 30, makeup: 60, 'fitness-coaching': 7,
+  'private-tutoring': 7, languages: 7, 'music-lessons': 7, 'homework-help': 7, 'art-lessons': 7, 'dance-lessons': 7, 'speech-therapy': 7,
+  'vehicle-detailing': 90, 'tire-services': 180, 'pest-control': 180, 'heating-cooling': 365, 'car-ac': 365,
+};

@@ -34,3 +34,10 @@ export function canSetOff(j: { status: string; scheduledStartAt: Date | null; ar
 }
 
 export const CLEAR_POSITION = { proLat: null, proLng: null, proLocationAt: null };
+
+/** "Book now": a new instant booking can be declined for free during its first hours. */
+export const DECLINE_BOOKING_HOURS = 2;
+export function canDeclineBooking(j: { status: string; createdAt: Date; instantBooking?: boolean; request?: { instantBooking: boolean } }, now = new Date()) {
+  const instant = j.instantBooking ?? j.request?.instantBooking ?? false;
+  return instant && ['ACCEPTED', 'SCHEDULED'].includes(j.status) && now.getTime() - j.createdAt.getTime() < DECLINE_BOOKING_HOURS * 3600e3;
+}

@@ -30,6 +30,10 @@ export class LocationDto {
   @IsLongitude() lng: number;
 }
 
+export class DeclineBookingDto {
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
+}
+
 export class CancelJobDto {
   @IsString() @Length(5, 2000) reason: string;
 }

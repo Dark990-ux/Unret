@@ -1727,4 +1727,10 @@ export const ro: Record<string, string> = {
   "Location is only shared while you are on the way": "Locația se trimite doar cât ești pe drum",
   "Tap \"On my way\" first": "Apasă mai întâi „Sunt pe drum”",
   "Only the professional can do this": "Doar profesionistul poate face asta",
+  "Book again reminders": "Mementouri „Rezervă din nou”",
+  "New instant booking. If you cannot make it, you can decline it for free until {time}.": "Rezervare directă nouă. Dacă nu poți ajunge, o poți refuza gratuit până la {time}.",
+  "Decline booking": "Refuză rezervarea",
+  "Why can you not take it? (optional, the customer sees it)": "De ce nu o poți prelua? (opțional, clientul vede motivul)",
+  "The customer is told right away and the time becomes free again. It does not count against you.": "Clientul este anunțat imediat și ora devine din nou liberă. Nu contează împotriva ta.",
+  "Bookings can be declined only in the first 2 hours. You can still cancel the job.": "Rezervările pot fi refuzate doar în primele 2 ore. Poți totuși anula lucrarea.",
 };

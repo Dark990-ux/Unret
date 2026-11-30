@@ -87,3 +87,28 @@ it('cancelling frees the slot again', async () => {
   const s = await api.ok(`/bookings/slots?professionalId=${pro.professionalId}&categoryId=${pro.categoryId}`);
   expect(s.days.flatMap((d: any) => d.slots.map((x: any) => x.startsAt))).toContain(slots[5].startsAt);
 });
+
+it('the professional can decline a new booking for free within 2 hours', async () => {
+  const s = await api.ok(`/bookings/slots?professionalId=${pro.professionalId}&categoryId=${pro.categoryId}`);
+  const start = s.days.flatMap((d: any) => d.slots)[12].startsAt;
+  const job = await api.ok('/bookings', { token: customer.token, body: { professionalId: pro.professionalId, categoryId: pro.categoryId, startsAt: start, ...where, paymentMethod: 'CASH' } });
+  expect((await api.ok(`/jobs/${job.id}`, { token: pro.token })).allowedActions).toContain('decline_booking');
+  expect((await api.call(`/jobs/${job.id}/decline-booking`, { token: customer.token, body: {} })).status).toBe(403);
+  const d = await api.ok(`/jobs/${job.id}/decline-booking`, { token: pro.token, body: { reason: 'Sick today' } });
+  expect(d.status).toBe('CANCELLED');
+  // The time is free again, the customer is told, and it does not count against the professional.
+  const again = await api.ok(`/bookings/slots?professionalId=${pro.professionalId}&categoryId=${pro.categoryId}`);
+  expect(again.days.flatMap((x: any) => x.slots.map((y: any) => y.startsAt))).toContain(start);
+  const n = await api.prisma.notification.findFirst({ where: { userId: customer.id, type: 'JOB_CANCELLED' }, orderBy: { createdAt: 'desc' } });
+  expect(n?.title).toMatch(/can't take your booking/);
+  expect(await api.prisma.jobEvent.count({ where: { type: 'CANCELLED_BY_PROFESSIONAL', job: { professionalId: pro.professionalId } } })).toBe(0);
+});
+
+it('after 2 hours, or for normal jobs, declining is not possible', async () => {
+  const s = await api.ok(`/bookings/slots?professionalId=${pro.professionalId}&categoryId=${pro.categoryId}`);
+  const job = await api.ok('/bookings', { token: other.token, body: { professionalId: pro.professionalId, categoryId: pro.categoryId, startsAt: s.days.flatMap((d: any) => d.slots)[20].startsAt, ...where, paymentMethod: 'CASH' } });
+  await api.prisma.job.update({ where: { id: job.id }, data: { createdAt: new Date(Date.now() - 3 * 3600e3) } });
+  expect((await api.ok(`/jobs/${job.id}`, { token: pro.token })).allowedActions).not.toContain('decline_booking');
+  const r = await api.call(`/jobs/${job.id}/decline-booking`, { token: pro.token, body: {} });
+  expect(r.status).toBe(400);
+});

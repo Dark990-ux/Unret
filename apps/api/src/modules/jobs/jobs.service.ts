@@ -15,7 +15,8 @@ import { decrypt } from '../../common/crypto';
 import { PayoutsService } from '../payments/payouts.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { CLEAR_POSITION, TRIP_HOURS, arrivalView, canSetOff } from './arrival';
+import { CLEAR_POSITION, TRIP_HOURS, arrivalView, canDeclineBooking, canSetOff } from './arrival';
+import { REBOOK_AFTER_DAYS } from '@unret/shared';
 import { DisputeDto, JobsQuery, LocationDto, OnMyWayDto, ProposeChangeDto } from './jobs.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -247,11 +248,12 @@ export class JobsService {
     try { return { holderName: acc.holderName, iban: decrypt(acc.ibanEncrypted) }; } catch { return null; }
   }
 
-  private allowedActions(j: { status: JobStatus; scheduledStartAt: Date | null; enRouteAt: Date | null; arrivedAt: Date | null; etaAt: Date | null; proLat: number | null; proLng: number | null; proLocationAt: Date | null; customerConfirmedAt: Date | null; professionalConfirmedAt: Date | null; review: unknown; completedAt: Date | null; paymentMethod: string; summary: PaymentSummary }, role: JobRole, _uid: string) {
+  private allowedActions(j: { status: JobStatus; createdAt: Date; request: { instantBooking: boolean }; scheduledStartAt: Date | null; enRouteAt: Date | null; arrivedAt: Date | null; etaAt: Date | null; proLat: number | null; proLng: number | null; proLocationAt: Date | null; customerConfirmedAt: Date | null; professionalConfirmedAt: Date | null; review: unknown; completedAt: Date | null; paymentMethod: string; summary: PaymentSummary }, role: JobRole, _uid: string) {
     const a: string[] = [];
     const open = ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'].includes(j.status);
     if (role === 'professional' && ['ACCEPTED', 'SCHEDULED'].includes(j.status)) a.push('start');
     if (role === 'professional' && canSetOff(j)) a.push('on_my_way');
+    if (role === 'professional' && canDeclineBooking(j)) a.push('decline_booking');
     if (role === 'professional' && arrivalView(j)?.state === 'on_the_way') a.push('arrived', 'share_location');
     if (j.status === 'IN_PROGRESS') {
       if (role === 'professional' && !j.professionalConfirmedAt) a.push('confirm_completion');
@@ -392,6 +394,43 @@ export class JobsService {
     return this.detail(user, jobId);
   }
 
+  /**
+   * "Book again" reminders (scheduler, daily): a while after a finished job in a regular service (REBOOK_AFTER_DAYS),
+   * the customer is asked once whether they want the same professional again. Skipped if they already booked that
+   * service again, or the professional is no longer available.
+   */
+  async rebookReminders(now = new Date()) {
+    const slugs = Object.keys(REBOOK_AFTER_DAYS);
+    const oldest = new Date(now.getTime() - (Math.max(...Object.values(REBOOK_AFTER_DAYS)) + 7) * 864e5);
+    const candidates = await this.prisma.job.findMany({
+      where: { status: 'COMPLETED', rebookRemindedAt: null, completedAt: { gte: oldest, lte: new Date(now.getTime() - 7 * 864e5) }, request: { category: { slug: { in: slugs } } }, customer: { status: 'ACTIVE' } },
+      include: { request: { select: { title: true, categoryId: true, category: { select: { slug: true } } } }, professional: { select: { businessName: true, acceptingRequests: true, visibility: true, user: { select: { name: true, status: true } } } } },
+      take: 500,
+    });
+    let sent = 0;
+    for (const j of candidates) {
+      const days = REBOOK_AFTER_DAYS[j.request.category.slug];
+      const due = j.completedAt!.getTime() + days * 864e5;
+      // Due today, or up to a week late (e.g. after downtime). Older ones are dropped silently.
+      if (now.getTime() < due) continue;
+      const mark = () => this.prisma.job.update({ where: { id: j.id }, data: { rebookRemindedAt: now } });
+      if (now.getTime() > due + 7 * 864e5) { await mark(); continue; }
+      const p = j.professional;
+      const newer = await this.prisma.serviceRequest.count({ where: { id: { not: j.requestId }, customerId: j.customerId, categoryId: j.request.categoryId, createdAt: { gt: j.completedAt! }, status: { not: 'DRAFT' } } });
+      await mark();
+      if (newer || p.user.status !== 'ACTIVE' || p.visibility === 'HIDDEN' || !p.acceptingRequests) continue;
+      const name = p.businessName ?? p.user.name;
+      const ago = days % 7 === 0 && days < 60 ? `${days / 7} week${days > 7 ? 's' : ''}` : days >= 360 ? 'a year' : `${Math.round(days / 30)} month${days >= 60 ? 's' : ''}`;
+      await this.notifications.notify({
+        userId: j.customerId, type: 'REBOOK_REMINDER', title: `Time to book ${name} again?`,
+        body: `It's been ${ago} since "${j.request.title}". Book again in one tap.`,
+        data: { jobId: j.id, url: `/jobs/${j.id}` },
+      });
+      sent++;
+    }
+    return sent;
+  }
+
   /** Deletes shared positions from trips that are over (scheduler). */
   async clearOldPositions() {
     const before = new Date(Date.now() - TRIP_HOURS * 3600e3);
@@ -413,6 +452,33 @@ export class JobsService {
       body: `"${job.request.title}"`, data: { jobId, url: `/jobs/${jobId}` },
     });
     this.realtime.emitToUser(job.customerId, 'job_arrival', { jobId });
+    return this.detail(user, jobId);
+  }
+
+  /**
+   * "Book now": the professional may decline a new instant booking within DECLINE_BOOKING_HOURS, free of charge for
+   * both sides and without counting against their reliability. The customer is told and the time is freed.
+   */
+  async declineBooking(user: AuthUser, jobId: string, reason?: string) {
+    const { job, role } = await this.access(user, jobId);
+    if (role !== 'professional') throw new ForbiddenException('Only the professional can do this');
+    const req = await this.prisma.serviceRequest.findUniqueOrThrow({ where: { id: job.requestId }, select: { instantBooking: true, categoryId: true, category: { select: { slug: true } } } });
+    if (!canDeclineBooking({ status: job.status, createdAt: job.createdAt, instantBooking: req.instantBooking })) throw new BadRequestException('Bookings can be declined only in the first 2 hours. You can still cancel the job.');
+    const note = reason?.trim() ? `Booking declined: ${reason.trim()}` : 'Booking declined by the professional';
+    await this.prisma.$transaction(async (tx) => {
+      await this.transition(tx, jobId, job.status, 'CANCELLED', user.id, 'BOOKING_DECLINED', note, { cancelledAt: new Date(), cancelledById: user.id, cancellationReason: note, ...CLEAR_POSITION });
+      await tx.serviceRequest.update({ where: { id: job.requestId }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
+      await this.availability.release(tx, jobId);
+      await this.audit.log({ actorId: user.id, action: 'booking.decline', entityType: 'Job', entityId: jobId, metadata: { reason } }, tx);
+    });
+    await this.payouts.refundHeldForJob(jobId, 'Booking declined by the professional');
+    void this.alerts.check(job.professionalId);
+    const pro = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { id: job.professionalId }, select: { businessName: true, user: { select: { name: true } } } });
+    await this.notifications.notify({
+      userId: job.customerId, type: 'JOB_CANCELLED', title: `${pro.businessName ?? pro.user.name} can't take your booking`,
+      body: `"${job.request.title}" is cancelled at no cost${reason?.trim() ? ` (${reason.trim()})` : ''}. Other professionals are available.`,
+      data: { jobId, url: `/search?category=${req.category.slug}` },
+    });
     return this.detail(user, jobId);
   }
 

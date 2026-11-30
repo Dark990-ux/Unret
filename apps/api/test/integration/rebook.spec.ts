@@ -69,3 +69,38 @@ it('says when the professional is not taking requests', async () => {
   const r = await api.ok(`/rebook/jobs/${jobId}`, { token: customer.token });
   expect(r).toMatchObject({ available: false, bookNow: null, reason: 'This professional is not taking new requests at the moment' });
 });
+
+describe('book-again reminders', () => {
+  it('a while after a regular service, once, unless already booked again', async () => {
+    const { JobsService } = await import('../../src/modules/jobs/jobs.service');
+    const jobs = api.app.get(JobsService);
+    const cleaning = await api.prisma.serviceCategory.findUniqueOrThrow({ where: { slug: 'cleaning' } });
+    const cleaner = await newProfessional(api, 'Regular Cleaner', 'cleaning');
+    const c = await newCustomer(api, 'Regular Customer');
+    const mk = async (title: string) => {
+      const r = await api.prisma.serviceRequest.create({ data: { customerId: c.id, categoryId: cleaning.id, title, description: 'Cleaning the flat.', city: 'București', lat: 44.43, lng: 26.1, countryCode: 'RO', currency: 'RON', status: 'OFFER_ACCEPTED', targetProfessionalId: cleaner.professionalId,
+        offers: { create: { professionalId: cleaner.professionalId, status: 'ACCEPTED', expiresAt: new Date(), revisions: { create: { revision: 1, priceMinor: 20000, currency: 'RON', priceType: 'FIXED', description: 'Cleaning', createdById: c.id } } } } }, include: { offers: { include: { revisions: true } } } });
+      const o = r.offers[0];
+      return api.prisma.job.create({ data: { requestId: r.id, offerId: o.id, acceptedRevisionId: o.revisions[0].id, customerId: c.id, professionalId: cleaner.professionalId, agreedPriceMinor: 20000, currency: 'RON', priceType: 'FIXED', scope: 'Cleaning', paymentMethod: 'CASH', status: 'COMPLETED', completedAt: new Date(Date.now() - 15 * 864e5) } });
+    };
+    const j = await mk('Weekly cleaning');
+    // Not yet due (completed 10 days ago; cleaning reminds after 14).
+    await api.prisma.job.update({ where: { id: j.id }, data: { completedAt: new Date(Date.now() - 10 * 864e5) } });
+    await jobs.rebookReminders();
+    expect(await api.prisma.notification.count({ where: { userId: c.id, type: 'REBOOK_REMINDER' } })).toBe(0);
+    // Due: sent once.
+    await api.prisma.job.update({ where: { id: j.id }, data: { completedAt: new Date(Date.now() - 15 * 864e5) } });
+    await jobs.rebookReminders();
+    await jobs.rebookReminders();
+    const n = await api.prisma.notification.findMany({ where: { userId: c.id, type: 'REBOOK_REMINDER' } });
+    expect(n).toHaveLength(1);
+    expect(n[0].title).toMatch(/Time to book .* again/);
+    expect(n[0].body).toMatch(/2 weeks/);
+    // Already booked the same service again after the job → no reminder.
+    const j2 = await mk('Another cleaning');
+    await api.prisma.serviceRequest.create({ data: { customerId: c.id, categoryId: cleaning.id, title: 'New cleaning', description: 'Cleaning again please.', countryCode: 'RO', currency: 'RON', status: 'PUBLISHED' } });
+    await jobs.rebookReminders();
+    expect(await api.prisma.notification.count({ where: { userId: c.id, type: 'REBOOK_REMINDER' } })).toBe(1);
+    expect((await api.prisma.job.findUniqueOrThrow({ where: { id: j2.id } })).rebookRemindedAt).toBeTruthy();
+  });
+});

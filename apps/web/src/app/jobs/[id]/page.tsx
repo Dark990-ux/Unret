@@ -59,6 +59,14 @@ function JobDetail() {
       {justBooked && isCustomer && j.status === 'SCHEDULED' && <div className="mb-4" data-testid="booked"><Alert tone="green">🎉 {t('Booking confirmed! {name} has been notified. You can message them from here.', { name: j.professional.displayName })}</Alert></div>}
       {j.request.instantBooking && !justBooked && <p className="mb-4 text-sm text-ink-muted">⚡ {t('Booked instantly at the listed price')}</p>}
       {isCustomer && <div className="mb-4"><ArrivalBanner arrival={j.arrival} name={j.professional.displayName} active={['ACCEPTED', 'SCHEDULED'].includes(j.status)} /></div>}
+      {can('decline_booking') && (
+        <div className="mb-4" data-testid="decline-booking"><Alert tone="amber">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>⚡ {t('New instant booking. If you cannot make it, you can decline it for free until {time}.', { time: new Date(new Date(j.createdAt).getTime() + 2 * 3600e3).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' }) })}</span>
+            <Button size="sm" variant="outline" loading={act.pending} onClick={() => { const reason = window.prompt(t('Why can you not take it? (optional, the customer sees it)')); if (reason !== null) act.run(`/jobs/${id}/decline-booking`, { reason: reason || undefined }); }}>{t('Decline booking')}</Button>
+          </div>
+        </Alert></div>
+      )}
       {!isCustomer && <div className="mb-4"><OnMyWayPanel jobId={j.id} arrival={j.arrival} canSetOff={can('on_my_way')} onUpdated={setData} /></div>}
 
       {!['CANCELLED', 'DISPUTED'].includes(j.status) && (

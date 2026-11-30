@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../../common/decorators';
-import { AssignDto, CancelJobDto, DisputeDto, LocationDto, OnMyWayDto, JobsQuery, ProposeChangeDto, RespondChangeDto } from './jobs.dto';
+import { AssignDto, CancelJobDto, DeclineBookingDto, DisputeDto, LocationDto, OnMyWayDto, JobsQuery, ProposeChangeDto, RespondChangeDto } from './jobs.dto';
 import { JobsService } from './jobs.service';
 
 @ApiTags('jobs')
@@ -38,6 +38,11 @@ export class JobsController {
   @Post(':id/stop-sharing')
   stopSharing(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.jobs.stopSharing(user, id);
+  }
+
+  @Post(':id/decline-booking')
+  declineBooking(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: DeclineBookingDto) {
+    return this.jobs.declineBooking(user, id, dto.reason);
   }
 
   @Post(':id/arrived')

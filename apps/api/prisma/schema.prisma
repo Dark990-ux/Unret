@@ -756,6 +756,8 @@ model Job {
   proLat                  Float?
   proLng                  Float?
   proLocationAt           DateTime?
+  /// When the customer was reminded to book this professional again (sent once)
+  rebookRemindedAt        DateTime?
   cancelledAt             DateTime?
   cancelledById           String?
   cancellationReason      String?

@@ -153,7 +153,7 @@ export class BookingsService {
     const when = new Intl.DateTimeFormat(pro.user.preferredLanguage === 'en' ? 'en-GB' : 'ro-RO', { timeZone: pro.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(startsAt);
     await this.notifications.notify({
       userId: pro.user.id, type: 'OFFER_ACCEPTED', title: `New booking: ${name} 📅`,
-      body: `${u.name} booked ${when} · ${formatMoney(price, s.currency)} · ${dto.city}`,
+      body: `${u.name} booked ${when} · ${formatMoney(price, s.currency)} · ${dto.city}. Can't make it? You can decline it for free in the next 2 hours.`,
       data: { jobId: job.id, url: `/jobs/${job.id}` },
     });
     return job;

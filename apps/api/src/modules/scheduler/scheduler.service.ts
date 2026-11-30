@@ -29,6 +29,14 @@ export class SchedulerService {
     if (n) this.log.log(`Deleted ${n} old error occurrences`);
   }
 
+  /** "Book again" reminders for regular services (cleaning, gardening…), once per finished job. 08:15 UTC ≈ morning in Romania. */
+  @Cron('15 8 * * *')
+  async rebookReminders() {
+    if (!this.enabled) return;
+    const n = await this.jobs.rebookReminders();
+    if (n) this.log.log(`Sent ${n} book-again reminders`);
+  }
+
   /** "On my way": positions shared by professionals are deleted once the trip is over (at most TRIP_HOURS old). */
   @Cron(CronExpression.EVERY_30_MINUTES)
   async clearOldPositions() {

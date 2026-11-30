@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Alert as RNAlert, Linking, View } from 'react-native';
 import { DateTimeField } from '@/components/domain';
 import { PaymentFollowUp, PaymentPanel } from '@/components/payment';
 import { bookAgain } from '@/components/my-pros';
@@ -58,6 +58,12 @@ export default function JobDetail() {
       {err && <Alert>{err}</Alert>}
       {booked && isCustomer && j.status === 'SCHEDULED' && <Alert tone="green">🎉 {t('Booking confirmed! {name} has been notified. You can message them from here.', { name: j.professional.displayName })}</Alert>}
       {j.request.instantBooking && !booked && <Text variant="small">⚡ {t('Booked instantly at the listed price')}</Text>}
+      {can('decline_booking') && (
+        <Card style={{ backgroundColor: th.sunSoft, borderColor: th.sunSoft }}>
+          <Text>⚡ {t('New instant booking. If you cannot make it, you can decline it for free until {time}.', { time: new Date(new Date(j.createdAt).getTime() + 2 * 3600e3).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' }) })}</Text>
+          <Button small variant="outline" title={t('Decline booking')} loading={busy} onPress={() => RNAlert.alert(t('Decline booking'), t('The customer is told right away and the time becomes free again. It does not count against you.'), [{ text: t('Cancel'), style: 'cancel' }, { text: t('Decline booking'), style: 'destructive', onPress: () => act(`/jobs/${id}/decline-booking`) }])} />
+        </Card>
+      )}
       {isCustomer ? <ArrivalBanner arrival={j.arrival} name={j.professional.displayName} active={['ACCEPTED', 'SCHEDULED'].includes(j.status)} />
         : <OnMyWayPanel jobId={j.id} arrival={j.arrival} canSetOff={can('on_my_way')} onUpdated={setData} />}
       {j.status === 'DISPUTED' && <Alert tone="amber">{t('This job is in dispute. The UNRET team is reviewing it and will contact both parties.')}</Alert>}
