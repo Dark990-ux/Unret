@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { Prisma } from '@prisma/client';
-import { ESSENTIAL_NOTIFICATIONS, NotificationType } from '@unret/shared';
+import { ESSENTIAL_NOTIFICATIONS, NotificationType, translateServerText } from '@unret/shared';
 import { PrismaService } from '../../common/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { EmailChannel, PushChannel, SmsChannel } from './channels';
@@ -37,7 +37,13 @@ export class NotificationsService implements OnModuleInit {
   }
 
   /** Creates the in-app notification immediately; external channels are delivered by a background worker. */
-  async notify(input: NotifyInput) {
+  async notify(raw: NotifyInput) {
+    // Texts are written in English on the server and translated here into the recipient's language.
+    const lang = (await this.prisma.user.findUnique({ where: { id: raw.userId }, select: { preferredLanguage: true } }))?.preferredLanguage;
+    const input: NotifyInput = lang === 'ro' ? {
+      ...raw, title: translateServerText(raw.title, lang), body: translateServerText(raw.body, lang),
+      collapse: raw.collapse ? { ...raw.collapse, title: (n: number) => translateServerText(raw.collapse!.title(n), lang) } : undefined,
+    } : raw;
     const pref = await this.prisma.notificationPreference.findUnique({
       where: { userId_type: { userId: input.userId, type: input.type } },
     });

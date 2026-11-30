@@ -74,9 +74,11 @@ export class AvailabilityAlertsService {
       const { count } = await this.prisma.availabilityAlert.deleteMany({ where: { id: { in: waiting.map((w) => w.id) } } });
       if (!count) return 0;
       for (const w of waiting) {
+        const lang = (await this.prisma.user.findUnique({ where: { id: w.userId }, select: { preferredLanguage: true } }))?.preferredLanguage;
+        const when = lang === 'ro' ? new Date(`${nextFree}T12:00:00Z`).toLocaleDateString('ro-RO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : day;
         await this.notifications.notify({
           userId: w.userId, type: 'AVAILABILITY_OPENED', title: `${name} is available`,
-          body: `${name} has free time from ${day}. Send a request before the days are booked.`,
+          body: `${name} has free time from ${when}. Send a request before the days are booked.`,
           data: { professionalId, url: `/pros/${professionalId}`, nextFree },
         });
       }

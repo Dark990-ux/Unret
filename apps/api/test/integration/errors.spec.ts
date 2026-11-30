@@ -35,7 +35,7 @@ it('a new kind of error notifies the administrators; a fixed one that comes back
   await api.prisma.errorGroup.update({ where: { id: g.id }, data: { alertedAt: new Date(Date.now() - 7 * 3600e3) } });
   await report(undefined, `Payment screen broke ${id}`);
   expect((await api.ok(`/admin/errors/${g.id}`, { token: owner })).status).toBe('OPEN');
-  expect((await alerts()).some((n: any) => /came back/.test(n.title))).toBe(true);
+  expect((await alerts()).some((n: any) => /came back|a reapărut/.test(n.title))).toBe(true);
 });
 
 it('ignored errors stay quiet', async () => {

@@ -20,3 +20,4 @@ export function addTranslations(locale: Locale, entries: Record<string, string>)
 }
 
 export { ro };
+export * from './server-ro';
