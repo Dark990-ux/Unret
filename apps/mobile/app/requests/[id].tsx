@@ -11,6 +11,7 @@ import { openChat } from '@/lib/chat';
 import { useT } from '@/lib/i18n';
 import { describeAvailability } from '@/lib/availability';
 import { useRealtime } from '@/lib/realtime';
+import { CompareTable, isOpenOffer, OfferTags, useOfferComparison } from '@/components/offer-compare';
 
 export default function RequestDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,6 +25,8 @@ export default function RequestDetail() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const comparison = useOfferComparison(offers.data ?? undefined);
+  const [view, setView] = useState<'list' | 'compare'>('list');
   useRealtime('notification', (n: any) => n.data?.requestId === id && (req.reload(), offers.reload()));
 
   if (req.loading || !req.data) return <Loader />;
@@ -48,10 +51,16 @@ export default function RequestDetail() {
       <Section title={`${t('Offers')} (${offers.data?.length ?? 0})`}>
         {r.status === 'DRAFT' ? <Empty title={t('This request is a draft')} text={t('Publish it to start receiving offers.')} /> :
           offers.loading ? <Loader /> : !offers.data?.length ? <Empty title={t('Waiting for offers')} text={r.directTo ? t('{name} has been notified. You will be notified as soon as they send a quote.', { name: r.directTo.name }) : t('We have notified matching professionals in your area. You will be notified as soon as an offer arrives.')} /> :
+          <>
+          {offers.data.filter(isOpenOffer).length >= 2 && (
+            <Segmented value={view} onChange={setView} items={[{ value: 'list', label: t('Offers') }, { value: 'compare', label: `⚖️ ${t('Compare side by side')}` }]} />
+          )}
+          {view === 'compare' && offers.data.filter(isOpenOffer).length >= 2 ? <CompareTable offers={offers.data} comparison={comparison} onAccept={(o) => open && setAccepting(o)} /> :
           offers.data.map((o) => {
             const p = o.professional; const l = o.latest;
             return (
-              <Card key={o.id}>
+              <Card key={o.id} style={o.id === comparison.bestValueId ? { borderColor: '#f2b200', borderWidth: 2 } : undefined}>
+                <OfferTags tags={comparison.tags[o.id]} />
                 <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }} gap={10}>
                   <Avatar name={p.displayName} url={absUrl(p.avatarUrl)} />
                   <View style={{ flex: 1, gap: 3 }}>
@@ -83,6 +92,7 @@ export default function RequestDetail() {
               </Card>
             );
           })}
+          </>}
       </Section>
 
       <Section title={t('Request details')}>

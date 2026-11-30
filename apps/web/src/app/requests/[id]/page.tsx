@@ -15,6 +15,8 @@ import { useAction, useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 import { describeAvailability } from '@/lib/availability';
 import { useRealtime } from '@/lib/realtime';
+import { CompareTable, isOpenOffer, OfferTags, useOfferComparison } from '@/components/offer-compare';
+import { cx } from '@/components/ui-exports';
 
 export default function Page() {
   return <RequireAuth><RequestDetail /></RequireAuth>;
@@ -39,6 +41,8 @@ function RequestDetail() {
   useRealtime('notification', (n: any) => { if (n.data?.requestId === id) { offers.reload(); req.reload(); } });
 
   const [chatErr, setChatErr] = useState<string | null>(null);
+  const comparison = useOfferComparison(offers.data);
+  const [view, setView] = useState<'list' | 'compare'>('list');
   if (req.loading) return <PageLoader />;
   if (!req.data) return <Container><Empty title={t('Request not found')} /></Container>;
   const r = req.data;
@@ -68,17 +72,25 @@ function RequestDetail() {
         <section className="order-2 space-y-4 lg:order-1">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-ink dark:text-white">{t('Offers')} {offers.data && <span className="text-ink-muted">({offers.data.length})</span>}</h2>
+            {(offers.data?.filter(isOpenOffer).length ?? 0) >= 2 && (
+              <div className="flex rounded-lg border border-surface-line p-0.5 text-sm dark:border-white/15" role="tablist">
+                {(['list', 'compare'] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={cx('rounded-md px-3 py-1', view === v ? 'bg-brand-700 text-white' : 'text-ink-soft dark:text-white/70')}>{v === 'list' ? t('Offers') : `⚖️ ${t('Compare side by side')}`}</button>)}
+              </div>
+            )}
           </div>
           {r.status === 'DRAFT' ? (
             <Empty icon={<Inbox className="h-8 w-8" />} title={t('This request is a draft')} text={t('Publish it to start receiving offers.')} />
           ) : offers.loading ? <PageLoader /> : !offers.data?.length ? (
             <Empty icon={<Timer className="h-8 w-8" />} title={t('Waiting for offers')} text={r.directTo ? t('{name} has been notified. You will be notified as soon as they send a quote.', { name: r.directTo.name }) : t('We have notified matching professionals in your area. You will be notified as soon as an offer arrives.')} />
+          ) : view === 'compare' && offers.data.filter(isOpenOffer).length >= 2 ? (
+            <CompareTable offers={offers.data} comparison={comparison} canAccept={open} onAccept={(o) => setAccepting(o)} />
           ) : (
             offers.data.map((o) => {
               const p = o.professional;
               const l = o.latest;
               return (
-                <Card key={o.id} className={`p-5 ${o.status === 'ACCEPTED' ? 'ring-2 ring-brand-600' : ''}`}>
+                <Card key={o.id} className={`space-y-3 p-5 ${o.status === 'ACCEPTED' ? 'ring-2 ring-brand-600' : o.id === comparison.bestValueId ? 'ring-2 ring-amber-400' : ''}`}>
+                  <OfferTags tags={comparison.tags[o.id]} />
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 gap-3">
                       <Avatar name={p.displayName} url={p.avatarUrl} size={48} />

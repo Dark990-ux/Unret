@@ -7,3 +7,4 @@ export * from './i18n';
 export * from './iban';
 export * from './admin';
 export * from './company';
+export * from './offers';
