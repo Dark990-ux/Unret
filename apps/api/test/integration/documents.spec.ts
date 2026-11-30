@@ -53,7 +53,7 @@ it('Excel and printable page open through a short-lived link', async () => {
   expect(h).toMatch(/Replace kitchen tap/);
   expect(h).toMatch(/388[.,]00/);
   // A tampered or made-up link does not work.
-  expect((await open(url.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')))).status).toBe(404);
+  expect((await open(url.replace(/.$/, (c: string) => (c === 'A' ? 'B' : 'A')))).status).toBe(404);
   expect((await fetch(`${origin}/api/v1/documents/file?token=abc.def`)).status).toBe(404);
 });
 
