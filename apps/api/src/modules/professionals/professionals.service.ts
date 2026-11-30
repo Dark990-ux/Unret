@@ -9,6 +9,7 @@ import { PlansService, VISIBILITY_BOOST } from '../subscriptions/plans.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { CategoriesService } from '../categories/categories.service';
 import { StorageService } from '../files/storage.service';
+import { phoneMissing } from '../phone/phone-rules';
 import { OnboardDto, PortfolioDto, SearchQuery, ServiceItemDto, UpdateProfileDto } from './professionals.dto';
 
 export interface Badges {
@@ -196,10 +197,11 @@ export class ProfessionalsService {
 
   completeness(p: {
     services: unknown[]; baseLat: number | null; baseLng: number | null; remoteAvailable: boolean;
-    headline: string | null; biography: string | null; availabilityRules: unknown[]; user: { avatarKey: string | null };
+    headline: string | null; biography: string | null; availabilityRules: unknown[]; user: { avatarKey: string | null; phoneRequired?: boolean; phoneVerifiedAt?: Date | null };
     portfolio: unknown[];
   }) {
     const checks = [
+      { key: 'phone', label: 'Phone number confirmed', essential: true, done: !phoneMissing(p.user) },
       { key: 'services', label: 'At least one service', essential: true, done: p.services.length > 0 },
       { key: 'location', label: 'Service location', essential: true, done: (p.baseLat !== null && p.baseLng !== null) || p.remoteAvailable },
       { key: 'headline', label: 'Short headline', essential: false, done: !!p.headline },
@@ -220,7 +222,7 @@ export class ProfessionalsService {
   async recomputeVisibility(pid: string) {
     const p = await this.prisma.professionalProfile.findUniqueOrThrow({
       where: { id: pid },
-      include: { services: true, availabilityRules: true, portfolio: { take: 1 }, user: { select: { avatarKey: true, status: true } } },
+      include: { services: true, availabilityRules: true, portfolio: { take: 1 }, user: { select: { avatarKey: true, status: true, phoneRequired: true, phoneVerifiedAt: true } } },
     });
     const c = this.completeness(p);
     let visibility: ProfileVisibility = c.allDone ? 'PUBLIC' : c.essentialsDone ? 'LIMITED' : 'HIDDEN';
@@ -282,7 +284,7 @@ export class ProfessionalsService {
         availabilityRules: true,
         verifications: { include: { category: { include: { translations: true } } }, orderBy: { createdAt: 'desc' } },
         company: true,
-        user: { select: { name: true, avatarKey: true, preferredLanguage: true } },
+        user: { select: { name: true, avatarKey: true, preferredLanguage: true, phoneRequired: true, phoneVerifiedAt: true } },
       },
     });
     const locale = p.user.preferredLanguage;

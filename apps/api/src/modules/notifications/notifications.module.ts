@@ -8,6 +8,6 @@ import { QueueService } from './queue.service';
 @Module({
   controllers: [NotificationsController],
   providers: [NotificationsService, QueueService, EmailChannel, PushChannel, SmsChannel],
-  exports: [NotificationsService, QueueService, EmailChannel],
+  exports: [NotificationsService, QueueService, EmailChannel, SmsChannel],
 })
 export class NotificationsModule {}

@@ -13,6 +13,7 @@ import { LOCALES, useT } from '@/lib/i18n';
 import { AvailabilityAlertsCard } from '@/components/alerts-card';
 import { AddressBookCard } from '@/components/addresses';
 import { DesktopNotificationsToggle } from '@/components/notify';
+import { PhoneGate } from '@/components/phone-verify';
 import { EmailNotificationsSwitch } from '@/components/email-settings';
 
 export default function Page() {
@@ -107,6 +108,8 @@ function Settings() {
             </div>
           )}
         </Card>
+
+        <PhoneGate />
 
         <AddressBookCard />
 

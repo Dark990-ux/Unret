@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { durationLabel, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
+import { PhoneGate } from './phone-verify';
 import { useT } from '@/lib/i18n';
 
 export type InstantService = { categoryId: string; categoryName: string; description: string | null; indicativePriceMinor: number | null; currency: string; durationMinutes?: number | null };
@@ -121,6 +122,7 @@ export function BookingModal({ pro, service, onClose, prefill }: { pro: { id: st
           <PaymentMethodPicker value={payment} onChange={setPayment} name="booking-payment" />
         </div>
 
+        <PhoneGate />
         {err && <Alert>{t(err)}</Alert>}
         <div className="flex flex-col gap-3 rounded-xl bg-surface-sunk p-4 dark:bg-white/5 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm">

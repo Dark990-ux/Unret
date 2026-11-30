@@ -44,6 +44,7 @@ function Nav() {
         <Stack.Screen name="pro/invite" options={{ title: tr('Invite a colleague') }} />
         <Stack.Screen name="pro/earnings" options={{ title: tr('Earnings report') }} />
         <Stack.Screen name="pro/templates" options={{ title: tr('Offer templates') }} />
+        <Stack.Screen name="verify-phone" options={{ title: tr('Confirm your phone number') }} />
         <Stack.Screen name="my-pros" options={{ title: tr('Your professionals') }} />
         <Stack.Screen name="pros/book" options={{ title: tr('Book now'), presentation: 'modal' }} />
         <Stack.Screen name="requests/new" options={{ title: tr('Post a request'), presentation: 'modal' }} />

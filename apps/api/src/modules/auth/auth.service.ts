@@ -9,6 +9,7 @@ import { authenticator } from 'otplib';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
 import { ReferralsService } from '../referrals/referrals.module';
+import { phoneMissing } from '../phone/phone-rules';
 import { LoginDto, RegisterDto } from './auth.dto';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -145,14 +146,15 @@ export class AuthService {
       where: { id: userId },
       select: {
         id: true, name: true, email: true, phone: true, role: true, adminRole: true, countryCode: true, preferredLanguage: true,
-        avatarKey: true, city: true, addressText: true, mfaEnabled: true, createdAt: true,
+        avatarKey: true, city: true, addressText: true, mfaEnabled: true, createdAt: true, phoneVerifiedAt: true, phoneRequired: true,
         country: { select: { currency: true, defaultTimezone: true } },
         professional: { select: { id: true, visibility: true, businessName: true, accountType: true, companyId: true } },
       },
     });
     // Administrators: their role and what it allows (the website shows only the admin pages they can use).
     const adminRole = u.role === 'ADMIN' ? u.adminRole ?? 'OWNER' : null;
-    return { ...u, adminRole, adminPermissions: adminRole ? ADMIN_ROLE_PERMISSIONS[adminRole] : [] };
+    // needsPhone: the apps ask to confirm a phone number before posting requests or offering services.
+    return { ...u, adminRole, adminPermissions: adminRole ? ADMIN_ROLE_PERMISSIONS[adminRole] : [], needsPhone: phoneMissing(u) };
   }
 
   async mfaSetup(userId: string) {

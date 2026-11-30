@@ -8,6 +8,7 @@ import { ConversationsService } from '../conversations/conversations.service';
 import { StorageService } from '../files/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
+import { PhoneService } from '../phone/phone.module';
 import { AcceptOfferDto, CreateOfferDto, OfferTermsDto, ReviseOfferDto } from './offers.dto';
 
 const DEFAULT_OFFER_DAYS = 7;
@@ -22,6 +23,7 @@ export class OffersService {
     private professionals: ProfessionalsService,
     private storage: StorageService,
     private audit: AuditService,
+    private phone: PhoneService,
   ) {}
 
   private validateTerms(t: OfferTermsDto) {
@@ -51,6 +53,7 @@ export class OffersService {
 
   async create(user: AuthUser, dto: CreateOfferDto) {
     const pid = user.professionalId!;
+    await this.phone.assertConfirmed(user.id);
     this.validateTerms(dto);
     const req = await this.prisma.serviceRequest.findUnique({ where: { id: dto.requestId } });
     if (!req) throw new NotFoundException('Request not found');

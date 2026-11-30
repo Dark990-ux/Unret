@@ -10,6 +10,7 @@ import { StorageService } from '../files/storage.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { MatchingService } from '../matching/matching.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PhoneService } from '../phone/phone.module';
 import { CreateRequestDto, InboxQuery, ListRequestsQuery, UpdateRequestDto } from './requests.dto';
 
 const REQUEST_TTL_DAYS = 14;
@@ -49,6 +50,7 @@ export class RequestsService {
     private storage: StorageService,
     private notifications: NotificationsService,
     private audit: AuditService,
+    private phone: PhoneService,
   ) {}
 
   async create(user: AuthUser, dto: CreateRequestDto) {
@@ -112,6 +114,7 @@ export class RequestsService {
 
   async publish(user: AuthUser, id: string) {
     const req = await this.own(user, id);
+    await this.phone.assertConfirmed(user.id);
     if (req.status !== 'DRAFT') throw new BadRequestException('Request is already published');
     const { cat } = await this.categories.getForCountry(req.categoryId, req.countryCode);
     if (req.serviceMode === 'REMOTE' && !cat.remoteAllowed) throw new BadRequestException('This service cannot be delivered remotely');

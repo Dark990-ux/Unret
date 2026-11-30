@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import * as Linking from 'expo-linking';
@@ -24,6 +24,7 @@ export default function Register() {
     setBusy(true); setErr(null);
     try {
       await register({ name: f.name.trim(), password: f.password, countryCode: 'RO', acceptTerms: terms, preferredLanguage: locale, referralCode: ref.trim() || undefined, ...(method === 'email' ? { email: f.email.trim() } : { phone: f.phone.replace(/\s/g, '') }) });
+      router.replace('/verify-phone');
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (

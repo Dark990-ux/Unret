@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { majorToMinor } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useApi } from '@/lib/hooks';
+import { PhoneGate } from '@/components/phone-verify';
 import { AvailabilityPicker, When, whenBody, whenOk } from '@/components/availability-picker';
 
 function NewRequest() {
@@ -94,6 +95,7 @@ function NewRequest() {
     <Container className="max-w-3xl">
       <PageHeader title={t('Post a request')} subtitle={t('Free and without obligation. Matching professionals will send you offers.')} back={{ href: '/dashboard', label: t('Dashboard') }} />
       <form onSubmit={(e) => { e.preventDefault(); submit(true); }} className="space-y-5">
+        <PhoneGate />
         {ai.data?.photoRequest && !aiState.filled && (
           <Card className="flex flex-col gap-4 border-dashed p-5 sm:flex-row sm:items-center" data-testid="photo-start">
             <div className="text-4xl">📸</div>

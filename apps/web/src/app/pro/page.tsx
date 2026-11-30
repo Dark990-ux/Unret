@@ -7,6 +7,7 @@ import { ProShell } from '@/components/shell';
 import { dateTime, money, responseTime, timeAgo } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { PhoneGate } from '@/components/phone-verify';
 import { UsageCard } from '@/components/plans';
 
 export default function Page() {
@@ -31,6 +32,7 @@ function Overview() {
       <PageHeader title={p.displayName} subtitle={<span className="flex items-center gap-2"><StatusBadge status={p.visibility} />{p.acceptingRequests ? t('Receiving new requests') : t('New requests paused')}</span>}
         actions={<Button variant="outline" href={`/pros/${p.id}`}>{t('View public profile')}</Button>} />
 
+      <div className="mb-6 empty:hidden"><PhoneGate /></div>
       {p.visibility !== 'PUBLIC' && (
         <Card className="mb-6 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">

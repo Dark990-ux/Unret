@@ -6,6 +6,8 @@ process.env.NODE_ENV = 'test';
 process.env.THROTTLE_DISABLED = 'true';
 process.env.SCHEDULER_ENABLED = 'false';
 process.env.PAYMENT_PROVIDER = process.env.PAYMENT_PROVIDER || 'mock';
+// Phone confirmation is tested on its own (phone.spec.ts switches it on); other tests skip it.
+process.env.PHONE_VERIFICATION = 'off';
 // Emails and push notifications are not sent during tests.
 process.env.SMTP_HOST = '';
 process.env.EXPO_PUSH_URL = 'http://127.0.0.1:9/disabled';

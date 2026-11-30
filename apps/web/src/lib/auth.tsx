@@ -15,6 +15,9 @@ export interface Me {
   city: string | null;
   addressText: string | null;
   mfaEnabled: boolean;
+  /** Must confirm a phone number before posting requests or offering services. */
+  needsPhone?: boolean;
+  phoneVerifiedAt?: string | null;
   country: { currency: string; defaultTimezone: string };
   professional: { id: string; visibility: 'HIDDEN' | 'LIMITED' | 'PUBLIC'; businessName: string | null; accountType: string; companyId: string | null } | null;
 }

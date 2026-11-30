@@ -8,6 +8,7 @@ import { API_ORIGIN, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
 import { AddressBook } from '@/components/addresses';
+import { PhoneGate } from '@/components/phone-verify';
 import { useT } from '@/lib/i18n';
 
 const LABELS: Record<string, string> = {
@@ -70,6 +71,7 @@ export default function Settings() {
           ))}
         </Card>
       </Section>
+      <PhoneGate />
       <Section title={`📍 ${t('My addresses')}`}>
         <AddressBook />
       </Section>

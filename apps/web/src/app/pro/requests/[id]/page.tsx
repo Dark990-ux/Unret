@@ -11,6 +11,7 @@ import { date, dateTime, fromLocalInput, majorToMinor, money, period, toLocalInp
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 import { OfferTemplate, SaveAsTemplate, TemplateChips, fieldsFromTemplate } from '@/components/offer-templates';
+import { PhoneGate } from '@/components/phone-verify';
 import { describeAvailability } from '@/lib/availability';
 
 export default function Page() {
@@ -148,6 +149,7 @@ function OfferForm({ requestId, categoryId, currency, existing, onDone, onCancel
       <h2 className="mb-4 font-semibold text-ink dark:text-white">{existing ? t('Revise your offer') : t('Send an offer')}</h2>
       {existing && <div className="mb-4"><Alert tone="blue">{t('A new version is created; the customer sees the full history.')}</Alert></div>}
       <form onSubmit={submit} className="space-y-4">
+        <PhoneGate />
         <TemplateChips requestId={requestId} currency={currency} selected={tpl?.id ?? null} onPick={pick} />
         <div className="grid grid-cols-[1fr_auto] gap-3">
           <Field label={t('Price ({cur})', { cur: currency })} required><Input type="number" min={0} step="0.01" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} required /></Field>

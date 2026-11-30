@@ -12,6 +12,7 @@ import { CategoriesService } from '../categories/categories.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RequestsModule } from '../requests/requests.module';
+import { PhoneService } from '../phone/phone.module';
 import { RequestsService } from '../requests/requests.service';
 
 /** Bookings must start at least this many hours from now, so the professional can get there. */
@@ -56,6 +57,7 @@ export class BookingsService {
     private notifications: NotificationsService,
     private requests: RequestsService,
     private audit: AuditService,
+    private phone: PhoneService,
   ) {}
 
   private async service(professionalId: string, categoryId: string) {
@@ -91,6 +93,7 @@ export class BookingsService {
   }
 
   async book(user: AuthUser, dto: BookDto) {
+    await this.phone.assertConfirmed(user.id);
     const s = await this.service(dto.professionalId, dto.categoryId);
     const pro = s.professional;
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, include: { country: true } });

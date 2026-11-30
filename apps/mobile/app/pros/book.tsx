@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { durationLabel, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
+import { PhoneGate } from '@/components/phone-verify';
 import { useT } from '@/lib/i18n';
 
 type Slots = { priceMinor: number; currency: string; durationMinutes: number; timezone: string; days: { date: string; slots: { startsAt: string; endsAt: string }[] }[] };
@@ -99,6 +100,7 @@ export default function BookNow() {
       <Text variant="label">3. {t('How will you pay?')}</Text>
       <PaymentMethodPicker value={payment} onChange={setPayment} />
 
+      <PhoneGate />
       {err && <Alert>{t(err)}</Alert>}
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>

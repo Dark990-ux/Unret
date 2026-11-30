@@ -12,6 +12,7 @@ import { absUrl, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { majorToMinor } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { PhoneGate } from '@/components/phone-verify';
 import { CITIES } from '@unret/shared';
 
 export default function NewRequest() {
@@ -78,6 +79,7 @@ export default function NewRequest() {
 
   return (
     <Screen>
+      <PhoneGate />
       {repeat.data && (repeat.data.available
         ? <Alert tone="green">🔁 {t('Same job as last time with {name}. Check the details and choose when you are available.', { name: repeat.data.professionalName })}</Alert>
         : <Alert tone="amber">{t(repeat.data.reason)} {t('Your request will go to matching professionals instead.')}</Alert>)}

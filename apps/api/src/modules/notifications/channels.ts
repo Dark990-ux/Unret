@@ -124,6 +124,8 @@ export class PushChannel {
 @Injectable()
 export class SmsChannel {
   private log = new Logger('SmsChannel');
+  /** True once an SMS provider is connected (SMS_PROVIDER). Until then messages are only written to the log. */
+  readonly configured = !!process.env.SMS_PROVIDER && process.env.SMS_PROVIDER !== 'log';
   async send(m: OutboundMessage) {
     this.log.log(`→ ${m.to}: ${m.subject}`);
   }

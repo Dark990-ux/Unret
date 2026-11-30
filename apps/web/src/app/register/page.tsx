@@ -37,7 +37,8 @@ function Register() {
       saveSession(tokens);
       await reload();
       clearReferral();
-      router.push(next.startsWith('/') ? next : '/dashboard');
+      const dest = next.startsWith('/') ? next : '/dashboard';
+      router.push(`/verify-phone?next=${encodeURIComponent(dest)}`);
     } catch (x) {
       setErr((x as Error).message);
     } finally {

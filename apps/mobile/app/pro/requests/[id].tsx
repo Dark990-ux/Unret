@@ -11,6 +11,7 @@ import { useApi } from '@/lib/hooks';
 import { openChat } from '@/lib/chat';
 import { useT } from '@/lib/i18n';
 import { OfferTemplate, SaveAsTemplate, TemplateChips, fieldsFromTemplate } from '@/components/offer-templates';
+import { PhoneGate } from '@/components/phone-verify';
 import { describeAvailability } from '@/lib/availability';
 
 export default function ProRequest() {
@@ -100,6 +101,7 @@ function OfferForm({ requestId, categoryId, currency, existing, onDone }: { requ
     <Section title={existing ? t('Revise your offer') : t('Send an offer')}>
       <Card style={{ gap: 12 }}>
         {existing && <Alert tone="blue">{t('A new version is created; the customer sees the full history.')}</Alert>}
+        <PhoneGate />
         <TemplateChips requestId={requestId} currency={currency} selected={tpl?.id ?? null} onPick={pick} />
         <Field label={t('Price ({cur})', { cur: currency })} required><Input value={f.price} onChangeText={(price) => setF({ ...f, price })} keyboardType="decimal-pad" accessibilityLabel={t('Price ({cur})', { cur: currency })} /></Field>
         <Segmented value={f.priceType} onChange={(priceType) => setF({ ...f, priceType })} items={[{ value: 'FIXED', label: t('Fixed price') }, { value: 'ESTIMATED', label: t('Estimate') }]} />

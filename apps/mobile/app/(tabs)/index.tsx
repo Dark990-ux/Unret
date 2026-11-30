@@ -12,6 +12,7 @@ import { useT } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { money, timeAgo } from '@/lib/format';
 import { useRealtime } from '@/lib/realtime';
+import { PhoneGate } from '@/components/phone-verify';
 import { jobNeedsMe, requestHasOffersToChoose } from '@/lib/work';
 
 export default function Home() {
@@ -84,6 +85,7 @@ function CustomerHome() {
         </Row>
       </Header>
       <Screen onRefresh={() => { jobs.refresh(); reqs.refresh(); myPros.refresh(); }} refreshing={jobs.refreshing}>
+        <PhoneGate />
 
         {/* Jobs and requests have their own tabs; Home only shows how many and links there. */}
         <Row style={{ flexWrap: 'nowrap', alignItems: 'stretch' }}>
@@ -188,6 +190,7 @@ function ProHome() {
         </Pressable>
       </Header>
       <Screen onRefresh={() => { pro.refresh(); dash.refresh(); plan.refresh(); }} refreshing={pro.refreshing || dash.refreshing}>
+        <PhoneGate />
         {note && <Alert tone="blue">{note}</Alert>}
         {!d ? <Loader /> : (
           <>
