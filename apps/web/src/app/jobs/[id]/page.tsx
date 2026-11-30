@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, CalendarDays, Check, CreditCard, FileText, MessageSquare, Pencil, Play, Scale, Star, Wallet, X } from 'lucide-react';
 import { Alert, Avatar, Badge, Button, Card, Container, Empty, Field, Input, KeyValue, Modal, PageHeader, PageLoader, Select, StarInput, StatusBadge, Textarea } from '@/components/ui-exports';
 import { RequireAuth } from '@/components/shell';
@@ -28,6 +28,8 @@ function JobDetail() {
   const act = useAction(async (path: string, body?: unknown) => { setData(await api(path, { method: 'POST', body: body ?? {} })); });
   const [modal, setModal] = useState<null | 'change' | 'cancel' | 'dispute' | 'review' | 'payment'>(null);
   useRealtime('notification', (n: any) => n.data?.jobId === id && reload());
+  const [justBooked, setJustBooked] = useState(false);
+  useEffect(() => { setJustBooked(new URLSearchParams(window.location.search).has('booked')); }, []);
 
   if (loading) return <PageLoader />;
   if (!j) return <Container><Empty title={t('Job not found')} /></Container>;
@@ -50,6 +52,8 @@ function JobDetail() {
           {can('review') && <Button onClick={() => setModal('review')}><Star className="h-4 w-4" />{t('Leave a review')}</Button>}
         </>} />
       {act.error && <div className="mb-4"><Alert>{act.error}</Alert></div>}
+      {justBooked && isCustomer && j.status === 'SCHEDULED' && <div className="mb-4" data-testid="booked"><Alert tone="green">🎉 {t('Booking confirmed! {name} has been notified. You can message them from here.', { name: j.professional.displayName })}</Alert></div>}
+      {j.request.instantBooking && !justBooked && <p className="mb-4 text-sm text-ink-muted">⚡ {t('Booked instantly at the listed price')}</p>}
 
       {!['CANCELLED', 'DISPUTED'].includes(j.status) && (
         <ol className="mb-6 grid grid-cols-4 gap-2" aria-label={t('Job progress')}>

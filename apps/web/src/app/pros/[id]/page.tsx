@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Clock, Flag, Heart, Languages, MapPin, MessageSquare, Briefcase, Wifi, Zap } from 'lucide-react';
 import { AvailabilityCalendar } from '@/components/calendar';
+import { BookNowButton } from '@/components/booking';
 import { PriceHint, Rating, VerificationBadges, WEEKDAYS, Badges } from '@/components/domain';
 import { ReportButton } from '@/components/report';
 import { AvailabilityAlertButton } from '@/components/notify';
@@ -19,7 +20,7 @@ interface Profile {
   id: string; displayName: string; accountType: string; headline: string | null; biography: string | null; experienceYears: number | null;
   languages: string[]; city: string | null; serviceRadiusKm: number; remoteAvailable: boolean; emergencyAvailable: boolean; acceptingRequests: boolean;
   avatarUrl: string | null; company: { displayName: string } | null; planBadge?: string | null;
-  services: { categoryId: string; categorySlug: string; categoryName: string; description: string | null; pricingType: string; indicativePriceMinor: number | null; currency: string; isPrimary: boolean }[];
+  services: { categoryId: string; categorySlug: string; categoryName: string; description: string | null; pricingType: string; indicativePriceMinor: number | null; currency: string; isPrimary: boolean; instantBook?: boolean; durationMinutes?: number | null }[];
   portfolio: { id: string; title: string; description: string | null; url: string }[];
   workingHours: { weekday: number; startTime: string; endTime: string }[];
   badges: Badges;
@@ -59,6 +60,7 @@ export default function ProfilePage() {
     setData({ ...p, saved: !p.saved });
   };
   const primary = p.services.find((s) => s.isPrimary) ?? p.services[0];
+  const instant = p.services.find((s) => s.instantBook && s.isPrimary) ?? p.services.find((s) => s.instantBook);
   const hoursByDay = [1, 2, 3, 4, 5, 6, 0].map((d) => ({ d, slots: p.workingHours.filter((h) => h.weekday === d) }));
 
   return (
@@ -108,7 +110,10 @@ export default function ProfilePage() {
                     <div className="font-medium text-ink dark:text-white">{s.categoryName}</div>
                     {s.description && <div className="text-sm text-ink-muted">{s.description}</div>}
                   </div>
-                  <PriceHint minor={s.indicativePriceMinor} type={s.pricingType} currency={s.currency} />
+                  <div className="flex flex-col items-end gap-1.5">
+                    <PriceHint minor={s.indicativePriceMinor} type={s.pricingType} currency={s.currency} />
+                    {s.instantBook && <BookNowButton size="sm" pro={p} service={s} />}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -179,7 +184,8 @@ export default function ProfilePage() {
           <Card className="space-y-4 p-5">
             {primary && <div><div className="text-sm text-ink-muted">{primary.categoryName}</div><PriceHint minor={primary.indicativePriceMinor} type={primary.pricingType} currency={primary.currency} /></div>}
             {!p.acceptingRequests && <Badge tone="amber">{t('Not taking new requests at the moment')}</Badge>}
-            <Button className="w-full" href={me ? `/requests/new?category=${primary?.categoryId ?? ''}&pro=${p.id}` : `/register?next=/requests/new`}>{t('Request a quote')}</Button>
+            {instant && <><BookNowButton className="w-full" pro={p} service={instant} /><p className="-mt-2 text-center text-xs text-ink-muted">{instant.categoryName} · {t('pick a free time, no waiting for offers')}</p></>}
+            <Button className="w-full" variant={instant ? 'outline' : 'primary'} href={me ? `/requests/new?category=${primary?.categoryId ?? ''}&pro=${p.id}` : `/register?next=/requests/new`}>{t('Request a quote')}</Button>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" onClick={contact} loading={busy}><MessageSquare className="h-4 w-4" />{t('Message')}</Button>
               {chatErr && <div className="w-full"><Alert>{chatErr}</Alert></div>}

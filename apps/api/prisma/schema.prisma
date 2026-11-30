@@ -459,6 +459,10 @@ model ProfessionalService {
   isPrimary            Boolean     @default(false)
   /// What the professional typed when choosing "Other" (shown instead of the category name).
   customName           String?
+  /// "Book now": customers book a free slot at the fixed price without waiting for offers (needs FIXED pricing and a price).
+  instantBook          Boolean     @default(false)
+  /// How long the instant job takes, in minutes (the slot reserved in the calendar).
+  durationMinutes      Int?
   createdAt            DateTime    @default(now())
 
   professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
@@ -587,6 +591,8 @@ model ServiceRequest {
   availableDates       String[]       @default([])
   /// Set when the customer sent the request directly to one professional (from their calendar).
   targetProfessionalId String?
+  /// Booked instantly at the professional's fixed price (no offers stage).
+  instantBooking       Boolean        @default(false)
   budgetMinMinor       Int?
   budgetMaxMinor       Int?
   currency             String         @db.Char(3)

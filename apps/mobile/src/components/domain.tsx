@@ -82,6 +82,7 @@ export function ProCard({ p, onPress }: { p: any; onPress: () => void }) {
             {p.city ? <Text variant="small">📍 {p.city}{p.distanceKm != null ? ` · ${p.distanceKm} km` : ''}</Text> : null}
             <PriceHint minor={p.indicativePriceMinor} type={p.pricingType} currency={p.currency} />
           </Row>
+          {p.instantBook && <Badge tone="sun">⚡ {t('Book now')}</Badge>}
           {p.availability === 'available' && <Badge tone="green">{t('Available soon')}</Badge>}
           <VerificationBadges badges={p.badges} compact />
         </View>

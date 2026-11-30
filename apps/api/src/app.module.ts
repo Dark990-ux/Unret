@@ -23,6 +23,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
 import { MatchingModule } from './modules/matching/matching.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OffersModule } from './modules/offers/offers.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
@@ -68,6 +69,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     MatchingModule,
     RequestsModule,
     OffersModule,
+    BookingsModule,
     JobsModule,
     PaymentsModule,
     ReviewsModule,

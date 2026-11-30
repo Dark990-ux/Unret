@@ -7,7 +7,9 @@ import { Alert, Avatar, Button, Card, Checkbox, Field, FileUpload, Input, Modal,
 import { ProShell } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { majorToMinor } from '@/lib/format';
+import { durationLabel, majorToMinor } from '@/lib/format';
+
+const DURATIONS = [30, 60, 90, 120, 150, 180, 240, 300, 360, 480];
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 
@@ -29,7 +31,7 @@ function ProfileEditor() {
   useEffect(() => {
     if (!p) return;
     setF({ businessName: p.businessName ?? '', headline: p.headline ?? '', biography: p.biography ?? '', experienceYears: p.experienceYears ?? '', languages: p.languages.join(', '), city: p.city ?? '', baseLat: p.baseLat, baseLng: p.baseLng, serviceRadiusKm: p.serviceRadiusKm, remoteAvailable: p.remoteAvailable });
-    setServices(p.services.map((s: any) => ({ categoryId: s.categoryId, description: s.description ?? '', pricingType: s.pricingType, price: s.indicativePriceMinor != null ? String(s.indicativePriceMinor / 100) : '', isPrimary: s.isPrimary, customName: s.customName ?? '' })));
+    setServices(p.services.map((s: any) => ({ categoryId: s.categoryId, description: s.description ?? '', pricingType: s.pricingType, price: s.indicativePriceMinor != null ? String(s.indicativePriceMinor / 100) : '', isPrimary: s.isPrimary, customName: s.customName ?? '', instantBook: !!s.instantBook, durationMinutes: s.durationMinutes ?? 60 })));
   }, [p]);
 
   if (loading || !p || !f) return <PageLoader />;
@@ -48,7 +50,7 @@ function ProfileEditor() {
   };
   const saveServices = async () => {
     try {
-      setData(await api('/professionals/me/services', { method: 'PUT', body: { services: services.map((s) => ({ categoryId: s.categoryId, description: s.description || undefined, pricingType: s.pricingType, indicativePriceMinor: s.price ? majorToMinor(s.price) : undefined, isPrimary: s.isPrimary, customName: s.customName?.trim() || undefined })) } }));
+      setData(await api('/professionals/me/services', { method: 'PUT', body: { services: services.map((s) => ({ categoryId: s.categoryId, description: s.description || undefined, pricingType: s.pricingType, indicativePriceMinor: s.price ? majorToMinor(s.price) : undefined, isPrimary: s.isPrimary, customName: s.customName?.trim() || undefined, instantBook: s.pricingType === 'FIXED' && !!s.price && s.instantBook, durationMinutes: s.durationMinutes })) } }));
       flash('green', t('Services saved.'));
     } catch (e) { flash('red', (e as Error).message); }
   };
@@ -98,6 +100,21 @@ function ProfileEditor() {
                   </Select>
                   {s.pricingType !== 'ON_REQUEST' && <Input type="number" min={0} placeholder={t('Price (RON)')} value={s.price} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} aria-label={t('Price (RON)')} />}
                 </div>
+                {s.pricingType === 'FIXED' && (
+                  <div className="space-y-2 rounded-lg bg-amber-50 p-3 dark:bg-amber-500/10" data-testid="instant-book">
+                    <Checkbox label={`⚡ ${t('Book now: customers book a free time at this price, without waiting for offers')}`} checked={!!s.instantBook} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, instantBook: e.target.checked } : x)))} />
+                    {s.instantBook && (
+                      <div className="flex flex-wrap items-center gap-2 pl-6 text-sm text-ink-soft dark:text-white/70">
+                        <span>{t('The job takes about')}</span>
+                        <Select value={String(s.durationMinutes)} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, durationMinutes: Number(e.target.value) } : x)))} aria-label={t('Duration')} className="w-32">
+                          {DURATIONS.map((m) => <option key={m} value={m}>{durationLabel(m, t)}</option>)}
+                        </Select>
+                        <span className="w-full text-xs text-ink-muted">{t('Only times inside your working hours and not already booked are offered, at least 3 hours ahead. You get a notification for each booking.')}</span>
+                        {!s.price && <span className="w-full text-xs text-red-600">{t('Add a price to switch on Book now.')}</span>}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {cat?.slug === 'other' && (
                   <Input placeholder={t('What exactly do you offer?')} aria-label={t('What exactly do you offer?')} value={s.customName} maxLength={80} onChange={(e) => setServices(services.map((x, j) => (j === i ? { ...x, customName: e.target.value } : x)))} />
                 )}
@@ -105,7 +122,7 @@ function ProfileEditor() {
               </div>
             );
           })}
-          <Select value="" onChange={(e) => e.target.value && setServices([...services, { categoryId: e.target.value, description: '', pricingType: 'ON_REQUEST', price: '', isPrimary: false, customName: '' }])} aria-label={t('Add a service')}>
+          <Select value="" onChange={(e) => e.target.value && setServices([...services, { categoryId: e.target.value, description: '', pricingType: 'ON_REQUEST', price: '', isPrimary: false, customName: '', instantBook: false, durationMinutes: 60 }])} aria-label={t('Add a service')}>
             <option value="">+ {t('Add a service')}</option>
             {tree.map((g) => <optgroup key={g.id} label={g.name}>{g.children.filter((c) => !services.some((s) => s.categoryId === c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>)}
           </Select>

@@ -90,7 +90,16 @@ export class ProfessionalsService {
     for (const s of items) {
       if (ids.has(s.categoryId)) throw new BadRequestException('Duplicate service category');
       ids.add(s.categoryId);
-      await this.categories.getForCountry(s.categoryId, pro.countryCode);
+      const { required } = await this.categories.getForCountry(s.categoryId, pro.countryCode);
+      if (s.instantBook) {
+        if (s.pricingType !== 'FIXED' || !s.indicativePriceMinor) throw new BadRequestException('"Book now" needs a fixed price for the service');
+        if (!s.durationMinutes || s.durationMinutes % 30) throw new BadRequestException('"Book now" needs how long the job takes (in steps of 30 minutes)');
+        if (required.length) {
+          const ok = await this.prisma.verification.findMany({ where: { professionalId: pid, status: 'APPROVED', type: { in: required }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { type: true, categoryId: true } });
+          if (required.some((type) => !ok.some((v) => v.type === type && (type !== 'QUALIFICATION' || v.categoryId === null || v.categoryId === s.categoryId))))
+            throw new BadRequestException('"Book now" is available for this service once your qualification is verified');
+        }
+      }
     }
     const primaryIdx = Math.max(items.findIndex((s) => s.isPrimary), 0);
     await this.prisma.$transaction([
@@ -98,8 +107,8 @@ export class ProfessionalsService {
       ...items.map((s, i) =>
         this.prisma.professionalService.upsert({
           where: { professionalId_categoryId: { professionalId: pid, categoryId: s.categoryId } },
-          create: { professionalId: pid, categoryId: s.categoryId, description: s.description, pricingType: s.pricingType, indicativePriceMinor: s.indicativePriceMinor, currency: pro.user.country.currency, isPrimary: i === primaryIdx, customName: s.customName?.trim() || null },
-          update: { description: s.description, pricingType: s.pricingType, indicativePriceMinor: s.indicativePriceMinor ?? null, isPrimary: i === primaryIdx, customName: s.customName?.trim() || null },
+          create: { professionalId: pid, categoryId: s.categoryId, description: s.description, pricingType: s.pricingType, indicativePriceMinor: s.indicativePriceMinor, currency: pro.user.country.currency, isPrimary: i === primaryIdx, customName: s.customName?.trim() || null, instantBook: !!s.instantBook, durationMinutes: s.durationMinutes ?? null },
+          update: { description: s.description, pricingType: s.pricingType, indicativePriceMinor: s.indicativePriceMinor ?? null, isPrimary: i === primaryIdx, customName: s.customName?.trim() || null, instantBook: !!s.instantBook, durationMinutes: s.durationMinutes ?? null },
         }),
       ),
     ]);
@@ -334,6 +343,7 @@ export class ProfessionalsService {
       services: p.services.map((s) => ({
         categoryId: s.categoryId, categorySlug: s.category.slug, categoryName: s.customName ?? this.categories.pickName(s.category, locale).name, isCustom: !!s.customName,
         description: s.description, pricingType: s.pricingType, indicativePriceMinor: s.indicativePriceMinor, currency: s.currency, isPrimary: s.isPrimary,
+        instantBook: s.instantBook && s.pricingType === 'FIXED' && !!s.indicativePriceMinor && !!s.durationMinutes && p.acceptingRequests, durationMinutes: s.durationMinutes,
       })),
       portfolio: p.portfolio.map((i) => ({ id: i.id, title: i.title, description: i.description, url: this.storage.signedUrl(i.fileKey) })),
       workingHours: p.availabilityRules.map((r) => ({ weekday: r.weekday, startTime: r.startTime, endTime: r.endTime })),
@@ -449,6 +459,8 @@ export class ProfessionalsService {
       mainService: s.service ? s.service.customName ?? this.categories.pickName(s.service.category, locale).name : null,
       indicativePriceMinor: s.service?.indicativePriceMinor ?? null,
       pricingType: s.service?.pricingType ?? null,
+      /** The service shown can be booked right away ("Book now"). */
+      instantBook: !!(s.service?.instantBook && s.service.pricingType === 'FIXED' && s.service.indicativePriceMinor && s.service.durationMinutes && s.p.acceptingRequests),
       currency: s.service?.currency ?? null,
       ratingAvg: s.p.ratingAvg,
       ratingCount: s.p.ratingCount,

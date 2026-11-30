@@ -24,7 +24,7 @@ const EVENT_NAMES: Record<string, string> = {
 type SheetKind = null | 'change' | 'cancel' | 'dispute' | 'review' | 'payment';
 
 export default function JobDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, booked } = useLocalSearchParams<{ id: string; booked?: string }>();
   const { t, intl } = useT();
   const th = useTheme();
   const { me } = useAuth();
@@ -53,6 +53,8 @@ export default function JobDetail() {
         <Row style={{ flexWrap: 'nowrap' }} gap={4}>{STEPS.map((s, i) => <View key={s} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= step ? th.brand : th.line }} />)}</Row>
       )}
       {err && <Alert>{err}</Alert>}
+      {booked && isCustomer && j.status === 'SCHEDULED' && <Alert tone="green">🎉 {t('Booking confirmed! {name} has been notified. You can message them from here.', { name: j.professional.displayName })}</Alert>}
+      {j.request.instantBooking && !booked && <Text variant="small">⚡ {t('Booked instantly at the listed price')}</Text>}
       {j.status === 'DISPUTED' && <Alert tone="amber">{t('This job is in dispute. The UNRET team is reviewing it and will contact both parties.')}</Alert>}
       {j.status === 'IN_PROGRESS' && j.professionalConfirmedAt && !j.customerConfirmedAt && (
         <Alert tone="blue">{isCustomer ? t('The professional marked the job as finished. Please confirm, or open a dispute if something is wrong. Without a response the job completes automatically after 7 days.') : t('Waiting for the customer to confirm completion.')}</Alert>

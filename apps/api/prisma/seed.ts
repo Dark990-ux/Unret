@@ -164,7 +164,7 @@ async function pro(opts: {
   });
   for (const [i, s] of opts.services.entries())
     await prisma.professionalService.create({
-      data: { professionalId: p.id, categoryId: await catId(s.slug), pricingType: s.pricing, indicativePriceMinor: s.price ? s.price * 100 : null, currency: 'RON', description: s.desc, isPrimary: i === 0, customName: s.custom ?? null },
+      data: { professionalId: p.id, categoryId: await catId(s.slug), pricingType: s.pricing, indicativePriceMinor: s.price ? s.price * 100 : null, currency: 'RON', description: s.desc, isPrimary: i === 0, customName: s.custom ?? null, instantBook: !!s.instant, durationMinutes: s.instant ?? null },
     });
   for (const type of opts.verified ?? [])
     await prisma.verification.create({ data: { professionalId: p.id, type, documentKey: `verification/${u.id}/seed.pdf`, documentName: 'seed.pdf', status: 'APPROVED', reviewedAt: new Date() } });

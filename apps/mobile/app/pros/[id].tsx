@@ -11,7 +11,7 @@ import { Avatar, Badge, Button, Card, Empty, Loader, Row, Screen, Section, Stars
 import { absUrl, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { openChat } from '@/lib/chat';
-import { date } from '@/lib/format';
+import { date, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 
@@ -64,6 +64,8 @@ export default function ProProfile() {
   const s = p.stats;
   const open = openState(p.workingHours, t);
   const toggleSave = async () => { await api(`/users/me/saved/${id}`, { method: p.saved ? 'DELETE' : 'POST' }); setData({ ...p, saved: !p.saved }); };
+  const instant = p.services.find((x: any) => x.instantBook && x.isPrimary) ?? p.services.find((x: any) => x.instantBook);
+  const bookNow = (x: any) => (me ? router.push({ pathname: '/pros/book', params: { professionalId: p.id, categoryId: x.categoryId, name: p.displayName, service: x.categoryName, description: x.description ?? '', city: p.city ?? '' } }) : router.push('/(auth)/login'));
   const requestQuote = () => router.push({ pathname: '/requests/new', params: { category: primary?.categoryId ?? '', professionalId: p.id, professionalName: p.displayName } });
   // Star breakdown from the reviews shown on the profile.
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: p.reviews.filter((r: any) => Math.round(r.overall) === n).length }));
@@ -181,6 +183,7 @@ export default function ProProfile() {
                     <PriceHint minor={x.indicativePriceMinor} type={x.pricingType} currency={x.currency} />
                   </Row>
                   {x.description && <Text variant="small">{x.description}</Text>}
+                  {x.instantBook && !mine && <Button small title={`⚡ ${t('Book now')} – ${money(x.indicativePriceMinor, x.currency, intl)}`} onPress={() => bookNow(x)} />}
                   <Button small variant="outline" title={t('Ask for a quote for this')} onPress={() => router.push({ pathname: '/requests/new', params: { category: x.categoryId, professionalId: p.id, professionalName: p.displayName } })} />
                 </Card>
               ))}
@@ -272,7 +275,7 @@ export default function ProProfile() {
                 style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: th.line, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 18, color: th.brand }}>✉</Text>
               </Pressable>
-              <Button title={t('Request a quote')} onPress={requestQuote} />
+              {instant ? <Button title={`⚡ ${t('Book now')}`} onPress={() => bookNow(instant)} /> : <Button title={t('Request a quote')} onPress={requestQuote} />}
             </>
           )}
         </View>

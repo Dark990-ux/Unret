@@ -52,3 +52,10 @@ export function period(from: string | null | undefined, to: string | null | unde
   const f = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return to && to.slice(0, 10) !== from.slice(0, 10) ? `${f(from)} → ${f(to)}` : f(from);
 }
+
+/** 90 → "1 h 30 min" (the unit words go through the translation function). */
+export function durationLabel(minutes: number, t: (s: string, v?: Record<string, string | number>) => string) {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  if (!h) return t('{n} min', { n: m });
+  return m ? t('{h} h {m} min', { h, m }) : t('{n} h', { n: h });
+}

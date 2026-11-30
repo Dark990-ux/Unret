@@ -41,6 +41,7 @@ function Nav() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="search" options={{ title: tr('Find professionals') }} />
         <Stack.Screen name="pros/[id]" options={{ title: '' }} />
+        <Stack.Screen name="pros/book" options={{ title: tr('Book now'), presentation: 'modal' }} />
         <Stack.Screen name="requests/new" options={{ title: tr('Post a request'), presentation: 'modal' }} />
         <Stack.Screen name="requests/[id]" options={{ title: tr('Request details') }} />
         <Stack.Screen name="pro/requests/[id]" options={{ title: tr('Request details') }} />

@@ -308,7 +308,7 @@ export class RequestsService {
   }
 
   /** A direct request must go to an active professional who offers the service and holds any required verification. */
-  private async assertDirectTarget(user: AuthUser, professionalId: string, categoryId: string, countryCode: string) {
+  async assertDirectTarget(user: AuthUser, professionalId: string, categoryId: string, countryCode: string) {
     const pro = await this.prisma.professionalProfile.findUnique({
       where: { id: professionalId },
       include: {

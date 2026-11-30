@@ -42,6 +42,10 @@ export class ServiceItemDto {
   @IsOptional() @IsInt() @Min(0) indicativePriceMinor?: number;
   @IsOptional() @IsBoolean() isPrimary?: boolean;
   @IsOptional() @IsString() @Length(3, 80) customName?: string;
+  /** "Book now" at the fixed price (needs pricingType FIXED, a price and a duration). */
+  @IsOptional() @IsBoolean() instantBook?: boolean;
+  /** Minutes the job takes: 30 … 600, in steps of 30. */
+  @IsOptional() @IsInt() @Min(30) @Max(600) durationMinutes?: number;
 }
 export class ServicesDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(15) @ValidateNested({ each: true }) @Type(() => ServiceItemDto) services: ServiceItemDto[];

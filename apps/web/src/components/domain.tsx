@@ -86,7 +86,7 @@ export interface ProCardData {
   mainService: string | null; indicativePriceMinor: number | null; pricingType: string | null; currency: string | null;
   ratingAvg: number; ratingCount: number; completedJobs: number; remoteAvailable: boolean; acceptingRequests: boolean;
   availability: 'available' | 'this_week' | 'limited' | 'unknown'; badges: Badges;
-  planBadge?: string | null; promoted?: boolean;
+  planBadge?: string | null; promoted?: boolean; instantBook?: boolean;
 }
 
 export function PriceHint({ minor, type, currency }: { minor: number | null; type: string | null; currency: string | null }) {
@@ -120,6 +120,7 @@ export function ProCard({ p }: { p: ProCardData }) {
             {p.completedJobs > 0 && <span>{t('{n} jobs completed', { n: p.completedJobs })}</span>}
           </div>
           <div className="flex flex-wrap gap-1.5 pt-0.5">
+            {p.instantBook && <Badge tone="amber">⚡ {t('Book now')}</Badge>}
             <Badge tone={tone}>{label}</Badge>
             {p.remoteAvailable && <Badge tone="gray">{t('Remote available')}</Badge>}
             {!p.acceptingRequests && <Badge tone="amber">{t('Not taking new requests')}</Badge>}

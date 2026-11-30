@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Pressable, Switch, View } from 'react-native';
 import { CategorySelect, CitySelect, useCategories, useUploader } from '@/components/domain';
 import { useTheme } from '@/components/theme';
 import { Alert, Avatar, Button, Card, Chip, Field, Input, Loader, Row, Screen, Section, Sheet, Text } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { majorToMinor } from '@/lib/format';
+import { durationLabel, majorToMinor } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 
@@ -33,7 +33,7 @@ export default function ProfileEditor() {
 
   const load = (x: any) => {
     setF({ businessName: x.businessName ?? '', headline: x.headline ?? '', biography: x.biography ?? '', experienceYears: x.experienceYears != null ? String(x.experienceYears) : '', languages: x.languages ?? [], city: x.city ?? '', baseLat: x.baseLat, baseLng: x.baseLng, serviceRadiusKm: x.serviceRadiusKm ?? 20, remoteAvailable: !!x.remoteAvailable });
-    setServices(x.services.map((s: any) => ({ categoryId: s.categoryId, description: s.description ?? '', pricingType: s.pricingType, price: s.indicativePriceMinor != null ? String(s.indicativePriceMinor / 100) : '', isPrimary: s.isPrimary, customName: s.customName ?? '' })));
+    setServices(x.services.map((s: any) => ({ categoryId: s.categoryId, description: s.description ?? '', pricingType: s.pricingType, price: s.indicativePriceMinor != null ? String(s.indicativePriceMinor / 100) : '', isPrimary: s.isPrimary, customName: s.customName ?? '', instantBook: !!s.instantBook, durationMinutes: s.durationMinutes ?? 60 })));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (p) load(p); }, [p?.id]);
@@ -55,7 +55,7 @@ export default function ProfileEditor() {
   }, t('Profile saved.'));
 
   const saveServices = () => run('services', async () => {
-    const x = await api('/professionals/me/services', { method: 'PUT', body: { services: services.map((s) => ({ categoryId: s.categoryId, description: s.description.trim() || undefined, pricingType: s.pricingType, indicativePriceMinor: s.pricingType !== 'ON_REQUEST' && s.price ? majorToMinor(s.price) : undefined, isPrimary: s.isPrimary, customName: s.customName?.trim() || undefined })) } });
+    const x = await api('/professionals/me/services', { method: 'PUT', body: { services: services.map((s) => ({ categoryId: s.categoryId, description: s.description.trim() || undefined, pricingType: s.pricingType, indicativePriceMinor: s.pricingType !== 'ON_REQUEST' && s.price ? majorToMinor(s.price) : undefined, isPrimary: s.isPrimary, customName: s.customName?.trim() || undefined, instantBook: s.pricingType === 'FIXED' && !!s.price && !!s.instantBook, durationMinutes: s.durationMinutes ?? 60 })) } });
     setData(x); load(x);
   }, t('Services saved.'));
 
@@ -141,12 +141,28 @@ export default function ProfileEditor() {
                   <Text variant="small">RON{s.pricingType === 'HOURLY' ? ` / ${t('hour')}` : ''}</Text>
                 </Row>
               )}
+              {s.pricingType === 'FIXED' && (
+                <View style={{ gap: 8, padding: 10, borderRadius: 12, backgroundColor: th.sunSoft }}>
+                  <Pressable onPress={() => setSvc(i, { instantBook: !s.instantBook })} accessibilityRole="switch" accessibilityState={{ checked: !!s.instantBook }} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                    <Switch value={!!s.instantBook} onValueChange={(v) => setSvc(i, { instantBook: v })} />
+                    <Text style={{ flex: 1, color: th.onSun, fontSize: 14 }}>⚡ {t('Book now: customers book a free time at this price, without waiting for offers')}</Text>
+                  </Pressable>
+                  {s.instantBook && (
+                    <>
+                      <Text variant="small" style={{ color: th.onSun }}>{t('The job takes about')}</Text>
+                      <Row gap={6}>{[30, 60, 90, 120, 180, 240, 360, 480].map((m) => <Chip key={m} label={durationLabel(m, t)} selected={(s.durationMinutes ?? 60) === m} onPress={() => setSvc(i, { durationMinutes: m })} />)}</Row>
+                      <Text variant="small" style={{ color: th.onSun }}>{t('Only times inside your working hours and not already booked are offered, at least 3 hours ahead. You get a notification for each booking.')}</Text>
+                      {!s.price && <Text variant="small" style={{ color: th.danger }}>{t('Add a price to switch on Book now.')}</Text>}
+                    </>
+                  )}
+                </View>
+              )}
               <Input value={s.description} onChangeText={(description) => setSvc(i, { description })} placeholder={t('Short description (optional)')} maxLength={300} accessibilityLabel={t('Short description (optional)')} />
               {!s.isPrimary && <Button small variant="ghost" title={`★ ${t('Make it my main service')}`} onPress={() => setServices(services.map((x, j) => ({ ...x, isPrimary: i === j })))} />}
             </Card>
           );
         })}
-        <CategorySelect value={adding} placeholder={`＋ ${t('Add a service')}`} onChange={(id) => { if (!services.some((s) => s.categoryId === id)) setServices([...services, { categoryId: id, description: '', pricingType: 'ON_REQUEST', price: '', isPrimary: services.length === 0, customName: '' }]); setAdding(''); }} />
+        <CategorySelect value={adding} placeholder={`＋ ${t('Add a service')}`} onChange={(id) => { if (!services.some((s) => s.categoryId === id)) setServices([...services, { categoryId: id, description: '', pricingType: 'ON_REQUEST', price: '', isPrimary: services.length === 0, customName: '', instantBook: false, durationMinutes: 60 }]); setAdding(''); }} />
         {msg.services && <Alert tone={msg.services.tone}>{msg.services.text}</Alert>}
         <Button title={t('Save services')} onPress={saveServices} loading={busy === 'services'} disabled={!services.length || services.some((s) => flat.find((x) => x.id === s.categoryId)?.slug === 'other' && s.customName.trim().length < 3)} />
       </Section>
