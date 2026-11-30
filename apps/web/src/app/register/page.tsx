@@ -2,19 +2,24 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Field, Input, PageLoader, Select, Tabs } from '@/components/ui';
 import { Logo } from '@/components/shell';
 import { api, saveSession } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
+import { clearReferral, savedReferral, saveReferral } from '@/components/referral';
 import { useT } from '@/lib/i18n';
 
 function Register() {
   const { t, locale } = useT();
   const { reload } = useAuth();
   const router = useRouter();
-  const next = useSearchParams().get('next') || '/dashboard';
+  const sp = useSearchParams();
+  const next = sp.get('next') || '/dashboard';
+  // Invitation from another professional (unret.ro/r/CODE or ?ref=CODE).
+  const [ref, setRef] = useState<string | null>(null);
+  useEffect(() => { const r = sp.get('ref'); if (r) { saveReferral(r); setRef(r.toUpperCase()); } else setRef(savedReferral()); }, [sp]);
   const { data: countries } = useApi<{ code: string; name: string; phonePrefix: string }[]>('/countries');
   const [method, setMethod] = useState<'email' | 'phone'>('email');
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '', countryCode: 'RO', acceptTerms: false });
@@ -27,10 +32,11 @@ function Register() {
     setErr(null);
     try {
       const tokens = await api('/auth/register', {
-        body: { name: f.name, password: f.password, countryCode: f.countryCode, acceptTerms: f.acceptTerms, preferredLanguage: locale, ...(method === 'email' ? { email: f.email } : { phone: f.phone.replace(/\s/g, '') }) },
+        body: { name: f.name, password: f.password, countryCode: f.countryCode, acceptTerms: f.acceptTerms, preferredLanguage: locale, referralCode: ref ?? undefined, ...(method === 'email' ? { email: f.email } : { phone: f.phone.replace(/\s/g, '') }) },
       });
       saveSession(tokens);
       await reload();
+      clearReferral();
       router.push(next.startsWith('/') ? next : '/dashboard');
     } catch (x) {
       setErr((x as Error).message);
@@ -44,6 +50,7 @@ function Register() {
       <Card className="p-6 sm:p-8">
         <Logo />
         <h1 className="mt-6 text-2xl font-semibold text-ink dark:text-white">{t('Create your account')}</h1>
+        {ref && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-testid="ref-note">🎁 {t('Invitation code {code}: complete your first job and you both get a free month of Standard.', { code: ref })}</p>}
         <p className="mt-1 text-sm text-ink-muted">{t('One account to request services — and to offer them, if you want.')}</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           <Field label={t('Full name')} required><Input autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required minLength={2} /></Field>

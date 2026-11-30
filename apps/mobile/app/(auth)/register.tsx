@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import * as Linking from 'expo-linking';
@@ -15,12 +15,15 @@ export default function Register() {
   const [method, setMethod] = useState<'email' | 'phone'>('email');
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '' });
   const [terms, setTerms] = useState(false);
+  // Invitation from another professional (unret.ro/r/CODE opens here with the code filled in).
+  const params = useLocalSearchParams<{ ref?: string }>();
+  const [ref, setRef] = useState((params.ref ?? '').toUpperCase());
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     setBusy(true); setErr(null);
     try {
-      await register({ name: f.name.trim(), password: f.password, countryCode: 'RO', acceptTerms: terms, preferredLanguage: locale, ...(method === 'email' ? { email: f.email.trim() } : { phone: f.phone.replace(/\s/g, '') }) });
+      await register({ name: f.name.trim(), password: f.password, countryCode: 'RO', acceptTerms: terms, preferredLanguage: locale, referralCode: ref.trim() || undefined, ...(method === 'email' ? { email: f.email.trim() } : { phone: f.phone.replace(/\s/g, '') }) });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
@@ -34,6 +37,7 @@ export default function Register() {
       {method === 'email'
         ? <Field label={t('Email')} required><Input value={f.email} onChangeText={(email) => setF({ ...f, email })} keyboardType="email-address" autoCapitalize="none" autoComplete="email" accessibilityLabel={t('Email')} /></Field>
         : <Field label={t('Phone')} hint={t('International format, e.g. +40712345678')} required><Input value={f.phone} onChangeText={(phone) => setF({ ...f, phone })} keyboardType="phone-pad" placeholder="+40" /></Field>}
+      <Field label={t('Invitation code (optional)')} hint={ref ? t('Complete your first job and you both get a free month of Standard.') : undefined}><Input value={ref} onChangeText={(v) => setRef(v.toUpperCase())} autoCapitalize="characters" placeholder="ION-7K3F" maxLength={20} accessibilityLabel={t('Invitation code (optional)')} /></Field>
       <Field label={t('Password')} hint={t('At least 10 characters.')} required><Input value={f.password} onChangeText={(password) => setF({ ...f, password })} secureTextEntry autoComplete="new-password" accessibilityLabel={t('Password')} /></Field>
       <Pressable onPress={() => setTerms(!terms)} accessibilityRole="checkbox" accessibilityState={{ checked: terms }} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: terms ? th.brand : th.line, backgroundColor: terms ? th.brand : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{terms && <Text style={{ color: th.onBrand, fontSize: 13 }}>✓</Text>}</View>

@@ -8,6 +8,7 @@ import { createHash, randomBytes } from 'crypto';
 import { authenticator } from 'otplib';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
+import { ReferralsService } from '../referrals/referrals.module';
 import { LoginDto, RegisterDto } from './auth.dto';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -22,6 +23,7 @@ export class AuthService {
     private config: ConfigService,
     private audit: AuditService,
     private email: EmailChannel,
+    private referrals: ReferralsService,
   ) {}
 
   async register(dto: RegisterDto, ip?: string) {
@@ -44,7 +46,8 @@ export class AuthService {
         termsAcceptedAt: new Date(),
       },
     });
-    await this.audit.log({ actorId: user.id, action: 'auth.register', entityType: 'User', entityId: user.id, ip });
+    await this.audit.log({ actorId: user.id, action: 'auth.register', entityType: 'User', entityId: user.id, ip, metadata: dto.referralCode ? { referralCode: dto.referralCode } : undefined });
+    await this.referrals.attach(user.id, dto.referralCode).catch(() => undefined);
     return this.issueTokens(user.id, false);
   }
 

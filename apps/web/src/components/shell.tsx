@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Bell, Briefcase, Calendar, ChevronDown, ClipboardList, Globe, Inbox, LayoutDashboard, LogOut, Menu, MessageSquare,
   Search, Settings, Shield, ShieldCheck, Star, User, Users, Wallet, X, Heart, BarChart3, FolderTree, Flag, Scale, CreditCard, ScrollText, Landmark, Layers, AlertTriangle, Building2, Plus, Archive, Bug, LifeBuoy, UserCog,
-  FileText,
+  FileText, Gift,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useT, LOCALES } from '@/lib/i18n';
@@ -272,6 +272,7 @@ export function ProShell({ children }: { children: React.ReactNode }) {
     { href: '/pro/earnings', label: t('Earnings'), icon: <Wallet className="h-4 w-4" /> },
     ...(me?.professional?.companyId ? [{ href: '/pro/company', label: t('Company'), icon: <Building2 className="h-4 w-4" /> }] : []),
     { href: '/pro/plans', label: t('Plans'), icon: <Layers className="h-4 w-4" /> },
+    { href: '/pro/invite', label: t('Invite a colleague'), icon: <Gift className="h-4 w-4" /> },
   ];
   return (
     <RequireAuth pro>

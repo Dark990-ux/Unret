@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { JobPhotosService } from './job-photos';
+import { ReferralsService } from '../referrals/referrals.module';
 import { JobStatus, Prisma } from '@prisma/client';
 import { canTransitionJob, formatMoney } from '@unret/shared';
 import { AuditService } from '../../common/audit.service';
@@ -107,6 +108,7 @@ export class JobsService {
     private alerts: AvailabilityAlertsService,
     private realtime: RealtimeGateway,
     @Inject(forwardRef(() => JobPhotosService)) private photos: JobPhotosService,
+    private referrals: ReferralsService,
   ) {}
 
   /** Resolves the caller's role on a job: customer, the professional (or their company team), or admin. */
@@ -316,6 +318,7 @@ export class JobsService {
     });
     if (bothConfirmed) {
       await this.photos.publish(jobId); // before/after photos the customer already allowed
+      await this.referrals.onJobCompleted(job.professionalId, job.customerId).catch(() => undefined);
       await this.payouts.releaseForJob(jobId);
       await this.professionals.recomputeReputation(job.professionalId);
       await this.notifyStatus(otherUserId, jobId, job.request.title, 'Job completed');
@@ -344,6 +347,7 @@ export class JobsService {
         await tx.appointment.updateMany({ where: { jobId: j.id, status: 'RESERVED' }, data: { status: 'DONE' } });
       });
       await this.photos.publish(j.id);
+      await this.referrals.onJobCompleted(j.professionalId, j.customerId).catch(() => undefined);
       await this.payouts.releaseForJob(j.id);
       await this.professionals.recomputeReputation(j.professionalId);
       await this.notifyStatus(j.customerId, j.id, j.request.title, 'Job automatically marked as completed');

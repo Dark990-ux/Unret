@@ -11,6 +11,7 @@ export class RegisterDto {
   @ApiProperty({ example: 'RO' }) @IsString() @Length(2, 2) countryCode: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @Length(2, 5) preferredLanguage?: string;
   @ApiProperty({ description: 'Must be true: acceptance of terms and privacy policy' }) @IsBoolean() @Equals(true) acceptTerms: boolean;
+  @ApiProperty({ required: false, description: 'Invitation code from another professional ("Invite a colleague")' }) @IsOptional() @IsString() @MaxLength(20) referralCode?: string;
 }
 
 export class LoginDto {

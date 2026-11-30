@@ -264,6 +264,7 @@ model User {
   companyMemberships    CompanyMember[]
   savedProfessionals    SavedProfessional[]
   savedAddresses        SavedAddress[]
+  referredBy            Referral?
   availabilityAlerts    AvailabilityAlert[]
   supportTickets        SupportTicket[]          @relation("TicketRequester")
   assignedTickets       SupportTicket[]          @relation("TicketAssignee")
@@ -358,6 +359,11 @@ model ProfessionalProfile {
   directRequests           ServiceRequest[]           @relation("DirectRequests")
   offerTemplates           OfferTemplate[]
   planInvoices             PlanInvoice[]
+  referralsMade            Referral[]
+  /// Personal invitation code ("ION-7K3F"), made the first time it is needed
+  referralCode             String?                    @unique
+  /// Free months earned while paying by card: used when the paid plan ends
+  freeMonthCredits         Int                        @default(0)
   /// Invoice details for the plans (buyer on the invoice). Company: legal name + CUI; individual: full name.
   billingName              String?
   billingVatCode           String?
@@ -1406,4 +1412,32 @@ model JobPhoto {
   job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@index([jobId])
+}
+
+enum ReferralStatus {
+  /// Signed up with the code; waiting for their first completed job as a professional
+  PENDING
+  /// Both got their free month
+  REWARDED
+  /// No completed job within the time limit, or not allowed (e.g. the inviter's yearly limit)
+  EXPIRED
+}
+
+/// "Invite a colleague": a professional invites another one; when the new one completes their first job, both get a free month.
+model Referral {
+  id            String         @id @default(uuid())
+  referrerId    String
+  /// The invited person (one inviter per person)
+  refereeUserId String         @unique
+  code          String
+  status        ReferralStatus @default(PENDING)
+  rewardedAt    DateTime?
+  /// Why it did not lead to a reward (shown to the inviter)
+  note          String?
+  createdAt     DateTime       @default(now())
+
+  referrer ProfessionalProfile @relation(fields: [referrerId], references: [id], onDelete: Cascade)
+  referee  User                @relation(fields: [refereeUserId], references: [id], onDelete: Cascade)
+
+  @@index([referrerId, status])
 }

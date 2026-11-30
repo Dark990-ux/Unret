@@ -79,6 +79,17 @@ export const SERVER_RO: [string, string][] = [
   ['"{t}": the before/after photos are on your profile.', '„{t}”: fotografiile înainte/după sunt pe profilul tău.'],
   ['"{t}": the before/after photos are on your profile once the job is completed.', '„{t}”: fotografiile înainte/după apar pe profilul tău după finalizarea lucrării.'],
   ['"{t}": the photos stay only on the job.', '„{t}”: fotografiile rămân doar la lucrare.'],
+  // Invite a colleague
+  ['{name} joined with your invitation', '{name} s-a înscris cu invitația ta'],
+  ['When they complete their first job on UNRET, you both get {n} days of Standard free.', 'Când finalizează prima lucrare pe UNRET, primiți amândoi {n} zile de Standard gratuit.'],
+  ['🎁 {why}: a free month of Standard', '🎁 {why}: o lună de Standard gratuit'],
+  ['Your first job is done', 'Prima ta lucrare e gata'],
+  ['Your colleague completed their first job', 'Colegul tău a finalizat prima lucrare'],
+  ['Your {plan} plan now lasts {n} days longer, free of charge.', 'Planul tău {plan} durează acum cu {n} zile mai mult, gratuit.'],
+  ['You pay by card, so the free month is kept and starts when your current plan ends. Nothing extra is charged.', 'Plătești cu cardul, așa că luna gratuită este păstrată și începe când se termină planul actual. Nu se plătește nimic în plus.'],
+  ['Standard is free for the next {n} days: more requests and shown higher in search. It ends on its own; nothing is charged.', 'Standard este gratuit în următoarele {n} zile: mai multe cereri și apari mai sus în căutare. Se încheie singur; nu se plătește nimic.'],
+  ['🎁 Your free month of Standard has started', '🎁 Luna ta gratuită de Standard a început'],
+  ['From your invitations. It lasts {n} days and ends on its own; nothing is charged.', 'Din invitațiile tale. Durează {n} zile și se încheie singură; nu se plătește nimic.'],
   // Book again
   ['Time to book {name} again?', 'Îl rezervi din nou pe {name}?'],
   ['It\'s been {ago} since "{t}". Book again in one tap.', 'Au trecut {ago} de la „{t}”. Rezervi din nou dintr-o atingere.'],

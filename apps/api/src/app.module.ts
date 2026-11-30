@@ -29,6 +29,7 @@ import { AddressesModule } from './modules/addresses/addresses.module';
 import { OfferTemplatesModule } from './modules/offer-templates/offer-templates.module';
 import { InvoicingModule } from './modules/invoicing/invoicing.module';
 import { DocumentsModule } from './modules/documents/documents.module';
+import { ReferralsModule } from './modules/referrals/referrals.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
@@ -80,6 +81,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     OfferTemplatesModule,
     InvoicingModule,
     DocumentsModule,
+    ReferralsModule,
     JobsModule,
     PaymentsModule,
     ReviewsModule,

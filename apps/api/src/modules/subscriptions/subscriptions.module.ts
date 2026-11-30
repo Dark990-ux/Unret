@@ -12,6 +12,7 @@ import { PAYMENT_PROVIDER } from '../payments/payouts.service';
 import type { PaymentProvider, ProviderSubscription } from '../payments/provider';
 import { features, PlansService } from './plans.service';
 import { InvoicingService } from '../invoicing/invoicing.module';
+import { ReferralsService } from '../referrals/referrals.module';
 
 class PlanDto {
   @Matches(/^[a-z0-9_-]{2,30}$/) code: string;
@@ -44,6 +45,7 @@ export class SubscriptionsService {
     private audit: AuditService,
     private plansSvc: PlansService,
     private invoicing: InvoicingService,
+    private referrals: ReferralsService,
     private notifications: NotificationsService,
     @Inject(PAYMENT_PROVIDER) private provider: PaymentProvider,
   ) {}
@@ -167,7 +169,7 @@ export class SubscriptionsService {
     // The paid-until date moved forward while active: a new month was paid.
     if (!ended && s.status === 'ACTIVE' && s.currentPeriodEnd.getTime() > sub.currentPeriodEnd.getTime() + 864e5) await this.invoiceFor(sub.id, sub.currentPeriodEnd, s.currentPeriodEnd);
     await this.prisma.professionalSubscription.update({ where: { id: sub.id }, data: { status: ended ? (sub.currentPeriodEnd < new Date() ? 'EXPIRED' : 'CANCELLED') : s.status === 'PENDING' ? sub.status : s.status, currentPeriodEnd: s.currentPeriodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd } });
-    if (ended && sub.status !== 'CANCELLED') await this.notifyChange(sub.professionalId, `Your ${sub.plan.name} plan has ended`, 'You are back on the Free plan (up to 8 new requests per day). You can choose a plan again at any time.');
+    if (ended && sub.status !== 'CANCELLED' && !(await this.referrals.useCredit(sub.professionalId))) await this.notifyChange(sub.professionalId, `Your ${sub.plan.name} plan has ended`, 'You are back on the Free plan (up to 8 new requests per day). You can choose a plan again at any time.');
   }
 
   async onProviderPaymentFailed(subscriptionRef: string) {
@@ -211,7 +213,7 @@ export class SubscriptionsService {
         await this.invoiceFor(sub.id, sub.currentPeriodEnd, next);
       } else if (sub.provider === 'simulated' || sub.cancelAtPeriodEnd) {
         await this.prisma.professionalSubscription.update({ where: { id: sub.id }, data: { status: 'EXPIRED' } });
-        await this.notifyChange(sub.professionalId, `Your ${sub.plan.name} plan has ended`, 'You are back on the Free plan (up to 8 new requests per day). You can choose a plan again at any time.');
+        if (!(await this.referrals.useCredit(sub.professionalId))) await this.notifyChange(sub.professionalId, `Your ${sub.plan.name} plan has ended`, 'You are back on the Free plan (up to 8 new requests per day). You can choose a plan again at any time.');
       } else if (sub.providerRef && this.provider.getSubscription) {
         await this.onProviderUpdate(await this.provider.getSubscription(sub.providerRef)).catch((e) => this.log.warn((e as Error).message));
       }
