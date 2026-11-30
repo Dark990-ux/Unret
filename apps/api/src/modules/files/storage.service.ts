@@ -82,6 +82,18 @@ export class StorageService {
     }
   }
 
+  /** Reads a file uploaded by `ownerId` for `purpose` (server-side use only, e.g. analysing a request photo). */
+  async readOwned(key: string, ownerId: string, purpose: FilePurpose) {
+    this.assertOwned(key, ownerId, purpose);
+    const full = this.resolve(key);
+    try {
+      const [data, meta] = await Promise.all([fs.readFile(full), fs.readFile(full + '.meta', 'utf8')]);
+      return { data, ...(JSON.parse(meta) as { mime: string; name: string }) };
+    } catch {
+      throw new NotFoundException('File not found');
+    }
+  }
+
   async remove(key: string) {
     await fs.rm(this.resolve(key), { force: true });
     await fs.rm(this.resolve(key) + '.meta', { force: true });

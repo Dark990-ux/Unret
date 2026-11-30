@@ -11,10 +11,11 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { majorToMinor } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { useApi } from '@/lib/hooks';
 import { AvailabilityPicker, When, whenBody, whenOk } from '@/components/availability-picker';
 
 function NewRequest() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const { me } = useAuth();
   const router = useRouter();
   const sp = useSearchParams();
@@ -28,6 +29,21 @@ function NewRequest() {
   const [files, setFiles] = useState<{ key: string; name: string; url: string; mime: string }[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<'draft' | 'publish' | null>(null);
+  // "Start with a photo": Claude suggests the service, title and description; the customer checks them.
+  const ai = useApi<{ photoRequest: boolean }>('/ai/status');
+  const [aiState, setAiState] = useState<{ busy: boolean; filled?: boolean; notUnderstood?: boolean; warning?: string | null; error?: string | null }>({ busy: false });
+  const fromPhoto = async (x: { key: string; name: string; url: string; mime: string }) => {
+    setFiles((s) => [...s, x]);
+    if (!x.mime.startsWith('image/')) return;
+    setAiState({ busy: true });
+    try {
+      const r = await api<any>('/ai/photo-request', { body: { imageKeys: [x.key], locale } });
+      if (!r.understood || !r.suggestion) { setAiState({ busy: false, notUnderstood: true }); return; }
+      const sg = r.suggestion;
+      setF((prev) => ({ ...prev, categoryId: sg.categoryId ?? prev.categoryId, title: sg.title || prev.title, description: sg.description || prev.description, urgency: sg.urgency ?? prev.urgency, serviceMode: sg.serviceMode === 'REMOTE' ? 'REMOTE' : 'ON_SITE' }));
+      setAiState({ busy: false, filled: true, warning: sg.safetyWarning });
+    } catch (e) { setAiState({ busy: false, error: (e as Error).message }); }
+  };
   const cat = useMemo(() => flat.find((c) => c.id === f.categoryId), [flat, f.categoryId]);
 
   useEffect(() => {
@@ -65,6 +81,20 @@ function NewRequest() {
     <Container className="max-w-3xl">
       <PageHeader title={t('Post a request')} subtitle={t('Free and without obligation. Matching professionals will send you offers.')} back={{ href: '/dashboard', label: t('Dashboard') }} />
       <form onSubmit={(e) => { e.preventDefault(); submit(true); }} className="space-y-5">
+        {ai.data?.photoRequest && !aiState.filled && (
+          <Card className="flex flex-col gap-4 border-dashed p-5 sm:flex-row sm:items-center" data-testid="photo-start">
+            <div className="text-4xl">📸</div>
+            <div className="flex-1">
+              <div className="font-semibold text-ink dark:text-white">{t('Start with a photo')}</div>
+              <p className="text-sm text-ink-muted">{t('Take a photo of the problem and we fill in the request for you. You can change everything before posting.')}</p>
+              {aiState.notUnderstood && <div className="mt-2"><Alert tone="amber">{t('We could not tell what the job is from this photo. The photo is attached — please choose the service and describe it below.')}</Alert></div>}
+              {aiState.error && <div className="mt-2"><Alert>{aiState.error}</Alert></div>}
+            </div>
+            {aiState.busy ? <span className="text-sm text-ink-muted">{t('Looking at your photo…')}</span> : <FileUpload purpose="request" accept="image/jpeg,image/png,image/webp" onUploaded={fromPhoto} label={t('Upload a photo')} />}
+          </Card>
+        )}
+        {aiState.filled && <Alert tone="green">✨ {t('Filled in from your photo. Check the service, title and description, and change anything that is not right.')}</Alert>}
+        {aiState.warning && <Alert tone="amber">⚠️ {aiState.warning}</Alert>}
         <Card className="space-y-4 p-5 sm:p-6">
           <h2 className="font-semibold text-ink dark:text-white">1. {t('What do you need?')}</h2>
           <Field label={t('Service')} required><CategorySelect value={f.categoryId} onChange={(v) => setF({ ...f, categoryId: v })} required /></Field>

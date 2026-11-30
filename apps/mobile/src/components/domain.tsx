@@ -129,6 +129,16 @@ export function useUploader(purpose: Purpose) {
     const a = r.assets[0];
     return run({ uri: a.uri, name: a.fileName ?? `photo-${Date.now()}.jpg`, mimeType: a.mimeType ?? 'image/jpeg', file: (a as any).file });
   };
+  /** Takes a photo with the camera (on the web: picks a file). */
+  const takePhoto = async () => {
+    if (Platform.OS === 'web') return pickImage();
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) { setError('Allow camera access in your phone settings to take a photo.'); return null; }
+    const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.7 });
+    if (r.canceled) return null;
+    const a = r.assets[0];
+    return run({ uri: a.uri, name: a.fileName ?? `photo-${Date.now()}.jpg`, mimeType: a.mimeType ?? 'image/jpeg', file: (a as any).file });
+  };
   /** Several photos at once (up to `max`); uploads them one by one. */
   const pickImages = async (max = 10) => {
     if (max <= 0) return [];
@@ -151,5 +161,5 @@ export function useUploader(purpose: Purpose) {
     setBusy(true); setError(null);
     try { return await upload(f, purpose); } catch (e) { setError((e as Error).message); return null; } finally { setBusy(false); }
   };
-  return { pickImage, pickImages, pickDocument, busy, error };
+  return { pickImage, pickImages, takePhoto, pickDocument, busy, error };
 }

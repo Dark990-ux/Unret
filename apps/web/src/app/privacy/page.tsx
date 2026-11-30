@@ -32,6 +32,7 @@ export default function Page() {
         { h: 'Cine mai vede datele', list: [
           'Cealaltă parte dintr-o lucrare: profesionistul vede cererea ta și datele necesare lucrării; tu vezi profilul public al profesionistului.',
           'Furnizori care lucrează pentru noi (persoane împuternicite), pe bază de contract: găzduirea serverelor [de completat], procesatorul de plăți Stripe, furnizorul de email [de completat], serviciile de notificări Expo, Apple și Google.',
+          'Dacă folosești „Începe cu o poză”, pozele alese și nota ta sunt trimise la Anthropic (furnizorul modelului Claude) doar ca să propunem serviciul, titlul și descrierea cererii. Nu sunt folosite pentru antrenarea modelelor. [De verificat condițiile contractului cu Anthropic.]',
           'Autorități, doar când legea o cere.',
           'Nu vindem și nu închiriem datele tale.',
         ] },
@@ -79,6 +80,7 @@ export default function Page() {
         { h: 'Who else sees the data', list: [
           'The other party of a job: the professional sees your request and what the job needs; you see the professional’s public profile.',
           'Providers working for us (processors), under contract: server hosting [to complete], the payment processor Stripe, the email provider [to complete], the Expo, Apple and Google notification services.',
+          'If you use "Start with a photo", the photos you choose and your note are sent to Anthropic (the provider of the Claude model) only to suggest the service, title and description of your request. They are not used to train models. [To be checked against the contract terms with Anthropic.]',
           'Authorities, only when the law requires it.',
           'We do not sell or rent your data.',
         ] },

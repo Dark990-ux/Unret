@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { CategorySelect, CitySelect, useCategories, useUploader } from '@/components/domain';
 import { CalendarSheet } from '@/components/date-picker';
 import { WEEK, weekdayName, ymd } from '@/lib/availability';
 import { Alert, Button, Card, Chip, Field, Input, Row, Screen, Segmented, Text } from '@/components/ui';
+import { useApi } from '@/lib/hooks';
 import { Method, PaymentMethodPicker } from '@/components/payment';
 import { absUrl, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -13,7 +14,7 @@ import { useT } from '@/lib/i18n';
 import { CITIES } from '@unret/shared';
 
 export default function NewRequest() {
-  const { t, intl } = useT();
+  const { t, intl, locale } = useT();
   const { me } = useAuth();
   const params = useLocalSearchParams<{ category?: string; professionalId?: string; professionalName?: string }>();
   const { flat } = useCategories();
@@ -29,6 +30,22 @@ export default function NewRequest() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const up = useUploader('request');
+  // "Start with a photo": Claude suggests the service, title and description; the customer checks them.
+  const ai = useApi<{ photoRequest: boolean }>('/ai/status');
+  const [aiState, setAiState] = useState<{ busy: boolean; filled?: boolean; notUnderstood?: boolean; warning?: string | null; error?: string | null }>({ busy: false });
+  const fromPhoto = async (source: 'camera' | 'library') => {
+    const picked = source === 'camera' ? [await up.takePhoto()].filter(Boolean) as { key: string; url: string }[] : await up.pickImages(Math.min(4, 10 - files.length));
+    if (!picked.length) return;
+    setFiles((s) => [...s, ...picked]);
+    setAiState({ busy: true });
+    try {
+      const r = await api<any>('/ai/photo-request', { body: { imageKeys: picked.slice(0, 4).map((x) => x.key), locale } });
+      if (!r.understood || !r.suggestion) { setAiState({ busy: false, notUnderstood: true }); return; }
+      const s = r.suggestion;
+      setF((prev) => ({ ...prev, categoryId: s.categoryId ?? prev.categoryId, title: s.title || prev.title, description: s.description || prev.description, urgency: s.urgency ?? prev.urgency, serviceMode: s.serviceMode === 'REMOTE' ? 'REMOTE' : 'ON_SITE' }));
+      setAiState({ busy: false, filled: true, warning: s.safetyWarning });
+    } catch (e) { setAiState({ busy: false, error: (e as Error).message }); }
+  };
   const cat = useMemo(() => flat.find((c) => c.id === f.categoryId), [flat, f.categoryId]);
   useEffect(() => { if (f.city && f.lat === undefined) { const c = CITIES.find((x) => x.name === f.city); if (c) setF((s) => ({ ...s, lat: c.lat, lng: c.lng })); } }, [f.city]);
 
@@ -53,6 +70,27 @@ export default function NewRequest() {
       {params.professionalId ? (
         <Alert tone="blue">✦ {t('This request goes only to {name}. They will reply with an offer.', { name: params.professionalName || t('this professional') })}</Alert>
       ) : <Text variant="small">{t('Free and without obligation. Matching professionals will send you offers.')}</Text>}
+      {ai.data?.photoRequest && !aiState.filled && (
+        <Card>
+          <Row style={{ flexWrap: 'nowrap', gap: 12 }}>
+            <Text style={{ fontSize: 30 }}>📸</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="label">{t('Start with a photo')}</Text>
+              <Text variant="small">{t('Take a photo of the problem and we fill in the request for you. You can change everything before posting.')}</Text>
+            </View>
+          </Row>
+          {aiState.busy ? <Row gap={8}><ActivityIndicator /><Text variant="small">{t('Looking at your photo…')}</Text></Row> : (
+            <Row style={{ flexWrap: 'nowrap' }}>
+              <Button small title={`📷 ${t('Take a photo')}`} onPress={() => fromPhoto('camera')} style={{ flex: 1 }} loading={up.busy} />
+              <Button small variant="outline" title={`🖼 ${t('From gallery')}`} onPress={() => fromPhoto('library')} style={{ flex: 1 }} />
+            </Row>
+          )}
+          {aiState.notUnderstood && <Alert tone="amber">{t('We could not tell what the job is from this photo. The photo is attached — please choose the service and describe it below.')}</Alert>}
+          {aiState.error && <Alert>{aiState.error}</Alert>}
+        </Card>
+      )}
+      {aiState.filled && <Alert tone="green">✨ {t('Filled in from your photo. Check the service, title and description, and change anything that is not right.')}</Alert>}
+      {aiState.warning && <Alert tone="amber">⚠️ {aiState.warning}</Alert>}
       <Card>
         <Text variant="h2">1. {t('What do you need?')}</Text>
         <Field label={t('Service')} required><CategorySelect value={f.categoryId} onChange={(categoryId) => setF({ ...f, categoryId, serviceMode: 'ON_SITE' })} /></Field>
