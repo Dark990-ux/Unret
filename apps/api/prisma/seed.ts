@@ -146,7 +146,7 @@ const weekdays = (start = '08:00', end = '18:00') => [1, 2, 3, 4, 5].map((weekda
 
 async function pro(opts: {
   email: string; name: string; business?: string; headline: string; bio: string; city: string; lat: number; lng: number;
-  radius: number; services: { slug: string; price?: number; pricing: 'FIXED' | 'HOURLY' | 'ESTIMATE' | 'ON_REQUEST'; desc: string; custom?: string }[];
+  radius: number; services: { slug: string; price?: number; pricing: 'FIXED' | 'HOURLY' | 'ESTIMATE' | 'ON_REQUEST'; desc: string; custom?: string; instant?: number }[];
   years: number; remote?: boolean; verified?: VerificationType[]; qualifiedFor?: string[];
   hours?: { weekday: number; startTime: string; endTime: string }[]; emergency?: boolean;
 }) {
