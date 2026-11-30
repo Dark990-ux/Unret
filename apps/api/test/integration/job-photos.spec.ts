@@ -36,7 +36,11 @@ afterAll(async () => { await api.close(); });
 
 it('uploaded photos lose their hidden metadata (location, phone)', async () => {
   const f = await upload(pro.token, 'job');
-  const stored = await (await fetch(f.url.startsWith('http') ? f.url : base.replace('/api/v1', '') + f.url)).arrayBuffer();
+  // Read it back through this test server (signed links point at the configured public address).
+  const u = new URL(f.url, 'http://x');
+  const res = await fetch(base.replace('/api/v1', '') + u.pathname + u.search);
+  expect(res.status).toBe(200);
+  const stored = await res.arrayBuffer();
   const meta = await sharp(Buffer.from(stored)).metadata();
   expect(meta.exif).toBeUndefined();
 });
