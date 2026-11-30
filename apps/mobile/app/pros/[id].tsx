@@ -196,7 +196,10 @@ export default function ProProfile() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                 {p.portfolio.map((i: any, k: number) => (
                   <Pressable key={i.id} onPress={() => setViewer(k)} accessibilityRole="imagebutton" accessibilityLabel={i.title} style={{ width: photoW, gap: 4 }}>
-                    <Image source={{ uri: absUrl(i.url)! }} style={{ width: photoW, height: photoW, borderRadius: 12, backgroundColor: th.sunk }} />
+                    <View>
+                      <Image source={{ uri: absUrl(i.url)! }} style={{ width: photoW, height: photoW, borderRadius: 12, backgroundColor: th.sunk }} />
+                      {i.beforeUrl && <Text style={{ position: 'absolute', left: 6, top: 6, backgroundColor: 'rgba(0,0,0,0.65)', color: '#fff', fontSize: 11, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' }}>{t('Before')} / {t('After')}</Text>}
+                    </View>
                     <Text variant="small" numberOfLines={1}>{i.title}</Text>
                   </Pressable>
                 ))}
@@ -297,7 +300,16 @@ export default function ProProfile() {
               onMomentumScrollEnd={(e) => setViewer(Math.round(e.nativeEvent.contentOffset.x / width))}>
               {p.portfolio.map((i: any) => (
                 <View key={i.id} style={{ width, flex: 1, justifyContent: 'center', alignItems: 'center', padding: 8 }}>
-                  <Image source={{ uri: absUrl(i.url)! }} style={{ width: width - 16, height: width - 16 }} resizeMode="contain" accessibilityLabel={i.title} />
+                  {i.beforeUrl ? (
+                    <View style={{ width: width - 16, gap: 6 }}>
+                      {[[i.beforeUrl, t('Before')], [i.url, t('After')]].map(([u, l]) => (
+                        <View key={l}>
+                          <Image source={{ uri: absUrl(u)! }} style={{ width: width - 16, height: (width - 16) * 0.62 }} resizeMode="contain" accessibilityLabel={`${i.title} · ${l}`} />
+                          <Text style={{ color: '#fff', fontSize: 12, textAlign: 'center' }}>{l}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : <Image source={{ uri: absUrl(i.url)! }} style={{ width: width - 16, height: width - 16 }} resizeMode="contain" accessibilityLabel={i.title} />}
                   <Text style={{ color: '#fff', marginTop: 12, textAlign: 'center' }}>{i.title}</Text>
                 </View>
               ))}

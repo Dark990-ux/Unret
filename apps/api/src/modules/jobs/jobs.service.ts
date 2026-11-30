@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { JobPhotosService } from './job-photos';
 import { JobStatus, Prisma } from '@prisma/client';
 import { canTransitionJob, formatMoney } from '@unret/shared';
 import { AuditService } from '../../common/audit.service';
@@ -105,6 +106,7 @@ export class JobsService {
     private payouts: PayoutsService,
     private alerts: AvailabilityAlertsService,
     private realtime: RealtimeGateway,
+    @Inject(forwardRef(() => JobPhotosService)) private photos: JobPhotosService,
   ) {}
 
   /** Resolves the caller's role on a job: customer, the professional (or their company team), or admin. */
@@ -237,6 +239,7 @@ export class JobsService {
       payTo: role === 'customer' && ['TRANSFER', 'DIRECT'].includes(j.paymentMethod) && summary.remainingMinor > 0 ? await this.payTo(j.professionalId) : null,
       ...CLEAR_POSITION,
       arrival: arrivalView(j),
+      ...(await this.photos.view(j.id)),
       allowedActions: this.allowedActions({ ...j, summary }, role, user.id),
     };
   }
@@ -312,6 +315,7 @@ export class JobsService {
       }
     });
     if (bothConfirmed) {
+      await this.photos.publish(jobId); // before/after photos the customer already allowed
       await this.payouts.releaseForJob(jobId);
       await this.professionals.recomputeReputation(job.professionalId);
       await this.notifyStatus(otherUserId, jobId, job.request.title, 'Job completed');
@@ -339,6 +343,7 @@ export class JobsService {
         await this.transition(tx, j.id, 'IN_PROGRESS', 'COMPLETED', null, 'AUTO_COMPLETED', `No customer response within ${AUTO_COMPLETE_DAYS} days`, { completedAt: new Date() });
         await tx.appointment.updateMany({ where: { jobId: j.id, status: 'RESERVED' }, data: { status: 'DONE' } });
       });
+      await this.photos.publish(j.id);
       await this.payouts.releaseForJob(j.id);
       await this.professionals.recomputeReputation(j.professionalId);
       await this.notifyStatus(j.customerId, j.id, j.request.title, 'Job automatically marked as completed');

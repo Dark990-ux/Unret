@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { BookAgainButton } from '@/components/booking';
 import { ArrivalBanner, OnMyWayPanel } from '@/components/arrival';
+import { JobPhotosCard } from '@/components/job-photos';
 import { AlertTriangle, CalendarDays, Check, CreditCard, FileText, MessageSquare, Pencil, Play, Scale, Star, Wallet, X } from 'lucide-react';
 import { Alert, Avatar, Badge, Button, Card, Container, Empty, Field, Input, KeyValue, Modal, PageHeader, PageLoader, Select, StarInput, StatusBadge, Textarea } from '@/components/ui-exports';
 import { RequireAuth } from '@/components/shell';
@@ -157,6 +158,8 @@ function JobDetail() {
               {j.review.text && <p className="mt-2 text-sm text-ink-soft dark:text-white/75">{j.review.text}</p>}
             </Card>
           )}
+
+          <JobPhotosCard job={j} onUpdated={setData} />
 
           <Card className="p-5 sm:p-6">
             <h2 className="mb-4 font-semibold text-ink dark:text-white">{t('Timeline')}</h2>

@@ -489,6 +489,10 @@ model PortfolioItem {
   title          String
   description    String?
   fileKey        String
+  /// "Before" photo shown next to this one (before/after from a job)
+  beforeFileKey  String?
+  /// The job the photos come from (removed if the customer withdraws permission)
+  jobId          String?
   createdAt      DateTime @default(now())
 
   professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
@@ -765,6 +769,11 @@ model Job {
   proLocationAt           DateTime?
   /// When the customer was reminded to book this professional again (sent once)
   rebookRemindedAt        DateTime?
+  /// Before/after photos on the professional's profile: null (not asked), "requested", "granted", "refused"
+  portfolioConsent        String?
+  /// Caption the professional proposed (the customer sees it before allowing)
+  portfolioCaption        String?
+  portfolioDecidedAt      DateTime?
   cancelledAt             DateTime?
   cancelledById           String?
   cancellationReason      String?
@@ -784,6 +793,7 @@ model Job {
   payments         Payment[]
   disputes         Dispute[]
   conversations    Conversation[]
+  photos           JobPhoto[]
 
   @@index([customerId, status])
   @@index([professionalId, status])
@@ -1381,4 +1391,19 @@ model PlanInvoice {
   @@unique([subscriptionId, periodStart])
   @@index([professionalId, createdAt])
   @@index([status])
+}
+
+/// Photos the professional takes during a job ("before" and "after"). Seen by both parties; public only with the customer's permission.
+model JobPhoto {
+  id           String   @id @default(uuid())
+  jobId        String
+  uploadedById String
+  /// "before" or "after"
+  phase        String
+  fileKey      String
+  createdAt    DateTime @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
 }

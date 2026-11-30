@@ -129,6 +129,7 @@ export class ProfessionalsService {
     if (!item) throw new NotFoundException();
     await this.prisma.portfolioItem.delete({ where: { id } });
     await this.storage.remove(item.fileKey);
+    if (item.beforeFileKey) await this.storage.remove(item.beforeFileKey);
     return { ok: true };
   }
 
@@ -290,7 +291,7 @@ export class ProfessionalsService {
       displayName: p.businessName ?? p.user.name,
       avatarUrl: this.storage.signedUrl(p.user.avatarKey),
       services: p.services.map((s) => ({ ...s, categoryName: s.customName ?? this.categories.pickName(s.category, locale).name, category: undefined })),
-      portfolio: p.portfolio.map((i) => ({ ...i, url: this.storage.signedUrl(i.fileKey) })),
+      portfolio: p.portfolio.map((i) => ({ ...i, url: this.storage.signedUrl(i.fileKey), beforeUrl: i.beforeFileKey ? this.storage.signedUrl(i.beforeFileKey) : null, fromJob: !!i.jobId })),
       verifications: p.verifications.map((v) => ({ id: v.id, type: v.type, status: v.status, categoryId: v.categoryId, documentName: v.documentName, reviewNote: v.reviewNote, createdAt: v.createdAt, reviewedAt: v.reviewedAt })),
       badges: this.badges(p.verifications, locale),
       completeness: this.completeness(p),
@@ -345,7 +346,7 @@ export class ProfessionalsService {
         description: s.description, pricingType: s.pricingType, indicativePriceMinor: s.indicativePriceMinor, currency: s.currency, isPrimary: s.isPrimary,
         instantBook: s.instantBook && s.pricingType === 'FIXED' && !!s.indicativePriceMinor && !!s.durationMinutes && p.acceptingRequests, durationMinutes: s.durationMinutes,
       })),
-      portfolio: p.portfolio.map((i) => ({ id: i.id, title: i.title, description: i.description, url: this.storage.signedUrl(i.fileKey) })),
+      portfolio: p.portfolio.map((i) => ({ id: i.id, title: i.title, description: i.description, url: this.storage.signedUrl(i.fileKey), beforeUrl: i.beforeFileKey ? this.storage.signedUrl(i.beforeFileKey) : null, fromJob: !!i.jobId })),
       workingHours: p.availabilityRules.map((r) => ({ weekday: r.weekday, startTime: r.startTime, endTime: r.endTime })),
       badges: this.badges(p.verifications, locale),
       stats: {

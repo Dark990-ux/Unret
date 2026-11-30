@@ -5,6 +5,7 @@ import { DateTimeField } from '@/components/domain';
 import { PaymentFollowUp, PaymentPanel } from '@/components/payment';
 import { bookAgain } from '@/components/my-pros';
 import { ArrivalBanner, OnMyWayPanel } from '@/components/arrival';
+import { JobPhotos } from '@/components/job-photos';
 import { useTheme } from '@/components/theme';
 import { Alert, Avatar, Badge, Button, Card, Divider, Empty, Field, Input, KV, Loader, Row, Screen, Section, Segmented, Sheet, StarInput, StatusBadge, Text } from '@/components/ui';
 import { absUrl, api } from '@/lib/api';
@@ -127,6 +128,7 @@ export default function JobDetail() {
 
       {j.review && <Section title={t('Review')}><Card><Text style={{ color: th.star }}>{'★'.repeat(j.review.overall)}</Text>{j.review.text && <Text>{j.review.text}</Text>}<Badge tone="green">{t('Verified job')}</Badge></Card></Section>}
 
+      <JobPhotos job={j} onUpdated={setData} />
       <Section title={t('Timeline')}>
         <Card>{j.events.map((e: any) => <View key={e.id}><Text variant="label">{e.toStatus ? `${t('Status')}: ${t(STATUS_NAMES[e.toStatus] ?? e.toStatus)}` : t(EVENT_NAMES[e.type] ?? e.type)}</Text><Text variant="small">{dateTime(e.createdAt, intl)}{e.actor ? ` · ${e.actor.name}` : ''}{e.note ? ` — ${e.note}` : ''}</Text></View>)}</Card>
       </Section>

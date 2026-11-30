@@ -71,6 +71,14 @@ export const SERVER_RO: [string, string][] = [
   ['{name}: new arrival time', '{name}: oră nouă de sosire'],
   ['Arrives in about {n} min (around {at}) · "{t}"', 'Ajunge în aproximativ {n} min (pe la {at}) · „{t}”'],
   ['{name} has arrived 📍', '{name} a ajuns 📍'],
+  // Before/after photos
+  ['{name} would like to show photos of your job', '{name} ar vrea să arate fotografii de la lucrarea ta'],
+  ['Only the before/after photos, as "{c}". Never your name or address. You decide.', 'Doar fotografiile înainte/după, cu titlul „{c}”. Niciodată numele sau adresa ta. Tu decizi.'],
+  ['The customer allowed the photos ✓', 'Clientul a permis fotografiile ✓'],
+  ['The customer prefers to keep the photos private', 'Clientul preferă ca fotografiile să rămână private'],
+  ['"{t}": the before/after photos are on your profile.', '„{t}”: fotografiile înainte/după sunt pe profilul tău.'],
+  ['"{t}": the before/after photos are on your profile once the job is completed.', '„{t}”: fotografiile înainte/după apar pe profilul tău după finalizarea lucrării.'],
+  ['"{t}": the photos stay only on the job.', '„{t}”: fotografiile rămân doar la lucrare.'],
   // Book again
   ['Time to book {name} again?', 'Îl rezervi din nou pe {name}?'],
   ['It\'s been {ago} since "{t}". Book again in one tap.', 'Au trecut {ago} de la „{t}”. Rezervi din nou dintr-o atingere.'],

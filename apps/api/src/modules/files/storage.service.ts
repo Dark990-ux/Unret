@@ -3,8 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import { promises as fs } from 'fs';
 import * as path from 'path';
+import sharp from 'sharp';
 
-export type FilePurpose = 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'support';
+export type FilePurpose = 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'support' | 'job';
 
 const ALLOWED_MIME: Record<FilePurpose, string[]> = {
   avatar: ['image/jpeg', 'image/png', 'image/webp'],
@@ -14,8 +15,27 @@ const ALLOWED_MIME: Record<FilePurpose, string[]> = {
   message: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
   verification: ['image/jpeg', 'image/png', 'application/pdf'],
   support: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+  /** Before/after photos taken by the professional during a job */
+  job: ['image/jpeg', 'image/png', 'image/webp'],
 };
 const MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Photos are re-encoded before they are stored: this removes hidden metadata (GPS location, phone model, date)
+ * that phone cameras put in photos, turns them the right way up, and caps very large ones at 2560 px.
+ * Profile and portfolio photos are public, so a photo must never reveal where it was taken (often a customer's home).
+ */
+async function cleanImage(buffer: Buffer, mime: string): Promise<Buffer> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return buffer;
+  try {
+    const img = sharp(buffer, { failOn: 'error' }).rotate().resize({ width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true });
+    if (mime === 'image/png') return await img.png().toBuffer();
+    if (mime === 'image/webp') return await img.webp({ quality: 88 }).toBuffer();
+    return await img.jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+  } catch {
+    throw new BadRequestException('This image could not be read. Please try another photo.');
+  }
+}
 
 /** Files that may be shown to anyone (still served via signed URLs, with a long TTL). */
 const PUBLIC_PURPOSES: FilePurpose[] = ['avatar', 'logo', 'portfolio'];
@@ -45,7 +65,7 @@ export class StorageService {
     const key = `${purpose}/${ownerId}/${randomUUID()}${ext}`;
     const full = this.resolve(key);
     await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, file.buffer);
+    await fs.writeFile(full, await cleanImage(file.buffer, file.mimetype));
     await fs.writeFile(full + '.meta', JSON.stringify({ mime: file.mimetype, name: file.originalname }));
     return { key, name: file.originalname, mime: file.mimetype };
   }
@@ -92,6 +112,18 @@ export class StorageService {
     } catch {
       throw new NotFoundException('File not found');
     }
+  }
+
+  /** Copies a stored file under another purpose (e.g. a job photo that becomes a public portfolio photo). */
+  async copy(key: string, ownerId: string, purpose: FilePurpose) {
+    if (key.includes('..')) throw new BadRequestException('Invalid file reference');
+    const src = this.resolve(key);
+    const newKey = `${purpose}/${ownerId}/${randomUUID()}${path.extname(key)}`;
+    const dst = this.resolve(newKey);
+    await fs.mkdir(path.dirname(dst), { recursive: true });
+    await fs.copyFile(src, dst);
+    await fs.copyFile(src + '.meta', dst + '.meta');
+    return newKey;
   }
 
   async remove(key: string) {

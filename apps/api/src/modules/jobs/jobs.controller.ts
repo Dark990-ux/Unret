@@ -1,14 +1,15 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../../common/decorators';
-import { AssignDto, CancelJobDto, DeclineBookingDto, DisputeDto, LocationDto, OnMyWayDto, JobsQuery, ProposeChangeDto, RespondChangeDto } from './jobs.dto';
+import { AssignDto, CancelJobDto, DeclineBookingDto, DisputeDto, JobPhotoDto, LocationDto, OnMyWayDto, PortfolioAnswerDto, PortfolioRequestDto, JobsQuery, ProposeChangeDto, RespondChangeDto } from './jobs.dto';
 import { JobsService } from './jobs.service';
+import { JobPhotosService } from './job-photos';
 
 @ApiTags('jobs')
 @ApiBearerAuth()
 @Controller('jobs')
 export class JobsController {
-  constructor(private jobs: JobsService) {}
+  constructor(private jobs: JobsService, private photos: JobPhotosService) {}
 
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() q: JobsQuery) {
@@ -43,6 +44,26 @@ export class JobsController {
   @Post(':id/decline-booking')
   declineBooking(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: DeclineBookingDto) {
     return this.jobs.declineBooking(user, id, dto.reason);
+  }
+
+  @Post(':id/photos')
+  addPhoto(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: JobPhotoDto) {
+    return this.photos.add(user, id, dto);
+  }
+
+  @Delete(':id/photos/:photoId')
+  removePhoto(@CurrentUser() user: AuthUser, @Param('id') id: string, @Param('photoId') photoId: string) {
+    return this.photos.remove(user, id, photoId);
+  }
+
+  @Post(':id/portfolio/request')
+  portfolioRequest(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: PortfolioRequestDto) {
+    return this.photos.request(user, id, dto.caption);
+  }
+
+  @Post(':id/portfolio/answer')
+  portfolioAnswer(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: PortfolioAnswerDto) {
+    return this.photos.answer(user, id, dto.allow);
   }
 
   @Post(':id/arrived')

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Clock, Flag, Heart, Languages, MapPin, MessageSquare, Briefcase, Wifi, Zap } from 'lucide-react';
 import { AvailabilityCalendar } from '@/components/calendar';
 import { BookNowButton } from '@/components/booking';
+import { BeforeAfter } from '@/components/job-photos';
 import { PriceHint, Rating, VerificationBadges, WEEKDAYS, Badges } from '@/components/domain';
 import { ReportButton } from '@/components/report';
 import { AvailabilityAlertButton } from '@/components/notify';
@@ -21,7 +22,7 @@ interface Profile {
   languages: string[]; city: string | null; serviceRadiusKm: number; remoteAvailable: boolean; emergencyAvailable: boolean; acceptingRequests: boolean;
   avatarUrl: string | null; company: { displayName: string } | null; planBadge?: string | null;
   services: { categoryId: string; categorySlug: string; categoryName: string; description: string | null; pricingType: string; indicativePriceMinor: number | null; currency: string; isPrimary: boolean; instantBook?: boolean; durationMinutes?: number | null }[];
-  portfolio: { id: string; title: string; description: string | null; url: string }[];
+  portfolio: { id: string; title: string; description: string | null; url: string; beforeUrl?: string | null; fromJob?: boolean }[];
   workingHours: { weekday: number; startTime: string; endTime: string }[];
   badges: Badges;
   stats: { ratingAvg: number; ratingCount: number; completedJobs: number; avgResponseMinutes: number | null; communication: number | null; quality: number | null; punctuality: number | null; memberSince: string };
@@ -135,8 +136,10 @@ export default function ProfilePage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {p.portfolio.map((i) => (
                   <figure key={i.id} className="overflow-hidden rounded-xl bg-surface-sunk">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={i.url} alt={i.title} className="aspect-square w-full object-cover" loading="lazy" />
+                    {i.beforeUrl ? <BeforeAfter after={i.url} before={i.beforeUrl} title={i.title} /> : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={i.url} alt={i.title} className="aspect-square w-full object-cover" loading="lazy" />
+                    )}
                     <figcaption className="px-2 py-1.5 text-xs text-ink-soft dark:text-white/70">{i.title}</figcaption>
                   </figure>
                 ))}

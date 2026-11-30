@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { PageQuery } from '../../common/pagination';
 
 export class JobsQuery extends PageQuery {
@@ -28,6 +28,18 @@ export class OnMyWayDto {
 export class LocationDto {
   @IsLatitude() lat: number;
   @IsLongitude() lng: number;
+}
+
+export class JobPhotoDto {
+  @IsString() @MaxLength(300) fileKey: string;
+  @IsIn(['before', 'after']) phase: 'before' | 'after';
+}
+export class PortfolioRequestDto {
+  /** How the photos are titled on the profile, e.g. "New bathroom tiles" (no names or addresses) */
+  @IsString() @Length(3, 80) caption: string;
+}
+export class PortfolioAnswerDto {
+  @IsBoolean() allow: boolean;
 }
 
 export class DeclineBookingDto {
