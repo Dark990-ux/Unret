@@ -7,6 +7,7 @@ import { CategorySelect, CitySelect, useCategories } from '@/components/domain';
 import { Alert, Button, Card, Container, Field, FileUpload, Input, PageHeader, PageLoader, Select, Textarea } from '@/components/ui-exports';
 import { RequireAuth } from '@/components/shell';
 import { Method, PaymentMethodPicker } from '@/components/payment';
+import { AddressPicker } from '@/components/addresses';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { majorToMinor } from '@/lib/format';
@@ -154,10 +155,7 @@ function NewRequest() {
             })}
           </div>
           {f.serviceMode !== 'REMOTE' && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('City')} required><CitySelect value={f.city} onChange={(c, lat, lng) => setF({ ...f, city: c, lat, lng })} /></Field>
-              <Field label={t('Address')} hint={t('Only shared with the professional you hire.')}><Input value={f.addressText} onChange={(e) => setF({ ...f, addressText: e.target.value })} autoComplete="street-address" /></Field>
-            </div>
+            <AddressPicker value={{ city: f.city, lat: f.lat, lng: f.lng, addressText: f.addressText }} onChange={(p) => setF((s) => ({ ...s, city: p.city, lat: p.lat, lng: p.lng, addressText: p.addressText }))} autoSelect={!sp.get('repeat')} />
           )}
         </Card>
 

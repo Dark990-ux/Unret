@@ -25,6 +25,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { OffersModule } from './modules/offers/offers.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { RebookModule } from './modules/rebook/rebook.module';
+import { AddressesModule } from './modules/addresses/addresses.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
@@ -72,6 +73,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     OffersModule,
     BookingsModule,
     RebookModule,
+    AddressesModule,
     JobsModule,
     PaymentsModule,
     ReviewsModule,

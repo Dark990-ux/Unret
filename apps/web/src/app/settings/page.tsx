@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
 import { LOCALES, useT } from '@/lib/i18n';
 import { AvailabilityAlertsCard } from '@/components/alerts-card';
+import { AddressBookCard } from '@/components/addresses';
 import { DesktopNotificationsToggle } from '@/components/notify';
 import { EmailNotificationsSwitch } from '@/components/email-settings';
 
@@ -106,6 +107,8 @@ function Settings() {
             </div>
           )}
         </Card>
+
+        <AddressBookCard />
 
         <AvailabilityAlertsCard />
 

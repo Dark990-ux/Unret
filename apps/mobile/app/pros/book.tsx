@@ -2,7 +2,7 @@ import { CITIES } from '@unret/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { CitySelect } from '@/components/domain';
+import { AddressPicker } from '@/components/addresses';
 import { Method, PaymentMethodPicker } from '@/components/payment';
 import { useTheme } from '@/components/theme';
 import { Alert, Button, Card, Field, Input, Loader, Row, Screen, Text } from '@/components/ui';
@@ -93,8 +93,7 @@ export default function BookNow() {
       )}
 
       <Text variant="label">2. {t('Where')}</Text>
-      <Field label={t('City')} required><CitySelect value={place.city} onChange={(city, lat, lng) => setPlace({ city, lat, lng })} /></Field>
-      <Field label={t('Address')}><Input value={address} onChangeText={setAddress} placeholder={t('Street, number, apartment')} maxLength={300} /></Field>
+      <AddressPicker value={{ ...place, addressText: address }} onChange={(p) => { setPlace({ city: p.city, lat: p.lat, lng: p.lng }); setAddress(p.addressText); }} autoSelect={!q.address} />
       <Field label={t('Anything the professional should know? (optional)')}><Input value={note} onChangeText={setNote} multiline maxLength={1000} placeholder={t('e.g. 3rd floor, no lift; the socket is in the kitchen')} /></Field>
 
       <Text variant="label">3. {t('How will you pay?')}</Text>

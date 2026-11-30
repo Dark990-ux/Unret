@@ -3,7 +3,7 @@
 import { citiesFor } from '@unret/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { CitySelect } from './domain';
+import { AddressPicker } from './addresses';
 import { Method, PaymentMethodPicker } from './payment';
 import { Alert, Button, Field, Input, Modal, Spinner, Textarea, cx } from './ui-exports';
 import { api } from '@/lib/api';
@@ -112,10 +112,7 @@ export function BookingModal({ pro, service, onClose, prefill }: { pro: { id: st
 
         <div className="space-y-3">
           <div className="text-sm font-medium text-ink dark:text-white">2. {t('Where')}</div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t('City')}><CitySelect value={place.city} onChange={(city, lat, lng) => setPlace({ city, lat, lng })} /></Field>
-            <Field label={t('Address')}><Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('Street, number, apartment')} maxLength={300} /></Field>
-          </div>
+          <AddressPicker value={{ ...place, addressText: address }} onChange={(p) => { setPlace({ city: p.city, lat: p.lat, lng: p.lng }); setAddress(p.addressText); }} autoSelect={!prefill?.addressText} />
           <Field label={t('Anything the professional should know? (optional)')}><Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={t('e.g. 3rd floor, no lift; the socket is in the kitchen')} /></Field>
         </div>
 

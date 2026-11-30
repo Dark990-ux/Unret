@@ -46,6 +46,7 @@ export class UsersService {
         notificationPrefs: true,
         pushDevices: { select: { platform: true, createdAt: true } },
         savedProfessionals: true,
+        savedAddresses: true,
         availabilityAlerts: true,
         reports: true,
         supportTickets: { include: { messages: { where: { internal: false }, select: { body: true, fromStaff: true, createdAt: true, attachmentKeys: true } } } },
@@ -81,6 +82,7 @@ export class UsersService {
       });
       await tx.refreshToken.updateMany({ where: { userId }, data: { revokedAt: new Date() } });
       await tx.pushDevice.deleteMany({ where: { userId } });
+      await tx.savedAddress.deleteMany({ where: { userId } });
       await tx.serviceRequest.updateMany({ where: { customerId: userId, status: { in: ['DRAFT', 'PUBLISHED', 'OFFERS_RECEIVED'] } }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
       await tx.professionalProfile.updateMany({
         where: { userId },

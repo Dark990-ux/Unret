@@ -7,6 +7,7 @@ import { WEEK, weekdayName, ymd } from '@/lib/availability';
 import { Alert, Button, Card, Chip, Field, Input, Row, Screen, Segmented, Text } from '@/components/ui';
 import { useApi } from '@/lib/hooks';
 import { Method, PaymentMethodPicker } from '@/components/payment';
+import { AddressPicker } from '@/components/addresses';
 import { absUrl, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { majorToMinor } from '@/lib/format';
@@ -135,8 +136,7 @@ export default function NewRequest() {
         {cat?.remoteAllowed && <Segmented value={f.serviceMode} onChange={(serviceMode) => setF({ ...f, serviceMode })} items={[{ value: 'ON_SITE', label: t('At my location') }, { value: 'REMOTE', label: t('Remote / online') }, { value: 'EITHER', label: t('Either is fine') }]} />}
         {f.serviceMode !== 'REMOTE' && (
           <>
-            <Field label={t('City')} required><CitySelect value={f.city} onChange={(city, lat, lng) => setF({ ...f, city, lat, lng })} /></Field>
-            <Field label={t('Address')} hint={t('Only shared with the professional you hire.')}><Input value={f.addressText} onChangeText={(addressText) => setF({ ...f, addressText })} autoComplete="street-address" /></Field>
+            <AddressPicker value={{ city: f.city, lat: f.lat, lng: f.lng, addressText: f.addressText }} onChange={(p) => setF((s) => ({ ...s, city: p.city, lat: p.lat, lng: p.lng, addressText: p.addressText }))} autoSelect={!params.repeat} />
           </>
         )}
       </Card>
