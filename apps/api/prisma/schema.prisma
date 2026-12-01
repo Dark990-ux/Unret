@@ -805,6 +805,7 @@ model Job {
   disputes         Dispute[]
   conversations    Conversation[]
   photos           JobPhoto[]
+  customerRating   CustomerRating?
 
   @@index([customerId, status])
   @@index([professionalId, status])
@@ -1462,4 +1463,26 @@ model PhoneVerification {
 
   @@index([userId, createdAt])
   @@index([phone, createdAt])
+}
+
+/// A professional's private rating of a customer after a job. Never shown to the customer one by one; other
+/// professionals see only a summary (average from 3 ratings, problems reported by at least 2 professionals).
+model CustomerRating {
+  id             String   @id @default(uuid())
+  jobId          String   @unique
+  professionalId String
+  customerId     String
+  overall        Int
+  /// clear, punctual, paid_on_time, respectful, good_access
+  tags           String[] @default([])
+  /// no_show, late_payment, not_paid, rude, scope_changed
+  flags          String[] @default([])
+  /// Only for the UNRET team
+  note           String?
+  createdAt      DateTime @default(now())
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([professionalId])
 }

@@ -12,6 +12,7 @@ import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 import { OfferTemplate, SaveAsTemplate, TemplateChips, fieldsFromTemplate } from '@/components/offer-templates';
 import { PhoneGate } from '@/components/phone-verify';
+import { CustomerSummary } from '@/components/customer-rating';
 import { describeAvailability } from '@/lib/availability';
 
 export default function Page() {
@@ -64,6 +65,7 @@ function ProRequest() {
             [t('Offers so far'), r.offerCount],
             [t('Open until'), date(r.expiresAt, intl)],
           ]} />
+          <CustomerSummary s={r.customerSummary} memberSince={r.customer.memberSince} />
           {!r.addressText && r.serviceMode !== 'REMOTE' && <p className="text-xs text-ink-muted">{t('The exact address is shared once your offer is accepted.')}</p>}
           {r.attachments.length > 0 && (
             <div className="flex flex-wrap gap-2">

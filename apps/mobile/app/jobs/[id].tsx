@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { dateTime, majorToMinor, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { RateCustomer } from '@/components/customer-rating';
 import { useRealtime } from '@/lib/realtime';
 
 const STEPS = ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'];
@@ -128,6 +129,8 @@ export default function JobDetail() {
 
       {j.review && <Section title={t('Review')}><Card><Text style={{ color: th.star }}>{'★'.repeat(j.review.overall)}</Text>{j.review.text && <Text>{j.review.text}</Text>}<Badge tone="green">{t('Verified job')}</Badge></Card></Section>}
 
+      {j.canRateCustomer && <RateCustomer jobId={j.id} customerName={j.customer.name.split(' ')[0]} onDone={reload} />}
+      {!isCustomer && j.customerRated && <Text variant="small">🔒 {t('You rated this customer privately ✓')}</Text>}
       <JobPhotos job={j} onUpdated={setData} />
       <Button variant="outline" title={`🧾 ${t('Work and payment statement')}`} onPress={async () => { try { const { url } = await api<{ url: string }>(`/documents/jobs/${id}/statement-link`, { body: {} }); await Linking.openURL(url); } catch (e) { setErr((e as Error).message); } }} />
       <Section title={t('Timeline')}>

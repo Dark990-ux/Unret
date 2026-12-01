@@ -56,7 +56,8 @@ export class UsersService {
     const { passwordHash: _p, mfaSecret: _m, ...safe } = user;
     // Staff names on support replies stay private, as in the app ("UNRET Support").
     const supportTickets = safe.supportTickets.map(({ assigneeId: _a, resolvedById: _r, ...t }) => t);
-    return { exportedAt: new Date().toISOString(), format: 'unret-export-v2', note: 'Personal data UNRET keeps about you (GDPR art. 15 and 20). Passwords, security keys and the full bank account number are never included.', data: { ...safe, supportTickets } };
+    const customerRatings = await this.prisma.customerRating.findMany({ where: { customerId: userId }, select: { overall: true, tags: true, flags: true, createdAt: true } });
+    return { exportedAt: new Date().toISOString(), format: 'unret-export-v2', customerRatingsReceived: { note: 'Ratings professionals gave you after jobs (who gave each one is not shown).', ratings: customerRatings }, note: 'Personal data UNRET keeps about you (GDPR art. 15 and 20). Passwords, security keys and the full bank account number are never included.', data: { ...safe, supportTickets } };
   }
 
   /**

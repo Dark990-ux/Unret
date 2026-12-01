@@ -19,6 +19,7 @@ import { ProfessionalsService } from '../professionals/professionals.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { CLEAR_POSITION, TRIP_HOURS, arrivalView, canDeclineBooking, canSetOff } from './arrival';
 import { REBOOK_AFTER_DAYS } from '@unret/shared';
+import { canRateCustomer } from '../customer-ratings/rules';
 import { DisputeDto, JobsQuery, LocationDto, OnMyWayDto, ProposeChangeDto } from './jobs.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -217,6 +218,7 @@ export class JobsService {
         review: true,
         disputes: { orderBy: { createdAt: 'desc' } },
         conversations: { select: { id: true } },
+        customerRating: { select: { id: true } },
         company: { select: { id: true, displayName: true, members: { include: { user: { select: { id: true, name: true } } } } } },
       },
     });
@@ -242,6 +244,9 @@ export class JobsService {
       ...CLEAR_POSITION,
       arrival: arrivalView(j),
       ...(await this.photos.view(j.id)),
+      customerRating: undefined,
+      customerRated: !!j.customerRating,
+      canRateCustomer: role === 'professional' && canRateCustomer(j),
       allowedActions: this.allowedActions({ ...j, summary }, role, user.id),
     };
   }

@@ -11,6 +11,7 @@ import { AvailabilityService } from '../availability/availability.service';
 import { MatchingService } from '../matching/matching.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PhoneService } from '../phone/phone.module';
+import { CustomerRatingsService } from '../customer-ratings/customer-ratings.module';
 import { CreateRequestDto, InboxQuery, ListRequestsQuery, UpdateRequestDto } from './requests.dto';
 
 const REQUEST_TTL_DAYS = 14;
@@ -51,6 +52,7 @@ export class RequestsService {
     private notifications: NotificationsService,
     private audit: AuditService,
     private phone: PhoneService,
+    private customerRatings: CustomerRatingsService,
   ) {}
 
   async create(user: AuthUser, dto: CreateRequestDto) {
@@ -226,6 +228,8 @@ export class RequestsService {
       createdAt: r.createdAt, publishedAt: r.publishedAt, expiresAt: r.expiresAt,
       attachments: r.attachments.map((a) => ({ id: a.id, fileName: a.fileName, mimeType: a.mimeType, url: this.storage.signedUrl(a.fileKey) })),
       customer: { name: isOwner || hired || isAdmin ? r.customer.name : r.customer.name.split(' ')[0], memberSince: r.customer.createdAt },
+      // Professionals see how other professionals found this customer (a summary only; never shown to the customer).
+      customerSummary: !isOwner && user.professionalId ? await this.customerRatings.summary(r.customerId) : undefined,
       offerCount: r._count.offers,
       job: isOwner || hired || isAdmin ? r.job : null,
       viewer: isOwner ? 'customer' : isAdmin ? 'admin' : 'professional',

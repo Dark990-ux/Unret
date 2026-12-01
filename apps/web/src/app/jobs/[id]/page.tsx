@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { dateTime, fromLocalInput, majorToMinor, money, toLocalInput } from '@/lib/format';
 import { useAction, useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { RateCustomerCard } from '@/components/customer-rating';
 import { useRealtime } from '@/lib/realtime';
 
 const STEPS = ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'];
@@ -161,6 +162,8 @@ function JobDetail() {
             </Card>
           )}
 
+          {j.canRateCustomer && <RateCustomerCard jobId={j.id} customerName={j.customer.name.split(' ')[0]} onDone={reload} />}
+          {!isCustomer && j.customerRated && <p className="text-sm text-ink-muted">🔒 {t('You rated this customer privately ✓')}</p>}
           <JobPhotosCard job={j} onUpdated={setData} />
 
           <Card className="p-5 sm:p-6">

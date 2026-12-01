@@ -99,3 +99,19 @@ export const REBOOK_AFTER_DAYS: Record<string, number> = {
   'private-tutoring': 7, languages: 7, 'music-lessons': 7, 'homework-help': 7, 'art-lessons': 7, 'dance-lessons': 7, 'speech-therapy': 7,
   'vehicle-detailing': 90, 'tire-services': 180, 'pest-control': 180, 'heating-cooling': 365, 'car-ac': 365,
 };
+
+/** Private customer ratings by professionals: what they can say (English keys, translated by the apps). */
+export const CUSTOMER_TAG_LABELS: Record<string, { icon: string; label: string }> = {
+  clear: { icon: '📝', label: 'Clear about the job' },
+  punctual: { icon: '⏰', label: 'On time, easy to reach' },
+  paid_on_time: { icon: '💵', label: 'Paid on time' },
+  respectful: { icon: '🤝', label: 'Respectful' },
+  good_access: { icon: '🚪', label: 'Easy access to the place' },
+};
+export const CUSTOMER_FLAG_LABELS: Record<string, { icon: string; label: string }> = {
+  no_show: { icon: '🚫', label: 'Did not show up' },
+  late_payment: { icon: '⏳', label: 'Paid late' },
+  not_paid: { icon: '💸', label: 'Did not pay' },
+  rude: { icon: '⚠️', label: 'Rude or abusive' },
+  scope_changed: { icon: '🔀', label: 'Kept changing the job' },
+};

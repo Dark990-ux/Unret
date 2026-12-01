@@ -12,6 +12,7 @@ import { openChat } from '@/lib/chat';
 import { useT } from '@/lib/i18n';
 import { OfferTemplate, SaveAsTemplate, TemplateChips, fieldsFromTemplate } from '@/components/offer-templates';
 import { PhoneGate } from '@/components/phone-verify';
+import { CustomerSummary } from '@/components/customer-rating';
 import { describeAvailability } from '@/lib/availability';
 
 export default function ProRequest() {
@@ -34,6 +35,7 @@ export default function ProRequest() {
       <Card>
         <Text style={{ lineHeight: 22 }}>{r.description}</Text>
         <KV label={t('Customer')} value={r.customer.name} />
+        <CustomerSummary s={r.customerSummary} memberSince={r.customer.memberSince} />
         <KV label={t('Location')} value={r.serviceMode === 'REMOTE' ? t('Remote') : `${r.addressText ? r.addressText + ', ' : ''}${r.city ?? ''}${r.match?.distanceKm != null ? ` · ${Math.round(r.match.distanceKm)} km` : ''}`} />
         {!r.addressText && r.serviceMode !== 'REMOTE' && <Text variant="small">{t('The exact address is shared once your offer is accepted.')}</Text>}
         <KV label={t('Available')} value={`${describeAvailability(r, t, intl) ?? period(r.preferredDate, r.preferredDateTo, intl) ?? t('Flexible')}${r.preferredTimeWindow ? ` · ${({ morning: t('Morning'), afternoon: t('Afternoon'), evening: t('Evening') } as Record<string, string>)[r.preferredTimeWindow] ?? r.preferredTimeWindow}` : ''}`} />
