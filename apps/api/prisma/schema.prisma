@@ -1545,3 +1545,17 @@ model CouponRedemption {
   @@index([userId, status])
   @@index([jobId])
 }
+
+/// Reminders sent to bring people back ("3 offers are waiting", "leave a review"…): each one at most once.
+model EngagementSent {
+  id     String   @id @default(uuid())
+  userId String
+  /// offers_waiting, offers_expiring, review_reminder, requests_digest, profile_1, profile_7, draft_reminder
+  kind   String
+  /// What it was about (request, job, or professional + day)
+  refId  String
+  sentAt DateTime @default(now())
+
+  @@unique([kind, refId])
+  @@index([userId, sentAt])
+}

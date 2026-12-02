@@ -35,6 +35,7 @@ import { CustomerRatingsModule } from './modules/customer-ratings/customer-ratin
 import { ContactsModule } from './modules/contacts/contacts.module';
 import { SeoModule } from './modules/seo/seo.module';
 import { CouponsModule } from './modules/coupons/coupons.module';
+import { EngagementModule } from './modules/engagement/engagement.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
@@ -92,6 +93,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     ContactsModule,
     SeoModule,
     CouponsModule,
+    EngagementModule,
     JobsModule,
     PaymentsModule,
     ReviewsModule,

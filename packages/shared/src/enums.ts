@@ -71,6 +71,16 @@ export const NotificationType = {
   PRO_ON_THE_WAY: 'PRO_ON_THE_WAY',
   /** "Time for cleaning again?" a while after a job in a regular service. */
   REBOOK_REMINDER: 'REBOOK_REMINDER',
+  /** Customers: offers waiting to be chosen / about to expire. */
+  OFFERS_WAITING: 'OFFERS_WAITING',
+  /** Customers: leave a review after a finished job. */
+  REVIEW_REMINDER: 'REVIEW_REMINDER',
+  /** Customers: a request saved as a draft and not posted. */
+  DRAFT_REMINDER: 'DRAFT_REMINDER',
+  /** Professionals: morning summary of new requests not answered yet. */
+  REQUESTS_DIGEST: 'REQUESTS_DIGEST',
+  /** Professionals: finish the profile to start getting requests. */
+  PROFILE_REMINDER: 'PROFILE_REMINDER',
   PAYMENT_COMPLETED: 'PAYMENT_COMPLETED',
   PAYMENT_TO_CONFIRM: 'PAYMENT_TO_CONFIRM',
   /** The job's time is over and the payment is not confirmed yet (reminders, then the UNRET team checks). */
