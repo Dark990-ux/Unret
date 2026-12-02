@@ -414,10 +414,17 @@ export class ProfessionalsService {
 
     type Scored = { p: (typeof candidates)[number]; distanceKm: number | null; relevance: number; location: number; service?: (typeof candidates)[number]['services'][number] };
     const scored: Scored[] = [];
+    // Regulated services (e.g. electrical work): only professionals with the required verified qualification are listed,
+    // the same rule as for sending them a request.
+    const required = new Map<string, string[]>();
+    if (categoryIds) for (const id of categoryIds) required.set(id, (await this.categories.getForCountry(id, viewerCountry).catch(() => ({ required: [] as string[] }))).required);
+    const qualifiedFor = (p: (typeof candidates)[number], categoryId: string) => (required.get(categoryId) ?? []).every((type) =>
+      p.verifications.some((v) => v.type === type && (!v.expiresAt || v.expiresAt > new Date()) && (type !== 'QUALIFICATION' || v.categoryId === null || v.categoryId === categoryId)));
     for (const p of candidates) {
       const text = words.length ? textMatch(words, p) : null;
       if (text && text.score === 0) continue;
-      const service = categoryIds ? p.services.find((s) => categoryIds.includes(s.categoryId)) : text?.service ?? p.services.find((s) => s.isPrimary) ?? p.services[0];
+      const service = categoryIds ? p.services.find((s) => categoryIds.includes(s.categoryId) && qualifiedFor(p, s.categoryId)) : text?.service ?? p.services.find((s) => s.isPrimary) ?? p.services[0];
+      if (categoryIds && !service) continue;
       let distanceKm: number | null = null;
       let location = 0.5;
       if (lat !== undefined && lng !== undefined && p.baseLat !== null && p.baseLng !== null) {

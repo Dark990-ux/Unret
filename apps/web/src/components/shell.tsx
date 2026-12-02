@@ -179,7 +179,7 @@ export function Footer() {
           <Logo />
           <p className="text-sm text-ink-muted dark:text-white/50">{t('Finding and providing professional services, made simple and transparent.')}</p>
         </div>
-        <FooterCol title={t('Customers')} links={[['/search', t('Find professionals')], ['/requests/new', t('Post a request')], ['/how-it-works', t('How it works')]]} />
+        <FooterCol title={t('Customers')} links={[['/search', t('Find professionals')], ['/servicii', t('All services')], ['/requests/new', t('Post a request')], ['/how-it-works', t('How it works')]]} />
         <FooterCol title={t('Professionals')} links={[['/become-a-pro', t('Become a professional')], ['/pro', t('Professional dashboard')], ['/trust', t('Verification & trust')]]} />
         <FooterCol title={t('Help')} links={[['/help', t('Help & support')], ['/help/new?kind=contact', t('Contact us')], ['/help/new?kind=problem', t('Report a problem')]]} />
         <FooterCol title="UNRET" links={[['/terms', t('Terms of service')], ['/privacy', t('Privacy policy')], ['/cookies', t('Cookie policy')], ['/trust', t('Trust & safety')]]} />
