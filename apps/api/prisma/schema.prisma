@@ -192,6 +192,7 @@ enum CompanyMemberRole {
 enum MessageKind {
   TEXT
   SYSTEM
+  VOICE // a recorded voice message: attachmentKey is the audio, durationSec its length
 }
 
 enum SubscriptionStatus {
@@ -885,6 +886,7 @@ model Message {
   attachmentKey  String?
   attachmentName String?
   attachmentMime String?
+  durationSec    Int?
   createdAt      DateTime    @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

@@ -5,7 +5,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import sharp from 'sharp';
 
-export type FilePurpose = 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'support' | 'job';
+export type FilePurpose = 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'support' | 'job' | 'voice';
 
 const ALLOWED_MIME: Record<FilePurpose, string[]> = {
   avatar: ['image/jpeg', 'image/png', 'image/webp'],
@@ -17,7 +17,19 @@ const ALLOWED_MIME: Record<FilePurpose, string[]> = {
   support: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
   /** Before/after photos taken by the professional during a job */
   job: ['image/jpeg', 'image/png', 'image/webp'],
+  /** Voice messages recorded in the chat (browsers record webm/ogg or mp4, phones record m4a) */
+  voice: ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac', 'audio/mpeg'],
 };
+
+/** Checks that an audio upload really is audio (by its first bytes), whatever the browser says it is. */
+export function looksLikeAudio(b: Buffer): boolean {
+  if (b.length < 12) return false;
+  if (b.readUInt32BE(0) === 0x1a45dfa3) return true; // WebM / Matroska
+  if (b.toString('ascii', 0, 4) === 'OggS') return true;
+  if (b.toString('ascii', 4, 8) === 'ftyp') return true; // MP4 / M4A
+  if (b.toString('ascii', 0, 3) === 'ID3') return true; // MP3 with tags
+  return b[0] === 0xff && (b[1] & 0xe0) === 0xe0; // MP3 / AAC frame
+}
 const MAX_BYTES = 10 * 1024 * 1024;
 
 /**
@@ -59,15 +71,18 @@ export class StorageService {
 
   async put(ownerId: string, purpose: FilePurpose, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
     if (!ALLOWED_MIME[purpose]) throw new BadRequestException('Unknown upload purpose');
-    if (!ALLOWED_MIME[purpose].includes(file.mimetype)) throw new BadRequestException(`File type ${file.mimetype} not allowed`);
+    // Browsers send e.g. "audio/webm;codecs=opus": only the type itself matters.
+    const mime = (file.mimetype ?? '').split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_MIME[purpose].includes(mime)) throw new BadRequestException(`File type ${mime} not allowed`);
     if (file.size > MAX_BYTES) throw new BadRequestException('File too large (max 10 MB)');
+    if (purpose === 'voice' && !looksLikeAudio(file.buffer)) throw new BadRequestException('This is not an audio recording');
     const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 6);
     const key = `${purpose}/${ownerId}/${randomUUID()}${ext}`;
     const full = this.resolve(key);
     await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, await cleanImage(file.buffer, file.mimetype));
-    await fs.writeFile(full + '.meta', JSON.stringify({ mime: file.mimetype, name: file.originalname }));
-    return { key, name: file.originalname, mime: file.mimetype };
+    await fs.writeFile(full, await cleanImage(file.buffer, mime));
+    await fs.writeFile(full + '.meta', JSON.stringify({ mime, name: file.originalname }));
+    return { key, name: file.originalname, mime };
   }
 
   /** Ensures a key was uploaded by `ownerId` for the expected purpose before attaching it to a record. */

@@ -123,6 +123,7 @@ export const SERVER_RO: [string, string][] = [
   ['New message from {name}', 'Mesaj nou de la {name}'],
   ['{n} new messages from {name}', '{n} mesaje noi de la {name}'],
   ['📎 Attachment', '📎 Fișier atașat'],
+  ['🎤 Voice message', '🎤 Mesaj vocal'],
   // Payments
   ['Payment method changed', 'Metoda de plată s-a schimbat'],
   ['The customer will pay for "{t}" {how}.', 'Clientul va plăti pentru „{t}” {how}.'],

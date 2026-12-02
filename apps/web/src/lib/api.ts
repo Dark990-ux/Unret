@@ -91,7 +91,7 @@ function safeJson(t: string) {
   }
 }
 
-export async function upload(file: File, purpose: 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'job') {
+export async function upload(file: File, purpose: 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'job' | 'voice') {
   const form = new FormData();
   form.append('file', file);
   form.append('purpose', purpose);

@@ -50,14 +50,16 @@ export function Row({ children, style, gap = 8 }: { children: ReactNode; style?:
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap, flexWrap: 'wrap' }, style]}>{children}</View>;
 }
 
-export function Button({ title, onPress, variant = 'primary', loading, disabled, small, icon, style }: {
+export function Button({ title, onPress, variant = 'primary', loading, disabled, small, icon, style, label }: {
+  /** What a screen reader says, when the title is only an emoji or symbol */
+  label?: string;
   title: string; onPress?: () => void; variant?: 'primary' | 'outline' | 'ghost' | 'danger' | 'soft' | 'sun' | 'glass'; loading?: boolean; disabled?: boolean; small?: boolean; icon?: string; style?: ViewStyle;
 }) {
   const t = useTheme();
   const bg = { primary: t.brand, outline: 'transparent', ghost: 'transparent', danger: t.danger, soft: t.brandSoft, sun: t.sun, glass: 'rgba(255,255,255,0.14)' }[variant];
   const fg = { primary: t.onBrand, outline: t.text, ghost: t.soft, danger: '#fff', soft: t.brandDark, sun: t.onSun, glass: '#ffffff' }[variant];
   return (
-    <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button" accessibilityState={{ disabled: disabled || loading }}
+    <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: disabled || loading }}
       style={({ pressed }) => [{
         backgroundColor: bg, borderRadius: radius.md, paddingVertical: small ? 8 : 13, paddingHorizontal: small ? 12 : 16, minHeight: small ? 36 : 46,
         alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6,

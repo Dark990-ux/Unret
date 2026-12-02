@@ -91,7 +91,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return data as T;
 }
 
-export type Purpose = 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'job';
+export type Purpose = 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'job' | 'voice';
 
 /** Uploads a local file (from the image/document picker). On web the picker gives a File/Blob. */
 export async function upload(file: { uri: string; name: string; mimeType: string; file?: Blob }, purpose: Purpose) {

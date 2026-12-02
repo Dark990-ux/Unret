@@ -9,6 +9,11 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 
 type Tx = Prisma.TransactionClient | PrismaService;
 const PAGE = 50;
+/** Voice messages are capped at 5 minutes. */
+export const VOICE_MAX_SECONDS = 300;
+
+/** Escapes LIKE wildcards so a search for "50%" means the literal text. */
+const likeEscape = (q: string) => q.replace(/[\\%_]/g, (c) => '\\' + c);
 
 @Injectable()
 export class ConversationsService {
@@ -101,17 +106,43 @@ export class ConversationsService {
     );
   }
 
-  async messages(conversationId: string, user: AuthUser, before?: string) {
+  /**
+   * A page of messages, oldest first. By default the latest ones; `before` pages back in time, `after` pages forward,
+   * and `around` (a message id, e.g. a search result) opens the conversation at that message.
+   */
+  async messages(conversationId: string, user: AuthUser, before?: string, opts: { after?: string; around?: string } = {}) {
     const { c, isCustomer, otherUserId } = await this.assertParticipant(conversationId, user);
-    const items = await this.prisma.message.findMany({
-      where: { conversationId, ...(before ? { createdAt: { lt: new Date(before) } } : {}) },
-      orderBy: { createdAt: 'desc' },
-      take: PAGE + 1,
-      include: { sender: { select: { id: true, name: true } } },
-    });
-    const hasMore = items.length > PAGE;
-    if (hasMore) items.pop();
-    if (!before) await this.markRead(conversationId, isCustomer, otherUserId, user.id);
+    const include = { sender: { select: { id: true, name: true } } } as const;
+    let items;
+    let hasMore = false;
+    let hasNewer = false;
+    if (opts.around) {
+      const target = await this.prisma.message.findFirst({ where: { id: opts.around, conversationId } });
+      if (!target) throw new NotFoundException('Message not found');
+      const half = Math.floor(PAGE / 2);
+      const olderRows = await this.prisma.message.findMany({ where: { conversationId, createdAt: { lt: target.createdAt } }, orderBy: { createdAt: 'desc' }, take: half + 1, include });
+      const newerRows = await this.prisma.message.findMany({ where: { conversationId, createdAt: { gte: target.createdAt } }, orderBy: { createdAt: 'asc' }, take: PAGE - half + 1, include });
+      hasMore = olderRows.length > half;
+      if (hasMore) olderRows.pop();
+      hasNewer = newerRows.length > PAGE - half;
+      if (hasNewer) newerRows.pop();
+      items = [...newerRows.reverse(), ...olderRows];
+    } else if (opts.after) {
+      const rows = await this.prisma.message.findMany({ where: { conversationId, createdAt: { gt: new Date(opts.after) } }, orderBy: { createdAt: 'asc' }, take: PAGE + 1, include });
+      hasNewer = rows.length > PAGE;
+      if (hasNewer) rows.pop();
+      items = rows.reverse();
+    } else {
+      items = await this.prisma.message.findMany({
+        where: { conversationId, ...(before ? { createdAt: { lt: new Date(before) } } : {}) },
+        orderBy: { createdAt: 'desc' },
+        take: PAGE + 1,
+        include,
+      });
+      hasMore = items.length > PAGE;
+      if (hasMore) items.pop();
+    }
+    if (!before && !opts.after) await this.markRead(conversationId, isCustomer, otherUserId, user.id);
     const full = await this.prisma.conversation.findUniqueOrThrow({
       where: { id: c.id },
       include: {
@@ -124,6 +155,8 @@ export class ConversationsService {
     return {
       conversation: full,
       hasMore,
+      /** Only after opening at a search result: there are later messages still to load. */
+      hasNewer,
       /** Messages I sent up to this moment have been seen by the other person. */
       otherLastReadAt: isCustomer ? full.professionalLastReadAt : full.customerLastReadAt,
       /** Contact details can be shared freely (they have a job together); otherwise they are hidden. */
@@ -132,12 +165,22 @@ export class ConversationsService {
     };
   }
 
-  async send(conversationId: string, user: AuthUser, body: string, attachmentKey?: string) {
+  async send(conversationId: string, user: AuthUser, body: string, attachmentKey?: string, voice?: { key: string; durationSec?: number }) {
     const { isCustomer, otherUserId } = await this.assertParticipant(conversationId, user);
-    if (!body?.trim() && !attachmentKey) throw new BadRequestException('Message is empty');
+    if (!body?.trim() && !attachmentKey && !voice?.key) throw new BadRequestException('Message is empty');
     let attachmentName: string | undefined;
     let attachmentMime: string | undefined;
-    if (attachmentKey) {
+    let durationSec: number | undefined;
+    if (voice?.key) {
+      if (attachmentKey) throw new BadRequestException('Send the voice message on its own');
+      this.storage.assertOwned(voice.key, user.id, 'voice');
+      const file = await this.storage.readOwned(voice.key, user.id, 'voice');
+      attachmentKey = voice.key;
+      attachmentName = voice.key.split('/').pop();
+      attachmentMime = file.mime;
+      durationSec = Math.min(VOICE_MAX_SECONDS, Math.max(1, Math.round(Number(voice.durationSec) || 1)));
+      body = '';
+    } else if (attachmentKey) {
       this.storage.assertOwned(attachmentKey, user.id, 'message');
       attachmentName = attachmentKey.split('/').pop();
       attachmentMime = /\.pdf$/i.test(attachmentKey) ? 'application/pdf' : 'image';
@@ -149,7 +192,7 @@ export class ConversationsService {
     if (text && !(await this.contacts.connected(conv.customerId, conv.professionalId))) ({ text, hidden: contactHidden } = await this.contacts.clean(text, user.id, 'message'));
     const now = new Date();
     const msg = await this.prisma.message.create({
-      data: { conversationId, senderId: user.id, body: text, attachmentKey, attachmentName, attachmentMime },
+      data: { conversationId, senderId: user.id, kind: durationSec ? 'VOICE' : 'TEXT', body: text, attachmentKey, attachmentName, attachmentMime, durationSec },
       include: { sender: { select: { id: true, name: true } } },
     });
     await this.prisma.conversation.update({
@@ -163,11 +206,60 @@ export class ConversationsService {
       userId: otherUserId,
       type: 'NEW_MESSAGE',
       title: `New message from ${msg.sender?.name ?? 'UNRET'}`,
-      body: msg.body.slice(0, 140) || '📎 Attachment',
+      body: msg.body.slice(0, 140) || (msg.kind === 'VOICE' ? '🎤 Voice message' : '📎 Attachment'),
       data: { conversationId, url: `/messages/${conversationId}` },
       collapse: { key: `conversation:${conversationId}`, title: (n) => `${n} new messages from ${msg.sender?.name ?? 'UNRET'}` },
     });
     return { ...payload, contactHidden };
+  }
+
+  /**
+   * Searches the text of the user's conversations, ignoring case and Romanian diacritics ("tantar" finds "țânțar").
+   * With `conversationId`, only that conversation. Newest matches first.
+   */
+  async search(user: AuthUser, q: string, conversationId?: string) {
+    const term = (q ?? '').trim().slice(0, 100);
+    if (term.length < 2) return { query: term, results: [] };
+    if (conversationId) await this.assertParticipant(conversationId, user);
+    const pattern = `%${likeEscape(term)}%`;
+    const mine = Prisma.sql`(c."customerId" = ${user.id}${user.professionalId ? Prisma.sql` OR c."professionalId" = ${user.professionalId}` : Prisma.empty})`;
+    const rows = await this.prisma.$queryRaw<{ id: string; conversationId: string; body: string; kind: string; senderId: string | null; createdAt: Date }[]>`
+      SELECT m.id, m."conversationId", m.body, m.kind::text AS kind, m."senderId", m."createdAt"
+      FROM "Message" m JOIN "Conversation" c ON c.id = m."conversationId"
+      WHERE ${conversationId ? Prisma.sql`m."conversationId" = ${conversationId}` : mine}
+        AND m.kind IN ('TEXT', 'SYSTEM')
+        AND unaccent(lower(m.body)) LIKE unaccent(lower(${pattern}))
+      ORDER BY m."createdAt" DESC
+      LIMIT 50`;
+    if (!rows.length) return { query: term, results: [] };
+    const convs = await this.prisma.conversation.findMany({
+      where: { id: { in: [...new Set(rows.map((r) => r.conversationId))] } },
+      include: {
+        customer: { select: { name: true, avatarKey: true } },
+        professional: { select: { businessName: true, user: { select: { name: true, avatarKey: true } } } },
+        request: { select: { title: true } },
+      },
+    });
+    const byId = new Map(convs.map((c) => [c.id, c]));
+    return {
+      query: term,
+      results: rows.map((r) => {
+        const c = byId.get(r.conversationId)!;
+        const asCustomer = c.customerId === user.id;
+        return {
+          messageId: r.id,
+          conversationId: r.conversationId,
+          kind: r.kind,
+          mine: r.senderId === user.id,
+          createdAt: r.createdAt,
+          snippet: snippet(r.body, term),
+          counterpart: asCustomer
+            ? { name: c.professional.businessName ?? c.professional.user.name, avatarUrl: this.storage.signedUrl(c.professional.user.avatarKey) }
+            : { name: c.customer.name, avatarUrl: this.storage.signedUrl(c.customer.avatarKey) },
+          request: c.request,
+        };
+      }),
+    };
   }
 
   /** System messages record offer/job events inside the relevant conversation. */
@@ -192,4 +284,15 @@ export class ConversationsService {
     this.realtime.emitToUser(otherUserId, 'read', { conversationId, readAt });
     return readAt;
   }
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** About 120 characters of the message around the first match, so the result shows why it matched. */
+export function snippet(body: string, term: string, width = 120): string {
+  // Folding keeps the same length for Romanian letters (ș → s), so positions line up with the original text.
+  const at = fold(body).indexOf(fold(term));
+  if (body.length <= width || at < 0) return body.length <= width ? body : body.slice(0, width - 1) + '…';
+  const start = Math.max(0, Math.min(at - Math.floor((width - term.length) / 3), body.length - width));
+  return (start > 0 ? '…' : '') + body.slice(start, start + width).trim() + (start + width < body.length ? '…' : '');
 }
