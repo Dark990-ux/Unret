@@ -16,6 +16,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PAYMENT_PROVIDER, PayoutsService } from './payouts.service';
 import { StripePaymentProvider } from './stripe.provider';
 import { SubscriptionsService } from '../subscriptions/subscriptions.module';
+import { CouponsService } from '../coupons/coupons.module';
+import { CodeDto } from '../coupons/coupons.module';
 import { MockPaymentProvider, PaymentProvider } from './provider';
 
 type Part = 'deposit' | 'balance' | 'full';
@@ -62,6 +64,7 @@ export class PaymentsService {
     @Inject(PAYMENT_PROVIDER) private provider: PaymentProvider,
     private subscriptions: SubscriptionsService,
     private checks: PaymentChecksService,
+    private coupons: CouponsService,
   ) {}
 
   private async summaryFor(job: { id: string; paymentMethod: string; agreedPriceMinor: number; depositMinor: number }) {
@@ -197,6 +200,25 @@ export class PaymentsService {
     }
   }
 
+  /** Coupon code for the job's payment through UNRET (checked against the amount still to pay). */
+  async applyCoupon(user: AuthUser, jobId: string, code: string) {
+    const { job, role } = await this.jobs.access(user, jobId);
+    if (role !== 'customer') throw new ForbiddenException('Only the customer can use a code');
+    if (!PAYABLE_JOB.includes(job.status)) throw new BadRequestException('This job cannot be paid');
+    const s = await this.summaryFor(job);
+    if (s.remainingMinor <= 0) throw new BadRequestException('This job is already paid');
+    const country = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { country: { select: { platformFeeBps: true } } } });
+    await this.coupons.apply(user, jobId, code, s.remainingMinor, country.country.platformFeeBps, job.currency);
+    return this.jobs.detail(user, jobId);
+  }
+
+  async removeCoupon(user: AuthUser, jobId: string) {
+    const { role } = await this.jobs.access(user, jobId);
+    if (role !== 'customer') throw new ForbiddenException();
+    await this.coupons.remove(user, jobId);
+    return this.jobs.detail(user, jobId);
+  }
+
   async createPlatformPayment(user: AuthUser, jobId: string, part?: Part, returnUrl?: string) {
     const { job, role } = await this.jobs.access(user, jobId);
     if (role !== 'customer') throw new ForbiddenException('Only the customer can pay for the job');
@@ -212,20 +234,26 @@ export class PaymentsService {
     const { amount, kind } = this.nextCharge(await this.summaryFor(job), part);
 
     const country = await this.prisma.user.findUniqueOrThrow({ where: { id: job.customerId }, select: { country: true } });
-    const platformFeeMinor = Math.round((amount * country.country.platformFeeBps) / 10000);
+    const fullFeeMinor = Math.round((amount * country.country.platformFeeBps) / 10000);
+    // Coupon: UNRET pays the discount out of its fee, so the professional's payout does not change.
+    const deal = await this.coupons.pick(job.customerId, jobId, amount, fullFeeMinor, job.currency);
+    const discountMinor = deal?.discountMinor ?? 0;
+    const platformFeeMinor = fullFeeMinor - discountMinor;
+    const charge = amount - discountMinor;
     const customer = await this.prisma.user.findUnique({ where: { id: job.customerId }, select: { email: true } });
     const description = `${job.request.title} · ${kind === 'DEPOSIT' ? 'deposit' : kind === 'BALANCE' ? 'rest of the price' : 'payment'}`;
-    const intent = await this.provider.createIntent({ amountMinor: amount, currency: job.currency, platformFeeMinor, jobId, description, returnUrl: this.safeReturnUrl(returnUrl, `/jobs/${jobId}`), customerEmail: customer?.email });
+    const intent = await this.provider.createIntent({ amountMinor: charge, currency: job.currency, platformFeeMinor, jobId, description, returnUrl: this.safeReturnUrl(returnUrl, `/jobs/${jobId}`), customerEmail: customer?.email });
     const payment = await this.prisma.payment.create({
       data: {
         jobId, method: 'PLATFORM', kind, provider: this.provider.name, providerReference: intent.reference,
-        grossMinor: amount, platformFeeMinor, providerFeeMinor: intent.providerFeeMinor,
-        payoutMinor: Math.max(amount - platformFeeMinor - intent.providerFeeMinor, 0),
+        grossMinor: charge, platformFeeMinor, providerFeeMinor: intent.providerFeeMinor, discountMinor,
+        payoutMinor: Math.max(charge - platformFeeMinor - intent.providerFeeMinor, 0),
         currency: job.currency, status: 'PENDING', payoutStatus: 'HELD',
       },
     });
+    if (deal) await this.coupons.attachToPayment(this.prisma, { userId: job.customerId, jobId, couponId: deal.coupon.id, redemptionId: deal.redemptionId, paymentId: payment.id, discountMinor });
     if (job.paymentMethod !== 'PLATFORM') await this.prisma.job.update({ where: { id: jobId }, data: { paymentMethod: 'PLATFORM' } });
-    return { paymentId: payment.id, kind, provider: this.provider.name, clientSecret: intent.clientSecret, checkoutUrl: intent.checkoutUrl, amountMinor: payment.grossMinor, currency: payment.currency, platformFeeMinor, payoutMinor: payment.payoutMinor };
+    return { discountMinor, couponCode: deal?.coupon.code ?? null, paymentId: payment.id, kind, provider: this.provider.name, clientSecret: intent.clientSecret, checkoutUrl: intent.checkoutUrl, amountMinor: payment.grossMinor, currency: payment.currency, platformFeeMinor, payoutMinor: payment.payoutMinor };
   }
 
   async markResult(reference: string, status: 'SUCCEEDED' | 'FAILED') {
@@ -236,6 +264,7 @@ export class PaymentsService {
     if (p.status !== 'PENDING' && !late) return;
     if (late) await this.audit.log({ action: 'payment.late_success', entityType: 'Payment', entityId: p.id, metadata: { reference } });
     await this.prisma.payment.update({ where: { id: p.id }, data: { status } });
+    await this.coupons.onPaymentResult(p.id, status === 'SUCCEEDED');
     await this.audit.log({ action: `payment.${status.toLowerCase()}`, entityType: 'Payment', entityId: p.id, metadata: { reference } });
     if (status !== 'SUCCEEDED') return;
     await this.prisma.jobEvent.create({ data: { jobId: p.jobId, type: 'PAYMENT_SUCCEEDED', note: formatMoney(p.grossMinor, p.currency) } });
@@ -356,6 +385,7 @@ export class PaymentsService {
     const refunded = p.refundedMinor + dto.amountMinor;
     const full = refunded === p.grossMinor;
     const updated = await this.prisma.payment.update({ where: { id: paymentId }, data: { refundedMinor: refunded, status: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED', ...(full && p.payoutStatus === 'HELD' ? { payoutStatus: 'REFUNDED' } : {}) } });
+    if (full) await this.coupons.onRefund(paymentId);
     await this.audit.log({ actorId: admin.id, action: 'admin.payment.refund', entityType: 'Payment', entityId: paymentId, metadata: { ...dto } });
     return updated;
   }
@@ -465,6 +495,18 @@ export class PaymentsController {
   @Post('jobs/:jobId/confirm')
   confirm(@CurrentUser() user: AuthUser, @Param('jobId') jobId: string, @Body() dto: ConfirmDto) {
     return this.payments.confirmReceived(user, jobId, dto);
+  }
+
+  @ApiBearerAuth()
+  @Post('jobs/:jobId/coupon')
+  applyCoupon(@CurrentUser() user: AuthUser, @Param('jobId') jobId: string, @Body() dto: CodeDto) {
+    return this.payments.applyCoupon(user, jobId, dto.code);
+  }
+
+  @ApiBearerAuth()
+  @Delete('jobs/:jobId/coupon')
+  removeCoupon(@CurrentUser() user: AuthUser, @Param('jobId') jobId: string) {
+    return this.payments.removeCoupon(user, jobId);
   }
 
   @ApiBearerAuth()

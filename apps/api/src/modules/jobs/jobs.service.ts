@@ -20,6 +20,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { CLEAR_POSITION, TRIP_HOURS, arrivalView, canDeclineBooking, canSetOff } from './arrival';
 import { REBOOK_AFTER_DAYS } from '@unret/shared';
 import { canRateCustomer } from '../customer-ratings/rules';
+import { CouponsService } from '../coupons/coupons.module';
 import { DisputeDto, JobsQuery, LocationDto, OnMyWayDto, ProposeChangeDto } from './jobs.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -32,7 +33,7 @@ export type JobRole = 'customer' | 'professional' | 'admin';
  * "processing" = a card payment through UNRET is in progress.
  */
 export type PaymentState = 'unpaid' | 'awaiting_confirmation' | 'deposit_paid' | 'paid' | 'processing' | 'held' | 'paid_out' | 'refunded';
-type Pay = { method: string; status: string; payoutStatus: string; kind?: string; grossMinor?: number; refundedMinor?: number };
+type Pay = { method: string; status: string; payoutStatus: string; kind?: string; grossMinor?: number; refundedMinor?: number; discountMinor?: number };
 export interface PaymentSummary {
   state: PaymentState; totalMinor: number; depositMinor: number; paidMinor: number; remainingMinor: number;
   depositPaid: boolean; awaiting: boolean; processing: boolean;
@@ -41,7 +42,8 @@ const SETTLED = ['CONFIRMED', 'RECORDED', 'SUCCEEDED', 'PARTIALLY_REFUNDED'];
 export function paymentSummary(method: string, payments: Pay[], totalMinor: number, depositMinor = 0): PaymentSummary {
   const live = payments.filter((p) => p.status !== 'FAILED');
   const settled = live.filter((p) => SETTLED.includes(p.status));
-  const paidMinor = settled.reduce((s, p) => s + (p.grossMinor ?? totalMinor) - (p.refundedMinor ?? 0), 0);
+  // A coupon discount (paid by UNRET) counts as paid, unless the payment was refunded in full.
+  const paidMinor = settled.reduce((s, p) => s + (p.grossMinor ?? totalMinor) - (p.refundedMinor ?? 0) + ((p.refundedMinor ?? 0) >= (p.grossMinor ?? 1) ? 0 : p.discountMinor ?? 0), 0);
   const awaiting = live.some((p) => p.status === 'AWAITING_CONFIRMATION');
   const processing = live.some((p) => p.status === 'PENDING');
   const remainingMinor = Math.max(totalMinor - paidMinor, 0);
@@ -110,6 +112,7 @@ export class JobsService {
     private realtime: RealtimeGateway,
     @Inject(forwardRef(() => JobPhotosService)) private photos: JobPhotosService,
     private referrals: ReferralsService,
+    private coupons: CouponsService,
   ) {}
 
   /** Resolves the caller's role on a job: customer, the professional (or their company team), or admin. */
@@ -247,6 +250,7 @@ export class JobsService {
       customerRating: undefined,
       customerRated: !!j.customerRating,
       canRateCustomer: role === 'professional' && canRateCustomer(j),
+      coupon: role === 'customer' && summary.remainingMinor >= 0 ? await this.coupons.forJob(user.id, { id: j.id, currency: j.currency }, ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].includes(j.status) ? summary.remainingMinor : 0, (await this.prisma.user.findUniqueOrThrow({ where: { id: j.customerId }, select: { country: { select: { platformFeeBps: true } } } })).country.platformFeeBps) : null,
       allowedActions: this.allowedActions({ ...j, summary }, role, user.id),
     };
   }

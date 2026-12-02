@@ -76,6 +76,7 @@ function CustomerHome() {
   const jobs = useApi<{ items: any[] }>('/jobs', { as: 'customer', filter: 'active', pageSize: 50 });
   const reqs = useApi<{ items: any[] }>('/requests/mine', { filter: 'active', pageSize: 50 });
   const myPros = useApi<MyPro[]>('/rebook/professionals');
+  const welcome = useApi<{ title: string } | null>('/coupons/welcome');
   return (
     <View style={{ flex: 1, backgroundColor: th.bg }}>
       <Header subtitle={t('What do you need help with?')}>
@@ -93,6 +94,7 @@ function CustomerHome() {
           <Shortcut icon="▤" label={t('Active requests')} value={reqs.data?.items.filter((r) => r.status !== 'OFFER_ACCEPTED').length} alert={reqs.data?.items.filter(requestHasOffersToChoose).length} alertLabel={t('with offers')} onPress={() => router.push('/(tabs)/requests')} />
         </Row>
 
+        {welcome.data && <Card style={{ backgroundColor: th.sunSoft, borderColor: th.sunSoft }}><Text style={{ color: th.onSun }}>🎁 <Text style={{ fontWeight: '700', color: th.onSun }}>{welcome.data.title}</Text> · {t('Applied by itself when you pay your first job through UNRET.')}</Text></Card>}
         {(myPros.data?.length ?? 0) > 0 && (
           <Section title={`🔁 ${t('Book again')}`} action={<Text variant="small" style={{ color: th.brand }} onPress={() => router.push('/my-pros')}>{t('See all')} ›</Text>}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>

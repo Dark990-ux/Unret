@@ -141,7 +141,7 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
     else if (state === 'refunded') text = t('The payment was refunded to the customer.');
     else if (state === 'deposit_paid') text = isCustomer ? t('Deposit paid. UNRET releases it to {name} when the work starts. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor) }) : t('The customer paid the deposit. You receive it when you start the work; the rest is paid later.');
     else if (depositDue) text = isCustomer ? t('{name} asks for a {amount} deposit before starting. Pay the deposit now and the rest later, or everything at once.', { name: pro, amount: m(s.depositMinor) }) : t('The customer pays a {amount} deposit through UNRET. You receive it when you start the work.', { amount: m(s.depositMinor) });
-    else text = isCustomer ? t('Pay {amount} by card in the app. UNRET keeps it safe until the job is done.', { amount: m(s.remainingMinor) }) : t('The customer will pay {amount} through UNRET. You are paid when the job is completed.', { amount: m(s.remainingMinor) });
+    else text = isCustomer ? t('Pay {amount} by card in the app. UNRET keeps it safe until the job is done.', { amount: m(s.remainingMinor - (job.coupon && !job.coupon.used ? job.coupon.discountMinor : 0)) }) : t('The customer will pay {amount} through UNRET. You are paid when the job is completed.', { amount: m(s.remainingMinor) });
   } else if (state === 'paid') text = t('{name} confirmed receiving the payment.', { name: pro });
   else if (state === 'awaiting_confirmation') text = isCustomer ? t('You said you paid. Waiting for {name} to confirm receiving it.', { name: pro }) : t('The customer says they paid {amount}. Confirm once you receive it.', { amount: m(awaitingPay?.grossMinor ?? s.remainingMinor) });
   else if (state === 'deposit_paid') text = s.depositPaid ? t('Deposit paid. {amount} is left to pay.', { amount: m(s.remainingMinor) }) : t('{amount} is left to pay.', { amount: m(s.remainingMinor) });
@@ -153,6 +153,12 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
   if (deposit) rows.push([t('Deposit'), m(s.depositMinor) + (s.depositPaid ? ' ✓' : '')]);
   if (s.paidMinor > 0) rows.push([t('Paid'), m(s.paidMinor)]);
   if (s.paidMinor > 0 && s.remainingMinor > 0) rows.push([t('Left to pay'), m(s.remainingMinor), true]);
+  // Coupon (paid by UNRET out of its fee): only for payments through UNRET.
+  const coupon = isCustomer ? job.coupon as { code: string; title: string; discountMinor: number; used: boolean; auto: boolean } | null : null;
+  const platform = job.paymentMethod === 'PLATFORM';
+  const discount = coupon && !coupon.used && platform ? coupon.discountMinor : 0;
+  if (coupon?.used) rows.push([`🎁 ${t('Discount')} (${coupon.code})`, `−${m(coupon.discountMinor)} ✓`]);
+  else if (discount) rows.push([`🎁 ${coupon!.title}`, `−${m(discount)}`]);
 
   return (
     <div className="space-y-4">
@@ -164,6 +170,9 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
         {rows.map(([k, v, strong]) => (<Fragment key={k}><dt className="text-ink-muted">{k}</dt><dd className={cx('text-right tabular-nums', strong ? 'font-bold text-ink dark:text-white' : 'text-ink dark:text-white')}>{v}</dd></Fragment>))}
       </dl>
       {deposit && job.depositNote && <p className="text-xs text-ink-muted">💰 {t('Deposit for')}: {job.depositNote}</p>}
+      {isCustomer && s.remainingMinor > 0 && !coupon?.used && (platform ? can('pay_online') : can('change_payment_method')) && (
+        <CouponField jobId={job.id} coupon={coupon} platform={platform} onUpdated={onUpdated} />
+      )}
       <p className="text-sm text-ink-soft dark:text-white/70">{text}</p>
       {returned === 'cancelled' && <Alert tone="amber">{t('Payment cancelled. You were not charged.')}</Alert>}
       {returned === 'success' && pendingId && <Alert tone="blue">{t('Thank you! Confirming your payment…')}</Alert>}
@@ -192,7 +201,7 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
           </>
         )}
         {!checkout && can('pay_deposit') && <Button loading={busy} className="!bg-accent-500 !text-accent-ink hover:!bg-accent-400" onClick={() => pay('deposit')}>{t('Pay deposit {amount}', { amount: m(s.depositMinor) })}</Button>}
-        {!checkout && can('pay_online') && <Button loading={busy} variant={can('pay_deposit') ? 'outline' : undefined} className={can('pay_deposit') ? '' : '!bg-accent-500 !text-accent-ink hover:!bg-accent-400'} onClick={() => pay()}>{s.paidMinor > 0 ? t('Pay the rest {amount}', { amount: m(s.remainingMinor) }) : t('Pay {amount} now', { amount: m(s.remainingMinor) })}</Button>}
+        {!checkout && can('pay_online') && <Button loading={busy} variant={can('pay_deposit') ? 'outline' : undefined} className={can('pay_deposit') ? '' : '!bg-accent-500 !text-accent-ink hover:!bg-accent-400'} onClick={() => pay()}>{s.paidMinor > 0 ? t('Pay the rest {amount}', { amount: m(s.remainingMinor - discount) }) : t('Pay {amount} now', { amount: m(s.remainingMinor - discount) })}</Button>}
         {can('change_payment_method') && !changing && <Button variant="ghost" onClick={() => setChanging(true)}>{t('Change payment method')}</Button>}
       </div>
       {checkout && (
@@ -256,6 +265,29 @@ export function PaymentFollowUp({ job }: { job: any }) {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+/** "Have a code?" on the job's payment (and a nudge to pay through UNRET, where discounts apply). */
+function CouponField({ jobId, coupon, platform, onUpdated }: { jobId: string; coupon: { code: string; title: string; discountMinor: number; auto: boolean } | null; platform: boolean; onUpdated: (j: any) => void }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const run = async (fn: () => Promise<any>) => { setBusy(true); setErr(null); try { onUpdated(await fn()); setOpen(false); setCode(''); } catch (e) { setErr(t((e as Error).message)); } finally { setBusy(false); } };
+  if (!platform) return coupon ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-testid="coupon-nudge">🎁 {t('Pay through UNRET and get {title}.', { title: coupon.title })}</p> : null;
+  return (
+    <div className="space-y-2 text-sm" data-testid="coupon">
+      {coupon && !coupon.auto && <p className="text-ink-muted">{t('Code {code} applied.', { code: coupon.code })} <button type="button" className="underline" onClick={() => run(() => api(`/payments/jobs/${jobId}/coupon`, { method: 'DELETE' }))}>{t('Remove')}</button></p>}
+      {!open ? <button type="button" className="text-brand-700 underline dark:text-brand-300" onClick={() => setOpen(true)}>{t('Have a discount code?')}</button> : (
+        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); run(() => api(`/payments/jobs/${jobId}/coupon`, { body: { code } })); }}>
+          <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={t('Code')} maxLength={30} className="w-40" autoFocus />
+          <Button type="submit" size="sm" variant="outline" loading={busy} disabled={code.trim().length < 3}>{t('Apply')}</Button>
+        </form>
+      )}
+      {err && <Alert>{err}</Alert>}
     </div>
   );
 }

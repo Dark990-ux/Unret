@@ -22,11 +22,14 @@ function CustomerDashboard() {
   const requests = useApi<{ items: any[]; total: number }>('/requests/mine', { filter: tab, pageSize: 50 });
   const jobs = useApi<{ items: any[] }>('/jobs', { as: 'customer', filter: 'active', pageSize: 10 });
   const myPros = useApi<MyPro[]>('/rebook/professionals');
+  const welcome = useApi<{ title: string } | null>('/coupons/welcome');
 
   return (
     <Container>
       <PageHeader title={t('Hello, {name}', { name: me?.name.split(' ')[0] ?? '' })} subtitle={t('Your requests, offers and upcoming jobs.')}
         actions={<Button href="/requests/new"><Plus className="h-4 w-4" />{t('Post a request')}</Button>} />
+
+      {welcome.data && <div className="mb-6 rounded-2xl bg-accent-500/15 px-4 py-3 text-sm text-ink dark:text-white" data-testid="welcome-offer">🎁 <b>{welcome.data.title}</b> · {t('Applied by itself when you pay your first job through UNRET.')}</div>}
 
       {(myPros.data?.length ?? 0) > 0 && (
         <section className="mb-8" data-testid="book-again-section">

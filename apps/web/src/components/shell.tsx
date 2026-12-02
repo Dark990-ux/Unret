@@ -301,6 +301,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { href: '/admin/verifications', label: t('Verifications'), icon: <ShieldCheck className="h-4 w-4" />, perm: 'verifications.manage' },
     { href: '/admin/payments', label: t('Payments'), icon: <CreditCard className="h-4 w-4" />, perm: 'payments.view' },
     { href: '/admin/plans', label: t('Subscriptions'), icon: <Layers className="h-4 w-4" />, perm: 'plans.manage' },
+    { href: '/admin/coupons', label: t('Discount codes'), icon: <Gift className="h-4 w-4" />, perm: 'payments.view' },
     { href: '/admin/analytics', label: t('Analytics'), icon: <BarChart3 className="h-4 w-4" />, perm: 'analytics.view' },
     { href: '/admin/fraud', label: t('Risk indicators'), icon: <AlertTriangle className="h-4 w-4" />, perm: 'fraud.view' },
     { href: '/admin/categories', label: t('Categories'), icon: <FolderTree className="h-4 w-4" />, perm: 'catalog.manage' },

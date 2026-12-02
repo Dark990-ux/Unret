@@ -999,6 +999,8 @@ model Payment {
   providerFeeMinor     Int           @default(0)
   payoutMinor          Int           @default(0)
   refundedMinor        Int           @default(0)
+  /// Discount paid by UNRET (coupon): counts as paid; the professional still receives the full price
+  discountMinor        Int           @default(0)
   currency             String        @db.Char(3)
   status               PaymentStatus
   kind                 PaymentKind   @default(FULL)
@@ -1485,4 +1487,61 @@ model CustomerRating {
 
   @@index([customerId])
   @@index([professionalId])
+}
+
+/// A discount for customers paying through UNRET (UNRET pays it out of its fee; the professional gets the full price).
+model Coupon {
+  id               String    @id @default(uuid())
+  /// What customers type, e.g. "PRIMAVARA10" (stored in capitals)
+  code             String    @unique
+  /// Shown to customers, e.g. "-10% la prima lucrare"
+  title            String
+  percentOff       Int?
+  amountOffMinor   Int?
+  /// Upper limit of the discount for one job
+  maxDiscountMinor Int?
+  /// Smallest payment it applies to
+  minAmountMinor   Int?
+  currency         String    @default("RON") @db.Char(3)
+  /// Only for a customer's first paid job
+  firstJobOnly     Boolean   @default(false)
+  /// Applied by itself to customers who qualify (no code needed), e.g. the welcome offer
+  autoApply        Boolean   @default(false)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  /// Total uses allowed (empty = no limit)
+  maxRedemptions   Int?
+  perUserLimit     Int       @default(1)
+  active           Boolean   @default(true)
+  createdById      String?
+  createdAt        DateTime  @default(now())
+
+  redemptions CouponRedemption[]
+}
+
+enum RedemptionStatus {
+  /// Chosen for a job, not paid yet
+  RESERVED
+  /// The discounted payment went through
+  USED
+  /// Removed, or the payment was refunded
+  RELEASED
+}
+
+model CouponRedemption {
+  id            String           @id @default(uuid())
+  couponId      String
+  userId        String
+  jobId         String
+  paymentId     String?
+  discountMinor Int              @default(0)
+  status        RedemptionStatus @default(RESERVED)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  coupon Coupon @relation(fields: [couponId], references: [id])
+
+  @@index([couponId, status])
+  @@index([userId, status])
+  @@index([jobId])
 }

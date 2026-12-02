@@ -99,6 +99,7 @@ export class PayoutsService {
       const amount = p.grossMinor - p.refundedMinor;
       await this.provider.refund(p.providerReference!, amount);
       await this.prisma.payment.update({ where: { id: p.id }, data: { status: 'REFUNDED', refundedMinor: p.grossMinor, payoutStatus: 'REFUNDED' } });
+      await this.prisma.couponRedemption.updateMany({ where: { paymentId: p.id, status: { in: ['USED', 'RESERVED'] } }, data: { status: 'RELEASED' } });
       await this.prisma.jobEvent.create({ data: { jobId, type: 'PAYMENT_REFUNDED', note: `${formatMoney(amount, p.currency)} · ${reason}` } });
       await this.audit.log({ action: 'payment.refund.auto', entityType: 'Payment', entityId: p.id, metadata: { amount, reason } });
       await this.notifications.notify({ userId: p.job.customerId, type: 'PAYMENT_COMPLETED', title: 'Payment refunded', body: `${formatMoney(amount, p.currency)} for "${p.job.request.title}" was returned to you.`, data: { jobId, url: `/jobs/${jobId}` } });
