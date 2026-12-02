@@ -173,7 +173,7 @@ export default function Thread() {
             <View style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: m.mine ? th.brand : th.card, borderRadius: 16, borderBottomRightRadius: m.mine ? 4 : 16, borderBottomLeftRadius: m.mine ? 16 : 4, padding: 10, borderWidth: focusId === m.id ? 3 : m.mine ? 0 : 1, borderColor: focusId === m.id ? th.star : th.line }}>
               {m.kind === 'VOICE' && m.attachmentUrl ? <VoicePlayer url={m.attachmentUrl} durationSec={m.durationSec} mine={m.mine} /> : m.attachmentUrl && (m.attachmentMime === 'application/pdf'
                 ? <Text style={{ color: m.mine ? th.onBrand : th.brand, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(absUrl(m.attachmentUrl)!)}>📄 {m.attachmentName}</Text>
-                : <Pressable onPress={() => Linking.openURL(absUrl(m.attachmentUrl)!)}><Image source={{ uri: absUrl(m.attachmentUrl)! }} style={{ width: 200, height: 160, borderRadius: 10, marginBottom: 4 }} /></Pressable>)}
+                : <Pressable onPress={() => Linking.openURL(absUrl(m.attachmentUrl)!)} accessibilityRole="imagebutton" accessibilityLabel={t('Open photo')}><Image source={{ uri: absUrl(m.attachmentUrl)! }} style={{ width: 200, height: 160, borderRadius: 10, marginBottom: 4 }} /></Pressable>)}
               {!!m.body && <Highlight text={m.body} query={mark} color={m.mine ? th.onBrand : th.text} />}
               <Text style={{ fontSize: 11, marginTop: 2, color: m.mine ? th.onBrand : th.muted, opacity: 0.75 }}>{time(m.createdAt)}{m.mine ? (new Date(m.createdAt).getTime() <= seenAt ? '  ✓✓' : '  ✓') : ''}</Text>
             </View>

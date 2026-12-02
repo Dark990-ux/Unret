@@ -44,7 +44,7 @@ function Jobs() {
       {loading || !data ? <PageLoader /> : !data.items.length ? <Empty title={t('No jobs found')} /> : (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm" data-testid="jobs-table">
-            <thead><tr className="border-b border-surface-line text-left text-ink-muted dark:border-white/10">{['Job', 'Customer', 'Professional', 'Price', 'Status', 'Created', ''].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{t(h)}</th>)}</tr></thead>
+            <thead><tr className="border-b border-surface-line text-left text-ink-muted dark:border-white/10">{['Job', 'Customer', 'Professional', 'Price', 'Status', 'Created', ''].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h ? t(h) : <span className="sr-only">{t('Actions')}</span>}</th>)}</tr></thead>
             <tbody>
               {data.items.map((j: any) => {
                 const open = ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'DISPUTED'].includes(j.status);

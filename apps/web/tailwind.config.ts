@@ -12,7 +12,7 @@ const config: Config = {
           50: '#eeefff', 100: '#dfe0ff', 200: '#c5c6ff', 300: '#a1a2ff', 400: '#7b7cfa',
           500: '#5557f0', 600: '#3a3de3', 700: '#2b2fd6', 800: '#2326ab', 900: '#1f2387', 950: '#13144f',
         },
-        ink: { DEFAULT: '#14143a', soft: '#44466a', muted: '#6e7095' },
+        ink: { DEFAULT: '#14143a', soft: '#44466a', muted: '#5f6187' },
         surface: { DEFAULT: '#ffffff', sunk: '#f4f4fa', line: '#e2e2f0' },
         // Sunflower
         accent: { 100: '#fff4d1', 300: '#ffdc7a', 400: '#ffd35e', 500: '#ffc83d', 600: '#e6a817', ink: '#1b1a3a' },

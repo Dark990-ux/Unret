@@ -91,7 +91,7 @@ export function AvailabilityCalendar({ professionalId, professionalName, service
         <button onClick={() => setCursor(({ y, m }) => (m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 }))} disabled={monthIndex >= MONTHS_AHEAD} aria-label={t('Next month')} className="rounded-lg p-1.5 hover:bg-surface-sunk disabled:opacity-30 dark:hover:bg-white/5"><ChevronRight className="h-5 w-5" /></button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-xs text-ink-muted">{weekdays.map((w) => <div key={w} className="capitalize">{w}</div>)}</div>
-      <div className="grid grid-cols-7 gap-1" role="grid" aria-label={monthName}>
+      <div className="grid grid-cols-7 gap-1" role="group" aria-label={monthName}>
         {cells.map((date, i) => {
           if (!date) return <div key={i} />;
           const d = days[date];

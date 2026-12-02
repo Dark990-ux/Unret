@@ -50,8 +50,8 @@ export function CalendarSheet({ visible, value, mode, onClose, onPick, minDate, 
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(12,12,29,0.45)', justifyContent: 'flex-end' }} accessibilityLabel={t('Close')}>
-        <Pressable onPress={() => undefined} testID="calendar-sheet"
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(12,12,29,0.45)', justifyContent: 'flex-end' }} accessibilityRole="button" accessibilityLabel={t('Close')}>
+        <Pressable onPress={() => undefined} accessible={false} testID="calendar-sheet"
           style={{ backgroundColor: th.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: 28, gap: 12, width: '100%', maxWidth: 520, alignSelf: 'center' }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Pressable onPress={() => canPrev && setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Previous month')} disabled={!canPrev}>
@@ -142,8 +142,8 @@ export function TimeSelect({ value, onChange, label, min, max, testID }: { value
         <Text style={{ color: th.muted, fontSize: 11 }}>▾</Text>
       </Pressable>
       {open && <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(12,12,29,0.45)', justifyContent: 'flex-end' }}>
-          <Pressable onPress={() => undefined} testID="time-sheet" style={{ backgroundColor: th.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: 28, gap: 12, maxHeight: '70%', width: '100%', maxWidth: 520, alignSelf: 'center' }}>
+        <Pressable onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel={t('Close')} style={{ flex: 1, backgroundColor: 'rgba(12,12,29,0.45)', justifyContent: 'flex-end' }}>
+          <Pressable onPress={() => undefined} accessible={false} testID="time-sheet" style={{ backgroundColor: th.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: 28, gap: 12, maxHeight: '70%', width: '100%', maxWidth: 520, alignSelf: 'center' }}>
             <Text variant="h2">{label}</Text>
             <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {options.map((o) => {

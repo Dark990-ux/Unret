@@ -107,7 +107,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 export function Stars({ value, size = 14, className }: { value: number; size?: number; className?: string }) {
   return (
-    <span className={cx('inline-flex items-center gap-0.5', className)} aria-label={`${value.toFixed(1)} / 5`}>
+    <span className={cx('inline-flex items-center gap-0.5', className)} role="img" aria-label={`${value.toFixed(1)} / 5`}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Star key={i} width={size} height={size} className={i <= Math.round(value) ? 'fill-accent-600 text-accent-600 dark:fill-accent-500 dark:text-accent-500' : 'fill-transparent text-ink-muted/40'} />
       ))}
@@ -174,22 +174,46 @@ export function Alert({ tone = 'red', children }: { tone?: 'red' | 'green' | 'bl
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const { t } = useT();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Back to the button that opened it, when it closes.
+    const opener = document.activeElement as HTMLElement | null;
+    const focusable = () => [...(ref.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [])].filter((el) => el.offsetParent !== null || el === document.activeElement);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); return; }
+      // Tab stays inside the dialog.
+      if (e.key !== 'Tab') return;
+      const els = focusable();
+      if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!ref.current?.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener('keydown', onKey);
-    ref.current?.querySelector<HTMLElement>('input,textarea,select,button')?.focus();
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    // Focus the first field; otherwise the dialog itself, so the title is read first.
+    (ref.current?.querySelector<HTMLElement>('[data-modal-body] input:not([type=hidden]),[data-modal-body] textarea,[data-modal-body] select') ?? ref.current)?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cx('max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl dark:bg-[#14152b] sm:rounded-2xl', wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={cx('max-h-[92vh] w-full overflow-y-auto outline-none rounded-t-2xl bg-white p-5 shadow-xl dark:bg-[#14152b] sm:rounded-2xl', wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold text-ink dark:text-white">{title}</h2>
-          <button onClick={onClose} className="rounded-lg p-1 text-ink-muted hover:bg-surface-sunk dark:hover:bg-white/10" aria-label="Close"><X className="h-5 w-5" /></button>
+          <h2 id={titleId} className="text-lg font-semibold text-ink dark:text-white">{title}</h2>
+          <button onClick={onClose} className="rounded-lg p-1 text-ink-muted hover:bg-surface-sunk dark:hover:bg-white/10" aria-label={t('Close')}><X className="h-5 w-5" /></button>
         </div>
-        {children}
+        <div data-modal-body>{children}</div>
       </div>
     </div>
   );

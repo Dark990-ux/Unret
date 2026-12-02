@@ -61,7 +61,7 @@ export function CompareTable({ offers, comparison, onAccept, canAccept }: { offe
         <table className="w-full min-w-[520px] text-sm" data-testid="compare-table">
           <thead>
             <tr className="border-b border-surface-line dark:border-white/10">
-              <th className="w-28" />
+              <th className="w-28"><span className="sr-only">{t('Offer')}</span></th>
               {list.map((o) => (
                 <th key={o.id} className={cx('p-3 text-center font-medium', o.id === comparison.bestValueId && 'bg-amber-50 dark:bg-amber-500/10')}>
                   <div className="flex flex-col items-center gap-1.5">

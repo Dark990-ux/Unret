@@ -35,7 +35,7 @@ function Plans() {
               <div className="flex items-center justify-between"><b className="text-base">{p.name}</b>{!p.isActive && <Badge tone="gray">{t('Inactive')}</Badge>}</div>
               <div>{money(p.priceMinor, p.currency, intl)} · {p.countryCode} · <code>{p.code}</code></div>
               <div className="text-ink-muted">{t('{n} active subscribers', { n: p._count.subscriptions })}</div>
-              <pre className="overflow-x-auto rounded-lg bg-surface-sunk p-2 text-xs dark:bg-white/5">{JSON.stringify(p.features, null, 1)}</pre>
+              <pre tabIndex={0} className="overflow-x-auto rounded-lg bg-surface-sunk p-2 text-xs dark:bg-white/5">{JSON.stringify(p.features, null, 1)}</pre>
               <Button size="sm" variant="outline" onClick={() => { setErr(null); setEdit({ ...p, price: String(p.priceMinor / 100), features: JSON.stringify(p.features, null, 2) }); }}>{t('Edit')}</Button>
             </Card>
           ))}

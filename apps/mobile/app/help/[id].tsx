@@ -56,7 +56,7 @@ export default function TicketScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 10, borderTopWidth: 1, borderColor: th.line, backgroundColor: th.card }}>
           <TextInput value={body} onChangeText={setBody} placeholder={t('Write a reply…')} placeholderTextColor={th.muted} multiline accessibilityLabel={t('Reply')}
             style={{ flex: 1, maxHeight: 120, minHeight: 40, borderWidth: 1, borderColor: th.line, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9, color: th.text, fontSize: 15 }} />
-          <Button small title="➤" onPress={send} loading={busy} disabled={!body.trim()} />
+          <Button small title="➤" label={t('Send')} onPress={send} loading={busy} disabled={!body.trim()} />
         </View>
       )}
     </KeyboardAvoidingView>

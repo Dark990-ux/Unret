@@ -69,7 +69,7 @@ function Coupons() {
       {list.loading ? <PageLoader /> : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-sm">
-            <thead><tr className="border-b border-surface-line text-left text-xs text-ink-muted dark:border-white/10"><th className="p-3">{t('Code')}</th><th className="p-3">{t('Discount')}</th><th className="p-3">{t('Rules')}</th><th className="p-3 text-right">{t('Used')}</th><th className="p-3 text-right">{t('Cost to UNRET')}</th><th className="p-3" /></tr></thead>
+            <thead><tr className="border-b border-surface-line text-left text-xs text-ink-muted dark:border-white/10"><th className="p-3">{t('Code')}</th><th className="p-3">{t('Discount')}</th><th className="p-3">{t('Rules')}</th><th className="p-3 text-right">{t('Used')}</th><th className="p-3 text-right">{t('Cost to UNRET')}</th><th className="p-3"><span className="sr-only">{t('Actions')}</span></th></tr></thead>
             <tbody>
               {list.data?.map((c) => (
                 <tr key={c.id} className="border-b border-surface-line last:border-0 dark:border-white/10">

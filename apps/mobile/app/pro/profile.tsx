@@ -143,8 +143,8 @@ export default function ProfileEditor() {
               )}
               {s.pricingType === 'FIXED' && (
                 <View style={{ gap: 8, padding: 10, borderRadius: 12, backgroundColor: th.sunSoft }}>
-                  <Pressable onPress={() => setSvc(i, { instantBook: !s.instantBook })} accessibilityRole="switch" accessibilityState={{ checked: !!s.instantBook }} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                    <Switch value={!!s.instantBook} onValueChange={(v) => setSvc(i, { instantBook: v })} />
+                  <Pressable onPress={() => setSvc(i, { instantBook: !s.instantBook })} accessibilityRole="switch" accessibilityLabel={t('Book now: customers book a free time at this price, without waiting for offers')} accessibilityState={{ checked: !!s.instantBook }} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                    <Switch importantForAccessibility="no-hide-descendants" accessibilityElementsHidden value={!!s.instantBook} onValueChange={(v) => setSvc(i, { instantBook: v })} />
                     <Text style={{ flex: 1, color: th.onSun, fontSize: 14 }}>⚡ {t('Book now: customers book a free time at this price, without waiting for offers')}</Text>
                   </Pressable>
                   {s.instantBook && (

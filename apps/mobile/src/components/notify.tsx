@@ -28,6 +28,7 @@ export function routeFor(url?: string | null): string | null {
 export function NotificationBanner() {
   const { me } = useAuth();
   const th = useTheme();
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const [n, setN] = useState<any | null>(null);
@@ -55,7 +56,7 @@ export function NotificationBanner() {
           <Text variant="label" numberOfLines={1}>{n.title}</Text>
           <Text variant="small" numberOfLines={2}>{n.body}</Text>
         </View>
-        <Pressable onPress={hide} hitSlop={10} accessibilityLabel="Close"><Text style={{ color: th.muted, fontSize: 18 }}>×</Text></Pressable>
+        <Pressable onPress={hide} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Close')}><Text style={{ color: th.muted, fontSize: 18 }}>×</Text></Pressable>
       </Pressable>
     </Animated.View>
   );

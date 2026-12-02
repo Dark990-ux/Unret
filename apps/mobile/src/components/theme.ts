@@ -5,7 +5,7 @@ import { useColorScheme } from 'react-native';
  * Semantic colors (success/danger/warning) stay separate from the brand pair.
  */
 const light = {
-  bg: '#f6f6fb', card: '#ffffff', sunk: '#eeeef8', line: '#e2e2f0', text: '#14143a', soft: '#44466a', muted: '#6e7095',
+  bg: '#f6f6fb', card: '#ffffff', sunk: '#eeeef8', line: '#e2e2f0', text: '#14143a', soft: '#44466a', muted: '#5f6187',
   brand: '#2b2fd6', brandDark: '#2326ab', brandSoft: '#eeefff', onBrand: '#ffffff',
   sun: '#ffc83d', onSun: '#1b1a3a', sunSoft: '#fff4d1', heroSub: '#ffe39a',
   danger: '#dc2626', amber: '#d97706', star: '#f2b200',

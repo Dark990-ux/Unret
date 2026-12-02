@@ -30,7 +30,7 @@ function Invite() {
         <div className="space-y-6">
           <Card className="space-y-4 p-5" data-testid="invite-card">
             <div className="text-sm text-ink-muted">{t('Your invitation link')}</div>
-            <div className="flex gap-2"><Input readOnly value={m.link} onFocus={(e) => e.target.select()} /><Button variant="outline" onClick={() => copy('link', m.link)}>{copied === 'link' ? t('Copied ✓') : t('Copy')}</Button></div>
+            <div className="flex gap-2"><Input readOnly aria-label={t('Your invite link')} value={m.link} onFocus={(e) => e.target.select()} /><Button variant="outline" onClick={() => copy('link', m.link)}>{copied === 'link' ? t('Copied ✓') : t('Copy')}</Button></div>
             <div className="text-sm text-ink-muted">{t('Or tell them your code')}: <b className="text-lg tracking-wider text-ink dark:text-white">{m.code}</b></div>
             <div className="flex flex-wrap gap-2">
               <Button onClick={share}>📤 {t('Share')}</Button>

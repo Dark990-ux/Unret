@@ -183,6 +183,7 @@ function Thread() {
               <div className="flex items-center gap-3 border-b border-surface-line px-4 py-3 dark:border-white/10">
                 <Link href="/messages" className="rounded-lg p-1 lg:hidden" aria-label={t('Back')}><ArrowLeft className="h-5 w-5" /></Link>
                 <div className="min-w-0 flex-1">
+                  <h1 className="sr-only">{t('Conversation with {name}', { name: other })}</h1>
                   <div className="truncate font-semibold text-ink dark:text-white">{isCustomer ? <Link href={`/pros/${c.professional.id}`} className="hover:text-brand-700">{other}</Link> : other}</div>
                   {c.request && <div className="truncate text-xs text-ink-muted">{c.request.title}</div>}
                 </div>
@@ -244,7 +245,7 @@ function Thread() {
               ) : (
               <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-end gap-2 border-t border-surface-line p-3 dark:border-white/10">
                 <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg p-2 text-ink-muted hover:bg-surface-sunk dark:hover:bg-white/5" aria-label={t('Attach file')}><Paperclip className="h-5 w-5" /></button>
-                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={onFile} />
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={onFile} tabIndex={-1} aria-label={t('Attach file')} />
                 <label className="sr-only" htmlFor="msg">{t('Message')}</label>
                 <textarea id="msg" value={text} onChange={(e) => onType(e.target.value)} rows={1} placeholder={t('Write a message…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}

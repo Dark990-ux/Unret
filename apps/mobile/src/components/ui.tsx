@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, createContext, useContext, useState } from 'react';
 import {
   ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet,
   Text as RNText, TextInput, TextInputProps, TextProps, View, ViewStyle,
@@ -17,7 +17,9 @@ export function Text({ style, variant = 'body', color, ...p }: TextProps & { var
     small: { fontSize: 13, color: t.muted },
     label: { fontSize: 14, fontWeight: '500' as const },
   }[variant];
-  return <RNText style={[{ color: t.text }, v, color ? { color } : null, style]} {...p} />;
+  // Titles are announced as headings, so screen reader users can jump between sections.
+  const header = variant === 'title' || variant === 'big' || variant === 'h2';
+  return <RNText accessibilityRole={header ? 'header' : undefined} style={[{ color: t.text }, v, color ? { color } : null, style]} {...p} />;
 }
 
 /** Scrollable screen with pull-to-refresh and safe-area handling. */
@@ -59,7 +61,7 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
   const bg = { primary: t.brand, outline: 'transparent', ghost: 'transparent', danger: t.danger, soft: t.brandSoft, sun: t.sun, glass: 'rgba(255,255,255,0.14)' }[variant];
   const fg = { primary: t.onBrand, outline: t.text, ghost: t.soft, danger: '#fff', soft: t.brandDark, sun: t.onSun, glass: '#ffffff' }[variant];
   return (
-    <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: disabled || loading }}
+    <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button" accessibilityLabel={label} hitSlop={small ? 6 : undefined} accessibilityState={{ disabled: disabled || loading }}
       style={({ pressed }) => [{
         backgroundColor: bg, borderRadius: radius.md, paddingVertical: small ? 8 : 13, paddingHorizontal: small ? 12 : 16, minHeight: small ? 36 : 46,
         alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6,
@@ -75,16 +77,20 @@ export function Field({ label, hint, children, required }: { label: string; hint
   return (
     <View style={{ gap: 6 }}>
       <Text variant="label">{label}{required ? <Text color={t.danger}> *</Text> : null}</Text>
-      {children}
+      <FieldLabel.Provider value={label}>{children}</FieldLabel.Provider>
       {hint ? <Text variant="small">{hint}</Text> : null}
     </View>
   );
 }
 
+/** The label of the Field an input sits in, so the screen reader says it (not just the placeholder). */
+const FieldLabel = createContext<string | undefined>(undefined);
+
 export function Input(p: TextInputProps & { multiline?: boolean }) {
   const t = useTheme();
+  const fieldLabel = useContext(FieldLabel);
   return (
-    <TextInput placeholderTextColor={t.muted} {...p}
+    <TextInput placeholderTextColor={t.muted} accessibilityLabel={fieldLabel} {...p}
       style={[{ borderWidth: 1, borderColor: t.line, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 11, fontSize: 15, color: t.text, backgroundColor: t.card, minHeight: p.multiline ? 110 : 46, textAlignVertical: p.multiline ? 'top' : 'center' }, p.style]} />
   );
 }
@@ -127,7 +133,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   const { t: tr } = useT();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={onClose} accessibilityLabel={tr('Close')} />
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('Close')} />
       <View style={{ maxHeight: '85%', backgroundColor: t.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 8 }}>
         <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: t.line, marginBottom: 8 }} />
         <Row style={{ justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 }}>

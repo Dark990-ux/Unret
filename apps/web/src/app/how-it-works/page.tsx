@@ -19,10 +19,10 @@ export default function HowItWorks() {
       <h1 className="text-3xl font-semibold tracking-tight text-ink dark:text-white">{t('How UNRET works')}</h1>
       <ol className="mt-8 space-y-4">
         {steps.map(([title, text], i) => (
-          <Card key={i} className="flex gap-4 p-5">
+          <li key={i}><Card className="flex gap-4 p-5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 text-sm font-semibold text-white">{i + 1}</span>
             <div><h2 className="font-semibold text-ink dark:text-white">{title}</h2><p className="mt-1 text-sm text-ink-soft dark:text-white/70">{text}</p></div>
-          </Card>
+          </Card></li>
         ))}
       </ol>
     </Container>

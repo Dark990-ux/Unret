@@ -53,6 +53,7 @@ export function SiteHeader() {
   const [menu, setMenu] = useState(false);
   const unread = useUnread();
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { setOpen(false); setMenu(false); unread.reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pathname]);
   useEffect(() => {
@@ -80,7 +81,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-surface-line bg-white/90 backdrop-blur dark:border-white/10 dark:bg-[#0c0c1d]/90">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
         <Logo />
-        <nav className="ml-4 hidden items-center gap-1 md:flex">
+        <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label={t('Main')}>
           {links.map((l) => (
             <Link key={l.href} href={l.href} className={cx('rounded-lg px-3 py-2 text-sm font-medium', pathname === l.href.split('?')[0] ? 'text-brand-700 dark:text-brand-300' : 'text-ink-soft hover:text-ink dark:text-white/70 dark:hover:text-white')}>{l.label}</Link>
           ))}
@@ -101,13 +102,15 @@ export function SiteHeader() {
             <>
               <IconLink href="/messages" label={t('Messages')} count={unread.messages}><MessageSquare className="h-5 w-5" /></IconLink>
               <IconLink href="/notifications" label={t('Notifications')} count={unread.notifications}><Bell className="h-5 w-5" /></IconLink>
-              <div className="relative" ref={menuRef}>
-                <button onClick={() => setMenu((x) => !x)} className="ml-1 flex items-center gap-1.5 rounded-full p-0.5 pr-2 hover:bg-surface-sunk dark:hover:bg-white/5" aria-haspopup="menu" aria-expanded={menu}>
+              <div className="relative" ref={menuRef}
+                onKeyDown={(e) => { if (e.key === 'Escape' && menu) { setMenu(false); menuButton.current?.focus(); } }}
+                onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null) && e.relatedTarget) setMenu(false); }}>
+                <button ref={menuButton} onClick={() => setMenu((x) => !x)} className="ml-1 flex items-center gap-1.5 rounded-full p-0.5 pr-2 hover:bg-surface-sunk dark:hover:bg-white/5" aria-expanded={menu} aria-controls="account-menu" aria-label={t('Account menu')}>
                   <Avatar name={me.name} size={32} />
                   <ChevronDown className="hidden h-4 w-4 text-ink-muted sm:block" />
                 </button>
                 {menu && (
-                  <div role="menu" className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-surface-line bg-white py-1.5 shadow-lg dark:border-white/10 dark:bg-[#14152b]">
+                  <div id="account-menu" className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-surface-line bg-white py-1.5 shadow-lg dark:border-white/10 dark:bg-[#14152b]">
                     <div className="border-b border-surface-line px-4 py-2.5 dark:border-white/10">
                       <div className="truncate text-sm font-medium text-ink dark:text-white">{me.name}</div>
                       <div className="truncate text-xs text-ink-muted">{me.email ?? me.phone}</div>
@@ -124,7 +127,7 @@ export function SiteHeader() {
                     <div className="flex items-center gap-2 px-4 py-2 text-sm text-ink-soft dark:text-white/70">
                       <Globe className="h-4 w-4" />
                       {LOCALES.map((l) => (
-                        <button key={l.code} onClick={() => setLocale(l.code)} className={cx('rounded px-1.5 py-0.5', locale === l.code ? 'bg-brand-50 font-medium text-brand-800 dark:bg-brand-900/50 dark:text-brand-100' : 'hover:text-ink')}>{l.code.toUpperCase()}</button>
+                        <button key={l.code} onClick={() => setLocale(l.code)} aria-label={l.label} aria-pressed={locale === l.code} lang={l.code} className={cx('rounded px-1.5 py-0.5', locale === l.code ? 'bg-brand-50 font-medium text-brand-800 dark:bg-brand-900/50 dark:text-brand-100' : 'hover:text-ink')}>{l.code.toUpperCase()}</button>
                       ))}
                     </div>
                     <div className="px-4 py-2"><ThemeSwitch compact /></div>
@@ -149,7 +152,7 @@ export function SiteHeader() {
         </div>
       </div>
       {open && (
-        <nav className="border-t border-surface-line px-4 py-3 md:hidden dark:border-white/10">
+        <nav className="border-t border-surface-line px-4 py-3 md:hidden dark:border-white/10" aria-label={t('Main')}>
           {links.map((l) => <Link key={l.href} href={l.href} className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink dark:text-white">{l.label}</Link>)}
           {me && !proMode && <Link href="/requests/new" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-brand-700">{t('Post a request')}</Link>}
           {!me && <Link href="/register" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-brand-700">{t('Create account')}</Link>}
@@ -170,7 +173,7 @@ function IconLink({ href, label, count, children }: { href: string; label: strin
 
 function MenuItem({ href, onClick, icon, children }: { href?: string; onClick?: () => void; icon: React.ReactNode; children: React.ReactNode }) {
   const cls = 'flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-ink hover:bg-surface-sunk dark:text-white/90 dark:hover:bg-white/5';
-  return href ? <Link role="menuitem" href={href} className={cls}>{icon}{children}</Link> : <button role="menuitem" onClick={onClick} className={cls}>{icon}{children}</button>;
+  return href ? <Link href={href} className={cls}>{icon}{children}</Link> : <button onClick={onClick} className={cls}>{icon}{children}</button>;
 }
 
 export function Footer() {
@@ -214,7 +217,7 @@ export function Footer() {
 function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
   return (
     <div>
-      <h3 className="mb-3 text-sm font-semibold text-ink dark:text-white">{title}</h3>
+      <h2 className="mb-3 text-sm font-semibold text-ink dark:text-white">{title}</h2>
       <ul className="space-y-2">{links.map(([h, l]) => <li key={h + l}><Link href={h} className="text-sm text-ink-muted hover:text-brand-700 dark:text-white/50">{l}</Link></li>)}</ul>
     </div>
   );
@@ -244,7 +247,7 @@ function SideNav({ items, title }: { items: NavItem[]; title: string }) {
   return (
     <aside className="mb-6 lg:mb-0 lg:w-56 lg:shrink-0">
       <div className="mb-2 hidden px-3 text-xs font-semibold uppercase tracking-wider text-ink-muted lg:block">{title}</div>
-      <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
+      <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0" aria-label={title}>
         {items.map((i) => {
           const active = i.href === best;
           return (

@@ -30,3 +30,8 @@ body {
 
 /* Visible focus for keyboard users (WCAG 2.2 AA). */
 :focus-visible { outline: 2px solid #5557f0; outline-offset: 2px; }
+
+/* People who turn off animations in their device settings get none here either. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

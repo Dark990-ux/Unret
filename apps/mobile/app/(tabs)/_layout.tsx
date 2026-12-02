@@ -44,6 +44,8 @@ export default function TabsLayout() {
     <Tabs screenOptions={{
       tabBarActiveTintColor: th.brand, tabBarInactiveTintColor: th.muted,
       tabBarStyle: { backgroundColor: th.card, borderTopColor: th.line },
+      // Darker red than the default so the white count is easy to read.
+      tabBarBadgeStyle: { backgroundColor: '#dc2626', color: '#ffffff' },
       headerStyle: { backgroundColor: th.card }, headerTintColor: th.text, headerTitleStyle: { fontWeight: '600' },
     }}>
       <Tabs.Screen name="index" options={{ title: t('Home'), tabBarIcon: icon('⌂'), headerShown: false }} />

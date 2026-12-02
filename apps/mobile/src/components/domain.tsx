@@ -103,7 +103,7 @@ export function DateTimeField({ value, onChange, mode = 'datetime', placeholder 
         <Pressable onPress={() => setShow('date')} accessibilityRole="button" accessibilityLabel={label} testID="date-field" style={{ flex: 1, borderWidth: 1, borderColor: th.line, borderRadius: radius.md, minHeight: 46, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: th.card }}>
           <Text color={value ? th.text : th.muted}>📅 {label}</Text>
         </Pressable>
-        {value && <Button small variant="ghost" title="✕" onPress={() => onChange(null)} />}
+        {value && <Button small variant="ghost" title="✕" label={t('Clear')} onPress={() => onChange(null)} />}
       </Row>
       {Platform.OS === 'web' && <CalendarSheet visible={!!show} value={value} mode={mode} onClose={() => setShow(null)} onPick={onChange} />}
       {show && Platform.OS !== 'web' && (

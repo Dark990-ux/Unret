@@ -1970,4 +1970,13 @@ export const ro: Record<string, string> = {
   "Sending…": "Se trimite…",
   "Record a voice message": "Înregistrează un mesaj vocal",
   "Microphone access is needed to record voice messages.": "Pentru mesajele vocale e nevoie de acces la microfon.",
+  // Accessibility labels
+  "Account menu": "Meniul contului",
+  "Actions": "Acțiuni",
+  "Call": "Sună",
+  "Conversation with {name}": "Conversație cu {name}",
+  "Main": "Principal",
+  "Offer": "Ofertă",
+  "Open photo": "Deschide fotografia",
+  "Your invite link": "Linkul tău de invitație",
 };

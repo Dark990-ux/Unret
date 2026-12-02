@@ -96,7 +96,7 @@ export function JobPhotos({ job, onUpdated }: { job: any; onUpdated: (j: any) =>
         {(err || up.error) && <Alert>{err ?? up.error}</Alert>}
       </Card>
       <Modal visible={!!view} transparent animationType="fade" onRequestClose={() => setView(null)}>
-        <Pressable onPress={() => setView(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', padding: 12 }}>
+        <Pressable onPress={() => setView(null)} accessibilityRole="button" accessibilityLabel={t('Close')} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', padding: 12 }}>
           {view && <Image source={{ uri: absUrl(view)! }} style={{ width: '100%', height: '80%' }} resizeMode="contain" />}
         </Pressable>
       </Modal>

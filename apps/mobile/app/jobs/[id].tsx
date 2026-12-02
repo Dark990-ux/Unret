@@ -103,8 +103,8 @@ export default function JobDetail() {
         <Row style={{ flexWrap: 'nowrap' }} gap={12}>
           <Avatar name={other.name} url={other.url} />
           <View style={{ flex: 1 }}><Text variant="label">{other.name}</Text><Text variant="small">{isCustomer ? t('Professional') : t('Customer')}</Text></View>
-          {other.phone && <Button small variant="outline" title="📞" onPress={() => Linking.openURL(`tel:${other.phone}`)} />}
-          {j.conversationId && <Button small variant="outline" title="✉" onPress={() => router.push(`/messages/${j.conversationId}`)} />}
+          {other.phone && <Button small variant="outline" title="📞" label={t('Call')} onPress={() => Linking.openURL(`tel:${other.phone}`)} />}
+          {j.conversationId && <Button small variant="outline" title="✉" label={t('Message')} onPress={() => router.push(`/messages/${j.conversationId}`)} />}
         </Row>
       </Card>
 

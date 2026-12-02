@@ -33,8 +33,8 @@ export default function Availability() {
     <Screen>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       <Card>
-        <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}><Text style={{ flex: 1 }} variant="label">{t('Accepting new requests')}</Text><Switch value={data.settings.acceptingRequests} onValueChange={(v) => setting('acceptingRequests', v)} trackColor={{ true: th.brand }} /></Row>
-        <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}><Text style={{ flex: 1 }} variant="label">{t('Emergency availability')}</Text><Switch value={data.settings.emergencyAvailable} onValueChange={(v) => setting('emergencyAvailable', v)} trackColor={{ true: th.brand }} /></Row>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}><Text style={{ flex: 1 }} variant="label">{t('Accepting new requests')}</Text><Switch accessibilityLabel={t('Accepting new requests')} value={data.settings.acceptingRequests} onValueChange={(v) => setting('acceptingRequests', v)} trackColor={{ true: th.brand }} /></Row>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}><Text style={{ flex: 1 }} variant="label">{t('Emergency availability')}</Text><Switch accessibilityLabel={t('Emergency availability')} value={data.settings.emergencyAvailable} onValueChange={(v) => setting('emergencyAvailable', v)} trackColor={{ true: th.brand }} /></Row>
         <Text variant="small">{t('Times are in {tz}.', { tz: data.settings.timezone })}</Text>
       </Card>
       <Section title={t('Open for bookings')}>
@@ -43,7 +43,7 @@ export default function Availability() {
           {(data.periods ?? []).map((p: any) => (
             <Row key={p.id} style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
               <Text style={{ flex: 1 }}>✦ {p.startDate.slice(0, 10)} → {p.endDate.slice(0, 10)}{p.note ? ` · ${p.note}` : ''}</Text>
-              <Button small variant="ghost" title="✕" onPress={() => run(() => api(`/availability/me/periods/${p.id}`, { method: 'DELETE' }), t('Removed.'))} />
+              <Button small variant="ghost" title="✕" label={t('Remove')} onPress={() => run(() => api(`/availability/me/periods/${p.id}`, { method: 'DELETE' }), t('Removed.'))} />
             </Row>
           ))}
           <Field label={t('From')}><DateTimeField mode="date" value={period.start} onChange={(start) => setPeriod({ ...period, start })} /></Field>
@@ -105,7 +105,7 @@ export default function Availability() {
           {data.blocks.map((b: any) => (
             <Row key={b.id} style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
               <Text variant="small" style={{ flex: 1 }}>{dateTime(b.startsAt, intl)} → {dateTime(b.endsAt, intl)}</Text>
-              <Button small variant="ghost" title="✕" onPress={() => run(() => api(`/availability/me/blocks/${b.id}`, { method: 'DELETE' }), t('Removed.'))} />
+              <Button small variant="ghost" title="✕" label={t('Remove')} onPress={() => run(() => api(`/availability/me/blocks/${b.id}`, { method: 'DELETE' }), t('Removed.'))} />
             </Row>
           ))}
         </Card>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { Alert, Button, Card, FileUpload, Input } from './ui-exports';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -92,9 +93,10 @@ export function JobPhotosCard({ job, onUpdated }: { job: any; onUpdated: (j: any
       {err && <Alert>{err}</Alert>}
 
       {view && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setView(null)} role="dialog" aria-label={t('Photo')}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setView(null)} onKeyDown={(e) => e.key === 'Escape' && setView(null)} role="dialog" aria-modal="true" aria-label={t('Photo')}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={view.url} alt="" className="max-h-full max-w-full rounded-lg" />
+          <img src={view.url} alt={t('Photo')} className="max-h-full max-w-full rounded-lg" />
+          <button type="button" autoFocus onClick={() => setView(null)} aria-label={t('Close')} className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"><X className="h-5 w-5" /></button>
         </div>
       )}
     </Card>

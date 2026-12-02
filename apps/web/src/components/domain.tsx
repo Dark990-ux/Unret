@@ -30,7 +30,7 @@ export function CategorySelect({ value, onChange, includeParents, placeholder, r
   const { tree } = useCategories();
   const { t } = useT();
   return (
-    <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
+    <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} required={required} aria-label={id ? undefined : t('Service')}>
       <option value="">{placeholder ?? t('Choose a service')}</option>
       {tree.map((p) => (
         <optgroup key={p.id} label={`${p.icon ?? ''} ${p.name}`}>
@@ -46,7 +46,7 @@ export function CitySelect({ value, onChange, country = 'RO', allowEmpty, id }: 
   const { t } = useT();
   const cities = citiesFor(country);
   return (
-    <Select id={id} value={value} onChange={(e) => { const c = cities.find((x) => x.name === e.target.value); onChange(e.target.value, c?.lat, c?.lng); }}>
+    <Select id={id} value={value} aria-label={id ? undefined : t('City')} onChange={(e) => { const c = cities.find((x) => x.name === e.target.value); onChange(e.target.value, c?.lat, c?.lng); }}>
       {allowEmpty && <option value="">{t('Any city')}</option>}
       {!allowEmpty && !value && <option value="">{t('Choose a city')}</option>}
       {cities.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
@@ -108,7 +108,7 @@ export function ProCard({ p }: { p: ProCardData }) {
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
             <div className="min-w-0">
-              <h3 className="flex items-center gap-2 truncate font-semibold text-ink group-hover:text-brand-700 dark:text-white">{p.displayName}<PlanBadge badge={p.planBadge} /></h3>
+              <h2 className="flex items-center gap-2 truncate text-base font-semibold text-ink group-hover:text-brand-700 dark:text-white">{p.displayName}<PlanBadge badge={p.planBadge} /></h2>
               {p.promoted && <PromotedLabel />}
               <p className="truncate text-sm text-ink-soft dark:text-white/70">{p.mainService}{p.headline ? ` · ${p.headline}` : ''}</p>
             </div>

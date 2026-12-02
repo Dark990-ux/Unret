@@ -29,7 +29,7 @@ function Payments() {
       {loading ? <PageLoader /> : (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="text-left text-ink-muted"><tr className="border-b border-surface-line dark:border-white/10">{[t('Date'), t('Job'), t('Method'), t('Gross'), t('Platform fee'), t('Provider fee'), t('Payout'), t('Refunded'), t('Reference'), t('Status'), t('Payout status'), ''].map((h, i) => <th key={i} className="p-3 font-medium">{h}</th>)}</tr></thead>
+            <thead className="text-left text-ink-muted"><tr className="border-b border-surface-line dark:border-white/10">{[t('Date'), t('Job'), t('Method'), t('Gross'), t('Platform fee'), t('Provider fee'), t('Payout'), t('Refunded'), t('Reference'), t('Status'), t('Payout status'), ''].map((h, i) => <th key={i} className="p-3 font-medium">{h || <span className="sr-only">{t('Actions')}</span>}</th>)}</tr></thead>
             <tbody>
               {data?.items.map((p) => (
                 <tr key={p.id} className="border-b border-surface-line last:border-0 dark:border-white/10">

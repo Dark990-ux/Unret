@@ -37,7 +37,7 @@ export function AttachmentPicker({ keys, onChange }: { keys: { key: string; name
           </button>
         )}
       </div>
-      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={async (e) => {
+      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={async (e) => {
         const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
         setBusy(true); setErr(null);
         try { const u = await upload(f, 'support' as any); onChange([...keys, { key: u.key, name: u.name ?? f.name }]); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
