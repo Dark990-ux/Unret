@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { isConnectionError } from './connection';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, getAccessToken, logout as apiLogout, saveSession } from './api';
 
 export interface Me {
@@ -39,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [savedMode, setModeState] = useState<'customer' | 'professional' | null>(null);
 
+  const waitingRef = useRef(false);
   const reload = useCallback(async () => {
     if (!getAccessToken()) {
       setMe(null);
@@ -47,12 +49,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       setMe(await api<Me>('/auth/me'));
-    } catch {
+    } catch (e) {
+      // No connection: stay signed in and keep waiting (pages show the offline screen), instead of sending the
+      // person to the login page. It loads again when the connection is back.
+      if (isConnectionError(e)) { waitingRef.current = true; return; }
       setMe(null);
-    } finally {
-      setLoading(false);
     }
+    waitingRef.current = false;
+    setLoading(false);
   }, []);
+  useEffect(() => {
+    const onRetry = () => { if (waitingRef.current) reload(); };
+    window.addEventListener('unret:retry', onRetry);
+    return () => window.removeEventListener('unret:retry', onRetry);
+  }, [reload]);
 
   useEffect(() => {
     try {

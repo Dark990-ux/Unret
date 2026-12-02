@@ -6,6 +6,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useT } from '@/lib/i18n';
 import { radius, useTheme } from './theme';
+import { useConnection } from '@/lib/connection';
+import { OfflineScreen } from './connection';
 
 export function Text({ style, variant = 'body', color, ...p }: TextProps & { variant?: 'title' | 'h2' | 'body' | 'small' | 'label' | 'big'; color?: string }) {
   const t = useTheme();
@@ -203,6 +205,9 @@ export function Avatar({ name, url, size = 44 }: { name: string; url?: string | 
 
 export function Loader() {
   const t = useTheme();
+  const connection = useConnection();
+  // A screen that can't load because of the connection says so, instead of spinning forever.
+  if (connection !== 'online') return <OfflineScreen connection={connection} />;
   return <View style={{ padding: 40, alignItems: 'center' }}><ActivityIndicator color={t.brand} size="large" /></View>;
 }
 

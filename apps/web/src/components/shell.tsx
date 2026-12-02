@@ -45,7 +45,7 @@ function useUnread() {
 }
 
 export function SiteHeader() {
-  const { me, logout, mode, setMode } = useAuth();
+  const { me, logout, mode, setMode, loading: authLoading } = useAuth();
   const { t, locale, setLocale } = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -136,7 +136,8 @@ export function SiteHeader() {
                 )}
               </div>
             </>
-          ) : (
+          ) : authLoading ? null : (
+            // While the account is still loading (or waiting for the connection), show neither "Sign in" nor the menu.
             <>
               <ThemeButton />
               <button onClick={() => setLocale(locale === 'ro' ? 'en' : 'ro')} className="hidden items-center gap-1 rounded-lg px-2 py-2 text-sm text-ink-soft hover:text-ink sm:inline-flex dark:text-white/70" aria-label={t('Language')}>

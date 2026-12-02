@@ -24,6 +24,10 @@ const nextConfig = {
         // The microphone is used only by this site itself, for voice messages in the chat.
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(self)' },
       ],
+    }, {
+      // Browsers must always check for a newer service worker.
+      source: '/sw.js',
+      headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'Service-Worker-Allowed', value: '/' }],
     }];
   },
 };

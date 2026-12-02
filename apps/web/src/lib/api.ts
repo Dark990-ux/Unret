@@ -1,6 +1,16 @@
 'use client';
 
+import { ro } from './messages/ro';
+import { setConnection } from './connection';
+
 const BASE = '/api/v1';
+
+/** Messages made here (not by the server) in the person's language. */
+function localText(en: string) {
+  try { return localStorage.getItem('unret.locale') === 'en' ? en : (ro as Record<string, string>)[en] ?? en; } catch { return en; }
+}
+export const OFFLINE_MESSAGE = 'No internet connection. Check that you are online, then try again.';
+export const UNREACHABLE_MESSAGE = 'UNRET can’t be reached right now. Please try again in a moment.';
 const KEY = 'unret.session';
 
 export interface Session { accessToken: string; refreshToken: string }
@@ -70,11 +80,25 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
       body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     });
   };
-  let res = await doFetch();
+  let res: Response;
+  try {
+    res = await doFetch();
+  } catch {
+    // The request never got an answer: no internet, or the server is down.
+    const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+    setConnection(offline ? 'offline' : 'unreachable');
+    throw new ApiError(0, localText(offline ? OFFLINE_MESSAGE : UNREACHABLE_MESSAGE));
+  }
   if (res.status === 401 && readSession() && !path.startsWith('/auth/login')) {
     if (await refresh()) res = await doFetch();
   }
   const text = await res.text();
+  if ([502, 503, 504].includes(res.status) || (res.status === 500 && !text.trimStart().startsWith('{'))) {
+    // The website answered but the UNRET server behind it didn't.
+    setConnection('unreachable');
+    throw new ApiError(503, localText(UNREACHABLE_MESSAGE));
+  }
+  setConnection('online');
   const data = text ? safeJson(text) : null;
   if (!res.ok) {
     const msg = Array.isArray(data?.message) ? data.message.join('. ') : data?.message ?? res.statusText;

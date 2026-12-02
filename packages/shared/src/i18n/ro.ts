@@ -1979,4 +1979,14 @@ export const ro: Record<string, string> = {
   "Offer": "Ofertă",
   "Open photo": "Deschide fotografia",
   "Your invite link": "Linkul tău de invitație",
+  // Offline and connection problems
+  "No internet connection. Check that you are online, then try again.": "Nu există conexiune la internet. Verifică dacă ești online, apoi încearcă din nou.",
+  "UNRET can’t be reached right now. Please try again in a moment.": "UNRET nu poate fi accesat acum. Încearcă din nou în câteva momente.",
+  "You’re offline": "Nu ești conectat la internet",
+  "UNRET can’t be reached": "UNRET nu poate fi accesat",
+  "Check your Wi-Fi or mobile data. This page loads by itself as soon as you’re back online.": "Verifică Wi-Fi-ul sau datele mobile. Pagina se încarcă singură imediat ce revii online.",
+  "Our server isn’t answering right now. This is on our side; we keep trying and the page loads by itself when it’s back.": "Serverul nostru nu răspunde acum. Problema este la noi; încercăm în continuare, iar pagina se încarcă singură când revine.",
+  "Back online": "Ești din nou online",
+  "You’re offline. Changes you make now won’t be saved.": "Nu ești conectat la internet. Modificările făcute acum nu se salvează.",
+  "UNRET can’t be reached right now. We’re trying again.": "UNRET nu poate fi accesat acum. Încercăm din nou.",
 };

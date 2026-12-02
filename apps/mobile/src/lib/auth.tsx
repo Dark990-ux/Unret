@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, loadSession, logout as apiLogout, onSessionChange, saveSession } from './api';
+import { isConnectionError, onRetry } from './connection';
 import { secureStorage } from './storage';
 import { registerForPush, unregisterPush } from './push';
 
@@ -23,11 +24,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [savedMode, setModeState] = useState<Mode | null>(null);
 
+  const waitingRef = useRef(false);
   const reload = useCallback(async () => {
     const s = await loadSession();
     if (!s) { setMe(null); setLoading(false); return; }
-    try { setMe(await api<Me>('/auth/me')); } catch { setMe(null); } finally { setLoading(false); }
+    try {
+      setMe(await api<Me>('/auth/me'));
+    } catch (e) {
+      // No connection: stay signed in and wait (screens show the offline screen) instead of going to sign-in.
+      if (isConnectionError(e)) { waitingRef.current = true; return; }
+      setMe(null);
+    }
+    waitingRef.current = false;
+    setLoading(false);
   }, []);
+  useEffect(() => onRetry(() => { if (waitingRef.current) reload(); }), [reload]);
 
   useEffect(() => {
     const readMode = () => secureStorage.get('unret.mode').then((m) => setModeState(m === 'professional' || m === 'customer' ? m : null));

@@ -11,6 +11,7 @@ import { useTheme } from '@/components/theme';
 import { AuthProvider } from '@/lib/auth';
 import { I18nProvider, useT } from '@/lib/i18n';
 import { NotificationBanner, usePushNavigation } from '@/components/notify';
+import { ConnectionBanner } from '@/components/connection';
 
 function BackButton() {
   const t = useTheme();
@@ -64,6 +65,7 @@ function Nav() {
         <Stack.Screen name="settings" options={{ title: tr('Settings') }} />
       </Stack>
       <NotificationBanner />
+      <ConnectionBanner />
     </>
   );
 }

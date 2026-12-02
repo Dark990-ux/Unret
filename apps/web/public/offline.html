@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b2fd6">
+<title>UNRET</title>
+<style>
+  :root { --bg: #f7f7fb; --card: #fff; --ink: #14143a; --soft: #44466a; --brand: #2b2fd6; --sunk: #f4f4fa; color-scheme: light; }
+  :root.dark { --bg: #0c0c1d; --card: #14152b; --ink: #e9e9f6; --soft: rgba(255,255,255,.75); --brand: #5557f0; --sunk: rgba(255,255,255,.08); color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); color: var(--ink);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 380px; text-align: center; }
+  .logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 18px; margin-bottom: 28px; }
+  .logo span { display: inline-flex; width: 32px; height: 32px; border-radius: 8px; background: #2b2fd6; color: #fff; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+  .icon { width: 64px; height: 64px; border-radius: 50%; background: var(--sunk); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { color: var(--soft); font-size: 14px; line-height: 1.5; margin: 0; }
+  button { margin-top: 20px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; padding: 11px 20px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #5557f0; outline-offset: 2px; }
+  small { display: block; margin-top: 14px; color: var(--soft); font-size: 12px; }
+</style>
+<script>
+  // Same language and light/dark choice as the rest of the site.
+  try {
+    var c = localStorage.getItem('unret.theme') || 'system';
+    if (c === 'dark' || (c === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+  } catch (e) {}
+</script>
+</head>
+<body>
+<main>
+  <div class="logo"><span>U</span>UNRET</div>
+  <div class="icon" aria-hidden="true">
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><path d="m2 2 20 20"/></svg>
+  </div>
+  <h1 id="title">Nu ești conectat la internet</h1>
+  <p id="text">Verifică Wi-Fi-ul sau datele mobile. Pagina se încarcă singură imediat ce revii online.</p>
+  <button id="retry" type="button">Încearcă din nou</button>
+  <small id="auto" role="status" aria-live="polite"></small>
+</main>
+<script>
+  var en = false;
+  try { var l = localStorage.getItem('unret.locale'); en = l ? l === 'en' : !navigator.language.startsWith('ro'); } catch (e) {}
+  var T = en
+    ? { title: "You're offline", text: "Check your Wi-Fi or mobile data. This page loads by itself as soon as you're back online.", retry: 'Try again', checking: 'Checking…', still: 'Still offline. We keep trying.', lang: 'en' }
+    : { title: 'Nu ești conectat la internet', text: 'Verifică Wi-Fi-ul sau datele mobile. Pagina se încarcă singură imediat ce revii online.', retry: 'Încearcă din nou', checking: 'Se verifică…', still: 'Încă nu ești online. Încercăm în continuare.', lang: 'ro' };
+  document.documentElement.lang = T.lang;
+  document.getElementById('title').textContent = T.title;
+  document.getElementById('text').textContent = T.text;
+  var btn = document.getElementById('retry'), auto = document.getElementById('auto');
+  btn.textContent = T.retry;
+  function check(manual) {
+    if (manual) auto.textContent = T.checking;
+    fetch('/api/v1/health', { cache: 'no-store' }).then(function (r) { if (r.ok) location.reload(); else throw 0; })
+      .catch(function () { if (manual) auto.textContent = T.still; });
+  }
+  btn.addEventListener('click', function () { check(true); });
+  addEventListener('online', function () { check(false); });
+  setInterval(function () { check(false); }, 15000);
+</script>
+</body>
+</html>

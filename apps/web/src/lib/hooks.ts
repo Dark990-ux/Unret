@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
+import { isConnectionError } from './connection';
 
 /** Minimal data-fetching hook with reload. */
 export function useApi<T>(path: string | null, query?: Record<string, unknown>) {
@@ -10,14 +11,18 @@ export function useApi<T>(path: string | null, query?: Record<string, unknown>) 
   const [loading, setLoading] = useState(!!path);
   const key = path ? path + JSON.stringify(query ?? {}) : null;
 
+  const [waiting, setWaiting] = useState(false);
   const load = useCallback(async () => {
     if (!path) return;
     setLoading(true);
     try {
       setData(await api<T>(path, { query }));
       setError(null);
+      setWaiting(false);
     } catch (e) {
       setError(e as ApiError);
+      // No connection: keep "loading" (the page shows the offline screen) and try again when it's back.
+      setWaiting(isConnectionError(e));
     } finally {
       setLoading(false);
     }
@@ -28,7 +33,16 @@ export function useApi<T>(path: string | null, query?: Record<string, unknown>) 
     load();
   }, [load]);
 
-  return { data, error, loading, reload: load, setData };
+  // "Try again", or the connection came back: reload what failed (and quietly refresh what's shown).
+  useEffect(() => {
+    if (!path) return;
+    const onRetry = () => { if (waiting || (error && isConnectionError(error))) load(); };
+    window.addEventListener('unret:retry', onRetry);
+    return () => window.removeEventListener('unret:retry', onRetry);
+  }, [path, waiting, error, load]);
+
+  // While waiting for the connection with nothing to show yet, the page keeps its loading state.
+  return { data, error, loading: loading || (waiting && data === null), reload: load, setData };
 }
 
 /** Wraps an async action with pending/error state. */

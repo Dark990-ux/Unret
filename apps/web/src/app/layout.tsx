@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Footer, SiteHeader } from '@/components/shell';
 import { Providers } from './providers';
+import { ConnectionBanner } from '@/components/connection-banner';
 import { NotificationToasts } from '@/components/notify';
 import { ErrorReporter } from '@/components/error-reporter';
 import { ConsentBanner } from '@/components/consent';
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NotificationToasts />
           <ErrorReporter />
           <ConsentBanner />
+          <ConnectionBanner />
         </Providers>
       </body>
     </html>

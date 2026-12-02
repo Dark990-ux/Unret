@@ -13,6 +13,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~4.0.1",
     "@react-native-community/datetimepicker": "8.2.0",
+    "@react-native-community/netinfo": "11.4.1",
     "@unret/shared": "workspace:*",
     "expo": "52.0.49",
     "expo-av": "~15.0.2",

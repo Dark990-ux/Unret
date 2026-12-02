@@ -1,6 +1,15 @@
+import { Locale, translate } from '@unret/shared';
 import { secureStorage } from './storage';
+import { API_ORIGIN } from './api-origin';
+import { deviceIsOnline, setConnection } from './connection';
 
-export const API_ORIGIN = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+export { API_ORIGIN };
+
+/** The app's language, for messages made here (not by the server). Set by the language provider. */
+let uiLocale: Locale = 'ro';
+export function setApiLocale(l: Locale) { uiLocale = l; }
+export const OFFLINE_MESSAGE = 'No internet connection. Check that you are online, then try again.';
+export const UNREACHABLE_MESSAGE = 'UNRET can’t be reached right now. Please try again in a moment.';
 const BASE = `${API_ORIGIN}/api/v1`;
 const KEY = 'unret.session';
 
@@ -81,10 +90,18 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   try {
     res = await doFetch();
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Check your internet connection.');
+    // No answer at all: no internet, or the server is down.
+    const offline = !deviceIsOnline();
+    setConnection(offline ? 'offline' : 'unreachable');
+    throw new ApiError(0, translate(uiLocale, offline ? OFFLINE_MESSAGE : UNREACHABLE_MESSAGE));
   }
   if (res.status === 401 && session && !path.startsWith('/auth/login') && (await refresh())) res = await doFetch();
   const text = await res.text();
+  if ([502, 503, 504].includes(res.status)) {
+    setConnection('unreachable');
+    throw new ApiError(503, translate(uiLocale, UNREACHABLE_MESSAGE));
+  }
+  setConnection('online');
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { message: text }; }
   if (!res.ok) throw new ApiError(res.status, Array.isArray(data?.message) ? data.message.join('. ') : data?.message ?? `Error ${res.status}`);

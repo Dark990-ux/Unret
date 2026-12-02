@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { forwardRef, useEffect, useId, useRef, useState } from 'react';
-import { Loader2, Star, X, ImagePlus, FileText, AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { Loader2, Star, X, ImagePlus, FileText, AlertCircle, CheckCircle2, Info, WifiOff, CloudOff, RefreshCw } from 'lucide-react';
+import { Connection, probe, retryNow, useConnection } from '@/lib/connection';
 import { upload } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 
@@ -147,7 +148,35 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 export function PageLoader() {
+  const connection = useConnection();
+  // A page that can't load because of the connection says so, instead of spinning forever.
+  if (connection !== 'online') return <OfflineScreen connection={connection} />;
   return <div className="flex min-h-[40vh] items-center justify-center"><Spinner className="h-7 w-7" /></div>;
+}
+
+/** "You're offline" / "UNRET can't be reached", with a button to try again. */
+export function OfflineScreen({ connection }: { connection: Connection }) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  const offline = connection === 'offline';
+  const retry = async () => {
+    setBusy(true);
+    try { if (await probe()) retryNow(); } finally { setBusy(false); }
+  };
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center px-4 py-10" data-testid="offline-screen">
+      <div className="max-w-sm text-center">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface-sunk text-ink-soft dark:bg-white/10 dark:text-white/80">
+          {offline ? <WifiOff className="h-8 w-8" aria-hidden /> : <CloudOff className="h-8 w-8" aria-hidden />}
+        </div>
+        <h2 className="text-xl font-semibold text-ink dark:text-white">{offline ? t('You’re offline') : t('UNRET can’t be reached')}</h2>
+        <p className="mt-2 text-sm text-ink-soft dark:text-white/70">
+          {offline ? t('Check your Wi-Fi or mobile data. This page loads by itself as soon as you’re back online.') : t('Our server isn’t answering right now. This is on our side; we keep trying and the page loads by itself when it’s back.')}
+        </p>
+        <Button className="mt-5" onClick={retry} loading={busy}><RefreshCw className="h-4 w-4" />{t('Try again')}</Button>
+      </div>
+    </div>
+  );
 }
 
 export function Empty({ icon, title, text, action }: { icon?: React.ReactNode; title: string; text?: string; action?: React.ReactNode }) {
