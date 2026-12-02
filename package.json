@@ -9,5 +9,9 @@
     "db:migrate": "pnpm --filter @unret/api prisma:migrate",
     "db:seed": "pnpm --filter @unret/api seed",
     "test": "pnpm --filter @unret/api test"
+  },
+  "devDependencies": {
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
   }
 }

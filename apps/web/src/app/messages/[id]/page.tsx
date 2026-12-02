@@ -38,7 +38,7 @@ function Thread() {
   useEffect(() => setCanVoice(canRecordVoice()), []);
   const [typing, setTyping] = useState(false);
   const [older, setOlder] = useState(false);
-  const typingTimer = useRef<ReturnType<typeof setTimeout>>();
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastTypingSent = useRef(0);
   const keepBottom = useRef(true);
   const [text, setText] = useState('');

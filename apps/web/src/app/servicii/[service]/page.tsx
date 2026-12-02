@@ -4,11 +4,11 @@ import { SeoLandingView } from '@/components/seo-landing';
 import { SeoLanding, SITE_URL, seoFetch } from '@/lib/seo';
 
 export const revalidate = 3600;
-type P = { params: { service: string } };
-const load = (p: P['params']) => seoFetch<SeoLanding>(`/seo/landing?service=${encodeURIComponent(p.service)}`);
+type P = { params: Promise<{ service: string }> };
+const load = (p: Awaited<P['params']>) => seoFetch<SeoLanding>(`/seo/landing?service=${encodeURIComponent(p.service)}`);
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
-  const d = await load(params);
+  const d = await load(await params);
   if (!d) return { title: 'Pagină negăsită', robots: { index: false } };
   const title = `${d.service.title} — găsește ${d.service.plural} verificați în orașul tău`;
   const description = `${d.service.title} în toată România: ${d.stats.professionals} ${d.service.plural} cu recenzii verificate. Alege orașul, postează cererea gratuit și compari oferte.`;
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 export default async function Page({ params }: P) {
-  const d = await load(params);
+  const d = await load(await params);
   if (!d) notFound();
   return <SeoLandingView d={d} />;
 }
