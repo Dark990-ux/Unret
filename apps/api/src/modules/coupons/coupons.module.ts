@@ -32,16 +32,35 @@ class CouponUpdateDto {
 /**
  * Coupons for customers paying through UNRET. UNRET pays the discount out of its own fee for that payment, so the
  * professional always receives the full agreed price, and a discount is never larger than UNRET's fee.
- * One coupon per job. "BUNVENIT10" (−10%, at most 50 lei, first paid job) is applied by itself to new customers.
+ * One coupon per job, and it covers every payment of that job through UNRET: a deposit and the rest each get
+ * their part (e.g. −10% of each), and "at most" / fixed amounts count for the whole job.
+ * "BUNVENIT10" (−10%, at most 50 lei, first paid job) is applied by itself to new customers.
  */
 @Injectable()
 export class CouponsService {
   constructor(private prisma: PrismaService, private audit: AuditService) {}
 
-  /** The discount for one payment: percent or amount, capped by the coupon's limit, UNRET's fee and the payment. */
-  discount(c: Pick<Coupon, 'percentOff' | 'amountOffMinor' | 'maxDiscountMinor'>, chargeMinor: number, feeMinor: number) {
-    const raw = c.percentOff ? Math.round((chargeMinor * c.percentOff) / 100) : c.amountOffMinor ?? 0;
-    return Math.max(0, Math.min(raw, c.maxDiscountMinor ?? Infinity, feeMinor, chargeMinor));
+  /**
+   * The discount for one payment: percent or amount, capped by the coupon's limit, UNRET's fee and the payment.
+   * `givenMinor` is what earlier payments of the same job already received: the coupon's fixed amount and its
+   * "at most" limit are for the whole job, not for each payment.
+   */
+  discount(c: Pick<Coupon, 'percentOff' | 'amountOffMinor' | 'maxDiscountMinor'>, chargeMinor: number, feeMinor: number, givenMinor = 0) {
+    const raw = c.percentOff ? Math.round((chargeMinor * c.percentOff) / 100) : (c.amountOffMinor ?? 0) - givenMinor;
+    const cap = (c.maxDiscountMinor ?? Infinity) - givenMinor;
+    return Math.max(0, Math.min(raw, cap, feeMinor, chargeMinor));
+  }
+
+  /** Discounts already given on a job (successful payments), and the coupon they came from. */
+  private async given(jobId: string) {
+    const rows = await this.prisma.couponRedemption.findMany({ where: { jobId, status: 'USED' }, include: { coupon: true }, orderBy: { createdAt: 'asc' } });
+    return { coupon: rows[0]?.coupon ?? null, minor: rows.reduce((s, r) => s + r.discountMinor, 0) };
+  }
+
+  /** Jobs other than this one that used the coupon (a job's deposit and rest count once). */
+  private async jobsUsing(where: Prisma.CouponRedemptionWhereInput, jobId: string) {
+    const rows = await this.prisma.couponRedemption.findMany({ where: { ...where, jobId: { not: jobId } }, distinct: ['jobId'], select: { jobId: true } });
+    return rows.length;
   }
 
   /** Why a coupon cannot be used for this job (null = it can). */
@@ -52,10 +71,10 @@ export class CouponsService {
     if (c.currency !== currency) return 'This code is not valid for this payment';
     if (c.minAmountMinor && chargeMinor < c.minAmountMinor) return 'The payment is too small for this code';
     if (c.maxRedemptions) {
-      const used = await this.prisma.couponRedemption.count({ where: { couponId: c.id, status: { in: ['USED', 'RESERVED'] }, jobId: { not: jobId } } });
+      const used = await this.jobsUsing({ couponId: c.id, status: { in: ['USED', 'RESERVED'] } }, jobId);
       if (used >= c.maxRedemptions) return 'This code has been used up';
     }
-    const mine = await this.prisma.couponRedemption.count({ where: { couponId: c.id, userId, status: 'USED', jobId: { not: jobId } } });
+    const mine = await this.jobsUsing({ couponId: c.id, userId, status: 'USED' }, jobId);
     if (mine >= c.perUserLimit) return 'You already used this code';
     if (c.firstJobOnly) {
       const before = await this.prisma.job.count({ where: { customerId: userId, id: { not: jobId }, OR: [{ status: 'COMPLETED' }, { payments: { some: { status: { in: [...SETTLED] } } } }] } });
@@ -70,15 +89,20 @@ export class CouponsService {
     return null;
   }
 
-  /** The coupon for a job's next payment through UNRET: the one the customer entered, else an automatic one. */
+  /**
+   * The coupon for a job's next payment through UNRET. Once a payment of the job used a coupon, the same coupon
+   * continues for the job's other payments (what was promised stays valid). Otherwise: the code the customer
+   * entered, else an automatic one.
+   */
   async pick(userId: string, jobId: string, chargeMinor: number, feeMinor: number, currency: string) {
-    const used = await this.prisma.couponRedemption.findFirst({ where: { jobId, status: 'USED' } });
-    if (used) return null; // one discount per job
+    const given = await this.given(jobId);
     const reserved = await this.prisma.couponRedemption.findFirst({ where: { jobId, status: 'RESERVED' }, include: { coupon: true }, orderBy: { createdAt: 'desc' } });
-    const coupon = reserved?.coupon && !(await this.problem(reserved.coupon, userId, jobId, chargeMinor, currency)) ? reserved.coupon : await this.autoCoupon(userId, jobId, chargeMinor, currency);
+    let coupon: Coupon | null;
+    if (given.coupon) coupon = given.coupon.currency === currency ? given.coupon : null;
+    else coupon = reserved?.coupon && !(await this.problem(reserved.coupon, userId, jobId, chargeMinor, currency)) ? reserved.coupon : await this.autoCoupon(userId, jobId, chargeMinor, currency);
     if (!coupon) return null;
-    const discountMinor = this.discount(coupon, chargeMinor, feeMinor);
-    return discountMinor > 0 ? { coupon, discountMinor, redemptionId: reserved?.couponId === coupon.id ? reserved.id : null } : null;
+    const discountMinor = this.discount(coupon, chargeMinor, feeMinor, given.minor);
+    return discountMinor > 0 ? { coupon, discountMinor, givenMinor: given.minor, redemptionId: reserved?.couponId === coupon.id ? reserved.id : null } : null;
   }
 
   /** Called when a discounted payment page is created. */
@@ -100,15 +124,25 @@ export class CouponsService {
 
   // ── Customer ──
 
-  /** What the job page shows: the coupon that will apply to the next payment through UNRET, and its discount. */
-  async forJob(userId: string, job: { id: string; currency: string }, chargeMinor: number, feeBps: number) {
-    if (chargeMinor <= 0) {
-      const used = await this.prisma.couponRedemption.findFirst({ where: { jobId: job.id, status: 'USED' }, include: { coupon: { select: { code: true, title: true } } } });
-      return used ? { code: used.coupon.code, title: used.coupon.title, discountMinor: used.discountMinor, used: true, auto: false } : null;
-    }
-    const fee = Math.round((chargeMinor * feeBps) / 10000);
-    const p = await this.pick(userId, job.id, chargeMinor, fee, job.currency);
-    return p ? { code: p.coupon.code, title: p.coupon.title, discountMinor: p.discountMinor, used: false, auto: !p.redemptionId } : null;
+  /**
+   * What the job page shows about the discount:
+   * - usedMinor: already taken off earlier payments of this job;
+   * - discountMinor: what comes off if the customer pays everything that is left now;
+   * - depositDiscountMinor: what comes off if they pay only the deposit (`depositMinor` > 0);
+   * - used: the job's discount was given in full (nothing more comes off).
+   */
+  async forJob(userId: string, job: { id: string; currency: string }, chargeMinor: number, feeBps: number, depositMinor = 0) {
+    const given = await this.given(job.id);
+    const fee = (amount: number) => Math.round((amount * feeBps) / 10000);
+    const next = chargeMinor > 0 ? await this.pick(userId, job.id, chargeMinor, fee(chargeMinor), job.currency) : null;
+    const coupon = next?.coupon ?? given.coupon;
+    if (!coupon) return null;
+    const depositDiscountMinor = next && depositMinor > 0 && depositMinor < chargeMinor ? this.discount(coupon, depositMinor, fee(depositMinor), given.minor) : 0;
+    return {
+      code: coupon.code, title: coupon.title,
+      discountMinor: next?.discountMinor ?? 0, depositDiscountMinor, usedMinor: given.minor,
+      used: given.minor > 0 && !next, auto: !!next && !given.coupon && !next.redemptionId,
+    };
   }
 
   async apply(user: AuthUser, jobId: string, raw: string, chargeMinor: number, feeBps: number, currency: string) {

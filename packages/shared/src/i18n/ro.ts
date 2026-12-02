@@ -1989,4 +1989,6 @@ export const ro: Record<string, string> = {
   "Back online": "Ești din nou online",
   "You’re offline. Changes you make now won’t be saved.": "Nu ești conectat la internet. Modificările făcute acum nu se salvează.",
   "UNRET can’t be reached right now. We’re trying again.": "UNRET nu poate fi accesat acum. Încercăm din nou.",
+  "Deposit paid and sent to {name}. {amount} is left to pay.": "Avans plătit și trimis lui {name}. Mai sunt de plată {amount}.",
+  "The deposit was sent to you. The customer pays the rest through UNRET.": "Avansul ți-a fost trimis. Clientul plătește restul prin UNRET.",
 };

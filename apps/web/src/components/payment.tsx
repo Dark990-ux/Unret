@@ -134,14 +134,24 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingId]);
 
+  // Coupon (paid by UNRET out of its fee): only for payments through UNRET. It covers every payment of the job.
+  const coupon = isCustomer ? job.coupon as { code: string; title: string; discountMinor: number; depositDiscountMinor?: number; usedMinor?: number; used: boolean; auto: boolean } | null : null;
+  const platform = job.paymentMethod === 'PLATFORM';
+  const discount = coupon && platform ? coupon.discountMinor : 0;
+  const depositDiscount = coupon && platform ? coupon.depositDiscountMinor ?? 0 : 0;
+  const usedDiscount = coupon?.usedMinor ?? 0;
+  const started = ['IN_PROGRESS', 'COMPLETED'].includes(job.status);
+
   let text: string;
   if (job.paymentMethod === 'PLATFORM') {
     if (state === 'held') text = isCustomer ? t('Paid. UNRET holds the money and sends it to {name} when the job is done.', { name: pro }) : t('The customer paid. You receive {amount} when the job is completed.', { amount: m(heldPayout) });
     else if (state === 'paid_out') text = t('Sent to the professional on {date}.', { date: dateTime(lastPayout, intl) });
     else if (state === 'refunded') text = t('The payment was refunded to the customer.');
-    else if (state === 'deposit_paid') text = isCustomer ? t('Deposit paid. UNRET releases it to {name} when the work starts. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor) }) : t('The customer paid the deposit. You receive it when you start the work; the rest is paid later.');
+    else if (state === 'deposit_paid') text = isCustomer
+      ? (started ? t('Deposit paid and sent to {name}. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor - discount) }) : t('Deposit paid. UNRET releases it to {name} when the work starts. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor - discount) }))
+      : (started ? t('The deposit was sent to you. The customer pays the rest through UNRET.') : t('The customer paid the deposit. You receive it when you start the work; the rest is paid later.'));
     else if (depositDue) text = isCustomer ? t('{name} asks for a {amount} deposit before starting. Pay the deposit now and the rest later, or everything at once.', { name: pro, amount: m(s.depositMinor) }) : t('The customer pays a {amount} deposit through UNRET. You receive it when you start the work.', { amount: m(s.depositMinor) });
-    else text = isCustomer ? t('Pay {amount} by card in the app. UNRET keeps it safe until the job is done.', { amount: m(s.remainingMinor - (job.coupon && !job.coupon.used ? job.coupon.discountMinor : 0)) }) : t('The customer will pay {amount} through UNRET. You are paid when the job is completed.', { amount: m(s.remainingMinor) });
+    else text = isCustomer ? t('Pay {amount} by card in the app. UNRET keeps it safe until the job is done.', { amount: m(s.remainingMinor - discount) }) : t('The customer will pay {amount} through UNRET. You are paid when the job is completed.', { amount: m(s.remainingMinor) });
   } else if (state === 'paid') text = t('{name} confirmed receiving the payment.', { name: pro });
   else if (state === 'awaiting_confirmation') text = isCustomer ? t('You said you paid. Waiting for {name} to confirm receiving it.', { name: pro }) : t('The customer says they paid {amount}. Confirm once you receive it.', { amount: m(awaitingPay?.grossMinor ?? s.remainingMinor) });
   else if (state === 'deposit_paid') text = s.depositPaid ? t('Deposit paid. {amount} is left to pay.', { amount: m(s.remainingMinor) }) : t('{amount} is left to pay.', { amount: m(s.remainingMinor) });
@@ -151,14 +161,11 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
 
   const rows: [string, string, boolean?][] = [[t('Total'), m(s.totalMinor)]];
   if (deposit) rows.push([t('Deposit'), m(s.depositMinor) + (s.depositPaid ? ' ✓' : '')]);
-  if (s.paidMinor > 0) rows.push([t('Paid'), m(s.paidMinor)]);
+  // The customer sees what they actually paid; the discount UNRET covered is its own line.
+  if (s.paidMinor > 0) rows.push([t('Paid'), m(s.paidMinor - usedDiscount)]);
+  if (usedDiscount > 0) rows.push([`🎁 ${t('Discount')} (${coupon!.code})`, `−${m(usedDiscount)} ✓`]);
   if (s.paidMinor > 0 && s.remainingMinor > 0) rows.push([t('Left to pay'), m(s.remainingMinor), true]);
-  // Coupon (paid by UNRET out of its fee): only for payments through UNRET.
-  const coupon = isCustomer ? job.coupon as { code: string; title: string; discountMinor: number; used: boolean; auto: boolean } | null : null;
-  const platform = job.paymentMethod === 'PLATFORM';
-  const discount = coupon && !coupon.used && platform ? coupon.discountMinor : 0;
-  if (coupon?.used) rows.push([`🎁 ${t('Discount')} (${coupon.code})`, `−${m(coupon.discountMinor)} ✓`]);
-  else if (discount) rows.push([`🎁 ${coupon!.title}`, `−${m(discount)}`]);
+  if (discount) rows.push([`🎁 ${coupon!.title}`, `−${m(discount)}`]);
 
   return (
     <div className="space-y-4">
@@ -170,7 +177,7 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
         {rows.map(([k, v, strong]) => (<Fragment key={k}><dt className="text-ink-muted">{k}</dt><dd className={cx('text-right tabular-nums', strong ? 'font-bold text-ink dark:text-white' : 'text-ink dark:text-white')}>{v}</dd></Fragment>))}
       </dl>
       {deposit && job.depositNote && <p className="text-xs text-ink-muted">💰 {t('Deposit for')}: {job.depositNote}</p>}
-      {isCustomer && s.remainingMinor > 0 && !coupon?.used && (platform ? can('pay_online') : can('change_payment_method')) && (
+      {isCustomer && s.remainingMinor > 0 && !usedDiscount && (platform ? can('pay_online') : can('change_payment_method')) && (
         <CouponField jobId={job.id} coupon={coupon} platform={platform} onUpdated={onUpdated} />
       )}
       <p className="text-sm text-ink-soft dark:text-white/70">{text}</p>
@@ -200,7 +207,7 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
             {depositDue && !awaitingPay && <span className="w-full text-xs text-ink-muted">{t('Enter the deposit ({amount}) or the full price, whatever you received.', { amount: m(s.depositMinor) })}</span>}
           </>
         )}
-        {!checkout && can('pay_deposit') && <Button loading={busy} className="!bg-accent-500 !text-accent-ink hover:!bg-accent-400" onClick={() => pay('deposit')}>{t('Pay deposit {amount}', { amount: m(s.depositMinor) })}</Button>}
+        {!checkout && can('pay_deposit') && <Button loading={busy} className="!bg-accent-500 !text-accent-ink hover:!bg-accent-400" onClick={() => pay('deposit')}>{t('Pay deposit {amount}', { amount: m(s.depositMinor - depositDiscount) })}</Button>}
         {!checkout && can('pay_online') && <Button loading={busy} variant={can('pay_deposit') ? 'outline' : undefined} className={can('pay_deposit') ? '' : '!bg-accent-500 !text-accent-ink hover:!bg-accent-400'} onClick={() => pay()}>{s.paidMinor > 0 ? t('Pay the rest {amount}', { amount: m(s.remainingMinor - discount) }) : t('Pay {amount} now', { amount: m(s.remainingMinor - discount) })}</Button>}
         {can('change_payment_method') && !changing && <Button variant="ghost" onClick={() => setChanging(true)}>{t('Change payment method')}</Button>}
       </div>

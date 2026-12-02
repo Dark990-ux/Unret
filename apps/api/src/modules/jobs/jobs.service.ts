@@ -250,7 +250,7 @@ export class JobsService {
       customerRating: undefined,
       customerRated: !!j.customerRating,
       canRateCustomer: role === 'professional' && canRateCustomer(j),
-      coupon: role === 'customer' && summary.remainingMinor >= 0 ? await this.coupons.forJob(user.id, { id: j.id, currency: j.currency }, ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].includes(j.status) ? summary.remainingMinor : 0, (await this.prisma.user.findUniqueOrThrow({ where: { id: j.customerId }, select: { country: { select: { platformFeeBps: true } } } })).country.platformFeeBps) : null,
+      coupon: role === 'customer' && summary.remainingMinor >= 0 ? await this.coupons.forJob(user.id, { id: j.id, currency: j.currency }, ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].includes(j.status) ? summary.remainingMinor : 0, (await this.prisma.user.findUniqueOrThrow({ where: { id: j.customerId }, select: { country: { select: { platformFeeBps: true } } } })).country.platformFeeBps, summary.paidMinor === 0 ? summary.depositMinor : 0) : null,
       allowedActions: this.allowedActions({ ...j, summary }, role, user.id),
     };
   }
