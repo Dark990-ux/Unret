@@ -14,6 +14,7 @@ import { majorToMinor } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useApi } from '@/lib/hooks';
 import { PhoneGate } from '@/components/phone-verify';
+import { ContactHint } from '@/components/contact-notice';
 import { AvailabilityPicker, When, whenBody, whenOk } from '@/components/availability-picker';
 
 function NewRequest() {
@@ -125,6 +126,7 @@ function NewRequest() {
           <Field label={t('Title')} hint={t('e.g. “Install 5 new sockets in the living room”')} required><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} minLength={5} maxLength={140} required /></Field>
           <Field label={t('Description')} hint={t('Describe the job: what, how much, any details that help professionals quote accurately.')} required>
             <Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} minLength={20} maxLength={5000} required />
+            <ContactHint text={`${f.title} ${f.description}`} />
           </Field>
           <div>
             <span className="mb-1.5 block text-sm font-medium text-ink dark:text-white">{t('Photos or documents')}</span>

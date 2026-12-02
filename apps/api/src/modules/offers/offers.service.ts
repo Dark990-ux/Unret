@@ -9,6 +9,7 @@ import { StorageService } from '../files/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { PhoneService } from '../phone/phone.module';
+import { ContactsService } from '../contacts/contacts.module';
 import { AcceptOfferDto, CreateOfferDto, OfferTermsDto, ReviseOfferDto } from './offers.dto';
 
 const DEFAULT_OFFER_DAYS = 7;
@@ -24,6 +25,7 @@ export class OffersService {
     private storage: StorageService,
     private audit: AuditService,
     private phone: PhoneService,
+    private contacts: ContactsService,
   ) {}
 
   private validateTerms(t: OfferTermsDto) {
@@ -54,6 +56,7 @@ export class OffersService {
   async create(user: AuthUser, dto: CreateOfferDto) {
     const pid = user.professionalId!;
     await this.phone.assertConfirmed(user.id);
+    dto = (await this.contacts.cleanFields(dto, ['description', 'message', 'materialsNote', 'additionalExpenses', 'depositNote'], user.id, 'offer')).value;
     this.validateTerms(dto);
     const req = await this.prisma.serviceRequest.findUnique({ where: { id: dto.requestId } });
     if (!req) throw new NotFoundException('Request not found');
@@ -92,6 +95,7 @@ export class OffersService {
 
   /** Appends a new immutable revision. Original quotation and history are preserved. */
   async revise(user: AuthUser, offerId: string, dto: ReviseOfferDto) {
+    dto = (await this.contacts.cleanFields(dto, ['description', 'message', 'materialsNote', 'additionalExpenses', 'depositNote'], user.id, 'offer')).value;
     this.validateTerms(dto);
     const offer = await this.ownedByPro(user, offerId);
     if (!['PENDING', 'MODIFICATION_REQUESTED'].includes(offer.status)) throw new BadRequestException('This offer can no longer be revised');

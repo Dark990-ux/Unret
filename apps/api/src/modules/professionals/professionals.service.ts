@@ -10,6 +10,7 @@ import { AvailabilityService } from '../availability/availability.service';
 import { CategoriesService } from '../categories/categories.service';
 import { StorageService } from '../files/storage.service';
 import { phoneMissing } from '../phone/phone-rules';
+import { ContactsService } from '../contacts/contacts.module';
 import { OnboardDto, PortfolioDto, SearchQuery, ServiceItemDto, UpdateProfileDto } from './professionals.dto';
 
 export interface Badges {
@@ -33,6 +34,7 @@ export class ProfessionalsService {
     private storage: StorageService,
     private audit: AuditService,
     private plans: PlansService,
+    private contacts: ContactsService,
   ) {}
 
   // ───────── Onboarding & editing ─────────
@@ -80,6 +82,9 @@ export class ProfessionalsService {
   }
 
   async update(pid: string, dto: UpdateProfileDto) {
+    // The public profile is seen before any job: contact details go through UNRET.
+    const owner = (await this.prisma.professionalProfile.findUniqueOrThrow({ where: { id: pid }, select: { userId: true } })).userId;
+    dto = (await this.contacts.cleanFields(dto, ['headline', 'biography', 'businessName'] as any, owner, 'profile')).value;
     await this.prisma.professionalProfile.update({ where: { id: pid }, data: dto });
     await this.recomputeVisibility(pid);
     return this.getMine(pid);
@@ -102,6 +107,7 @@ export class ProfessionalsService {
         }
       }
     }
+    for (const s of items) s.description = (await this.contacts.clean(s.description, pro.userId, 'profile.service')).text || s.description;
     const primaryIdx = Math.max(items.findIndex((s) => s.isPrimary), 0);
     await this.prisma.$transaction([
       this.prisma.professionalService.deleteMany({ where: { professionalId: pid, categoryId: { notIn: [...ids] } } }),

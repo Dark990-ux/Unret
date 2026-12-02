@@ -4,6 +4,7 @@ import { AuthUser } from '../../common/decorators';
 import { PrismaService } from '../../common/prisma.service';
 import { StorageService } from '../files/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ContactsService } from '../contacts/contacts.module';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 
 type Tx = Prisma.TransactionClient | PrismaService;
@@ -16,6 +17,7 @@ export class ConversationsService {
     private storage: StorageService,
     private realtime: RealtimeGateway,
     private notifications: NotificationsService,
+    private contacts: ContactsService,
   ) {}
 
   /** One conversation per (request, customer, professional); request-less threads are also unique per pair. */
@@ -124,6 +126,8 @@ export class ConversationsService {
       hasMore,
       /** Messages I sent up to this moment have been seen by the other person. */
       otherLastReadAt: isCustomer ? full.professionalLastReadAt : full.customerLastReadAt,
+      /** Contact details can be shared freely (they have a job together); otherwise they are hidden. */
+      contactsOpen: await this.contacts.connected(full.customerId, full.professionalId),
       messages: items.reverse().map((m) => ({ ...m, attachmentUrl: this.storage.signedUrl(m.attachmentKey), mine: m.senderId === user.id })),
     };
   }
@@ -138,9 +142,14 @@ export class ConversationsService {
       attachmentName = attachmentKey.split('/').pop();
       attachmentMime = /\.pdf$/i.test(attachmentKey) ? 'application/pdf' : 'image';
     }
+    // Before an accepted job together, contact details in the message are hidden.
+    const conv = await this.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { customerId: true, professionalId: true } });
+    let text = body?.trim() ?? '';
+    let contactHidden = false;
+    if (text && !(await this.contacts.connected(conv.customerId, conv.professionalId))) ({ text, hidden: contactHidden } = await this.contacts.clean(text, user.id, 'message'));
     const now = new Date();
     const msg = await this.prisma.message.create({
-      data: { conversationId, senderId: user.id, body: body?.trim() ?? '', attachmentKey, attachmentName, attachmentMime },
+      data: { conversationId, senderId: user.id, body: text, attachmentKey, attachmentName, attachmentMime },
       include: { sender: { select: { id: true, name: true } } },
     });
     await this.prisma.conversation.update({
@@ -158,7 +167,7 @@ export class ConversationsService {
       data: { conversationId, url: `/messages/${conversationId}` },
       collapse: { key: `conversation:${conversationId}`, title: (n) => `${n} new messages from ${msg.sender?.name ?? 'UNRET'}` },
     });
-    return payload;
+    return { ...payload, contactHidden };
   }
 
   /** System messages record offer/job events inside the relevant conversation. */

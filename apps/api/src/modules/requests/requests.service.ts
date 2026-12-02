@@ -12,6 +12,7 @@ import { MatchingService } from '../matching/matching.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PhoneService } from '../phone/phone.module';
 import { CustomerRatingsService } from '../customer-ratings/customer-ratings.module';
+import { ContactsService } from '../contacts/contacts.module';
 import { CreateRequestDto, InboxQuery, ListRequestsQuery, UpdateRequestDto } from './requests.dto';
 
 const REQUEST_TTL_DAYS = 14;
@@ -53,6 +54,7 @@ export class RequestsService {
     private audit: AuditService,
     private phone: PhoneService,
     private customerRatings: CustomerRatingsService,
+    private contacts: ContactsService,
   ) {}
 
   async create(user: AuthUser, dto: CreateRequestDto) {
@@ -67,9 +69,12 @@ export class RequestsService {
       if (preferredDate) await this.assertPeriodBookable(professionalId, preferredDate, preferredDateTo ?? preferredDate);
     }
 
+    // Contact details go through UNRET: hidden in what professionals read before an offer is accepted.
+    const clean = await this.contacts.cleanFields(rest as { title: string; description: string }, ['title', 'description'], user.id, 'request');
     const req = await this.prisma.serviceRequest.create({
       data: {
         ...rest,
+        ...clean.value,
         preferredDate: preferredDate ? new Date(preferredDate) : null,
         preferredDateTo: preferredDateTo ? new Date(preferredDateTo) : null,
         targetProfessionalId: professionalId ?? null,
@@ -91,12 +96,15 @@ export class RequestsService {
 
   async update(user: AuthUser, id: string, dto: UpdateRequestDto) {
     const req = await this.own(user, id);
+    const cleaned = (await this.contacts.cleanFields({ title: dto.title, description: dto.description }, ['title', 'description'], user.id, 'request')).value;
+    if (cleaned.title === undefined) delete (cleaned as any).title;
+    if (cleaned.description === undefined) delete (cleaned as any).description;
     if (req.status !== 'DRAFT') throw new BadRequestException('Only drafts can be edited. Use messages to clarify published requests.');
     if (dto.categoryId) await this.categories.getForCountry(dto.categoryId, req.countryCode);
     await this.prisma.serviceRequest.update({
       where: { id },
       data: (() => {
-        const d = { ...dto, ...(dto.availabilityMode ? availabilityFields(dto) : {}) };
+        const d = { ...dto, ...(dto.availabilityMode ? availabilityFields(dto) : {}), ...cleaned };
         return { ...d, preferredDate: d.preferredDate ? new Date(d.preferredDate) : d.availabilityMode ? null : undefined, preferredDateTo: d.preferredDateTo ? new Date(d.preferredDateTo) : d.availabilityMode ? null : undefined };
       })(),
     });

@@ -32,6 +32,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { ReferralsModule } from './modules/referrals/referrals.module';
 import { PhoneModule } from './modules/phone/phone.module';
 import { CustomerRatingsModule } from './modules/customer-ratings/customer-ratings.module';
+import { ContactsModule } from './modules/contacts/contacts.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
@@ -86,6 +87,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     ReferralsModule,
     PhoneModule,
     CustomerRatingsModule,
+    ContactsModule,
     JobsModule,
     PaymentsModule,
     ReviewsModule,

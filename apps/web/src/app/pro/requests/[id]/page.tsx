@@ -13,6 +13,7 @@ import { useT } from '@/lib/i18n';
 import { OfferTemplate, SaveAsTemplate, TemplateChips, fieldsFromTemplate } from '@/components/offer-templates';
 import { PhoneGate } from '@/components/phone-verify';
 import { CustomerSummary } from '@/components/customer-rating';
+import { ContactHint } from '@/components/contact-notice';
 import { describeAvailability } from '@/lib/availability';
 
 export default function Page() {
@@ -170,6 +171,7 @@ function OfferForm({ requestId, categoryId, currency, existing, onDone, onCancel
         </div>
         <Field label={t('Offer valid until')}><Input type="date" min={new Date().toISOString().slice(0, 10)} value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></Field>
         {!existing && <Field label={t('Message to the customer')}><Textarea value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} className="min-h-[70px]" /></Field>}
+        <ContactHint text={[f.description, f.message, f.materialsNote, f.additionalExpenses].join(' ')} />
         {err && <Alert>{err}</Alert>}
         <div className="flex gap-2">
           <Button type="submit" loading={busy} className="flex-1">{existing ? t('Send revised offer') : t('Send offer')}</Button>

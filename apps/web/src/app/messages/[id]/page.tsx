@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 import { emitRealtime, useRealtime } from '@/lib/realtime';
+import { ChatContactNotice } from '@/components/contact-notice';
 import { ConversationList } from '@/components/conversations';
 
 export default function Page() {
@@ -22,7 +23,7 @@ function Thread() {
   const { id } = useParams<{ id: string }>();
   const { t, intl } = useT();
   const { me } = useAuth();
-  const { data, loading, setData } = useApi<{ conversation: any; messages: any[]; hasMore?: boolean; otherLastReadAt?: string | null }>(`/conversations/${id}/messages`);
+  const { data, loading, setData } = useApi<{ conversation: any; messages: any[]; hasMore?: boolean; otherLastReadAt?: string | null; contactsOpen?: boolean }>(`/conversations/${id}/messages`);
   const [typing, setTyping] = useState(false);
   const [older, setOlder] = useState(false);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -31,6 +32,7 @@ function Thread() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [justHidden, setJustHidden] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -69,6 +71,7 @@ function Thread() {
     try {
       const m = await api(`/conversations/${id}/messages`, { body: { body: text, attachmentKey } });
       setText('');
+      setJustHidden(!!m.contactHidden);
       lastTypingSent.current = 0;
       emitRealtime('typing', { conversationId: id, typing: false });
       setData((d) => (d && !d.messages.some((x) => x.id === m.id) ? { ...d, messages: [...d.messages, { ...m, mine: true }] } : d));
@@ -149,6 +152,7 @@ function Thread() {
                 <div ref={bottom} />
               </div>
               {err && <div className="px-4"><Alert>{err}</Alert></div>}
+              <ChatContactNotice typed={text} open={!!data.contactsOpen} messages={data.messages} justHidden={justHidden} />
               <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-end gap-2 border-t border-surface-line p-3 dark:border-white/10">
                 <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg p-2 text-ink-muted hover:bg-surface-sunk dark:hover:bg-white/5" aria-label={t('Attach file')}><Paperclip className="h-5 w-5" /></button>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={onFile} />

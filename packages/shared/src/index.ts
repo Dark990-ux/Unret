@@ -8,3 +8,4 @@ export * from './iban';
 export * from './admin';
 export * from './company';
 export * from './offers';
+export * from './contact';

@@ -9,6 +9,7 @@ import { absUrl, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { CONTACT_PLACEHOLDER, hasContacts } from '@unret/shared';
 import { emitRealtime, signal, useRealtime } from '@/lib/realtime';
 
 export default function Thread() {
@@ -16,7 +17,8 @@ export default function Thread() {
   const { t, intl } = useT();
   const th = useTheme();
   const { me } = useAuth();
-  const { data, loading, setData } = useApi<{ conversation: any; messages: any[]; hasMore?: boolean; otherLastReadAt?: string | null }>(`/conversations/${id}/messages`);
+  const { data, loading, setData } = useApi<{ conversation: any; messages: any[]; hasMore?: boolean; otherLastReadAt?: string | null; contactsOpen?: boolean }>(`/conversations/${id}/messages`);
+  const [justHidden, setJustHidden] = useState(false);
   const [typing, setTyping] = useState(false);
   const [older, setOlder] = useState(false);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -63,6 +65,7 @@ export default function Thread() {
     try {
       const m = await api(`/conversations/${id}/messages`, { body: { body: text.trim(), attachmentKey } });
       setText('');
+      setJustHidden(!!m.contactHidden);
       lastTypingSent.current = 0;
       emitRealtime('typing', { conversationId: id, typing: false });
       setData((d) => (d && !d.messages.some((x) => x.id === m.id) ? { ...d, messages: [...d.messages, { ...m, mine: true }] } : d));
@@ -119,6 +122,11 @@ export default function Thread() {
             {m === lastMine && new Date(m.createdAt).getTime() <= seenAt && <Text variant="small" style={{ alignSelf: 'flex-end', fontSize: 11 }}>{t('Seen')}</Text>}
           </View>} />
         {(err || up.error) && <View style={{ paddingHorizontal: 12 }}><Alert>{err ?? up.error}</Alert></View>}
+        {!data.contactsOpen && (justHidden || hasContacts(text) || data.messages.some((x) => x.body?.includes(CONTACT_PLACEHOLDER))) && (
+          <View style={{ marginHorizontal: 12, marginBottom: 6, padding: 8, borderRadius: 10, backgroundColor: th.sunSoft }}>
+            <Text variant="small" style={{ color: th.onSun }}>📵 {t('Contact details appear here once an offer is accepted. Until then, talk on UNRET: your payment, reviews and our support only cover what happens here.')}</Text>
+          </View>
+        )}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 10, borderTopWidth: 1, borderColor: th.line, backgroundColor: th.card }}>
           <Button small variant="ghost" title="📎" loading={up.busy} onPress={async () => { const f = await up.pickImage(); if (f) send(f.key); }} />
           <TextInput value={text} onChangeText={onType} onKeyPress={(e: any) => { if (Platform.OS === 'web' && e.nativeEvent.key === 'Enter' && !e.nativeEvent.shiftKey) { e.preventDefault(); send(); } }} placeholder={t('Write a message…')} placeholderTextColor={th.muted} multiline accessibilityLabel={t('Message')}

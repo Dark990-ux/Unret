@@ -7,6 +7,7 @@ import { requirePro } from '../../common/guards';
 import { PageQuery, pageResult, paginate } from '../../common/pagination';
 import { PrismaService } from '../../common/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ContactsService } from '../contacts/contacts.module';
 import { ProfessionalsService, shortName } from '../professionals/professionals.service';
 
 class CreateReviewDto {
@@ -23,7 +24,7 @@ class RespondDto {
 
 @Injectable()
 export class ReviewsService {
-  constructor(private prisma: PrismaService, private pros: ProfessionalsService, private notifications: NotificationsService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private pros: ProfessionalsService, private notifications: NotificationsService, private audit: AuditService, private contacts: ContactsService) {}
 
   /** Only the customer of a COMPLETED job may leave a (verified-job) review, once. */
   async create(user: AuthUser, dto: CreateReviewDto) {
@@ -34,7 +35,7 @@ export class ReviewsService {
     const review = await this.prisma.review.create({
       data: {
         jobId: job.id, customerId: user.id, professionalId: job.professionalId, isVerifiedJob: true,
-        overall: dto.overall, communication: dto.communication, quality: dto.quality, punctuality: dto.punctuality, text: dto.text?.trim() || null,
+        overall: dto.overall, communication: dto.communication, quality: dto.quality, punctuality: dto.punctuality, text: (await this.contacts.clean(dto.text?.trim(), user.id, 'review')).text || null,
       },
     });
     await this.pros.recomputeReputation(job.professionalId);
@@ -51,7 +52,7 @@ export class ReviewsService {
     const r = await this.prisma.review.findUnique({ where: { id: reviewId } });
     if (!r || r.professionalId !== pid) throw new NotFoundException();
     if (r.professionalResponse) throw new BadRequestException('You already responded to this review');
-    return this.prisma.review.update({ where: { id: reviewId }, data: { professionalResponse: response, respondedAt: new Date() } });
+    return this.prisma.review.update({ where: { id: reviewId }, data: { professionalResponse: (await this.contacts.clean(response, user.id, 'review.response')).text, respondedAt: new Date() } });
   }
 
   async forProfessional(professionalId: string, q: PageQuery) {

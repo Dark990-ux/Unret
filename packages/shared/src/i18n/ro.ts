@@ -1885,4 +1885,6 @@ export const ro: Record<string, string> = {
   "Only the professional can rate the customer": "Doar profesionistul poate evalua clientul",
   "You already rated this customer for this job": "Ai evaluat deja clientul pentru această lucrare",
   "Customers can be rated after a completed job, within 30 days": "Clienții pot fi evaluați după o lucrare finalizată, în cel mult 30 de zile",
+  "Phone numbers, emails and messenger links are hidden until an offer is accepted. Keeping the conversation on UNRET keeps you protected: payments, reviews and support.": "Numerele de telefon, adresele de email și linkurile de mesagerie sunt ascunse până când o ofertă este acceptată. Dacă discuția rămâne pe UNRET, ești protejat: plăți, recenzii și suport.",
+  "Contact details appear here once an offer is accepted. Until then, talk on UNRET: your payment, reviews and our support only cover what happens here.": "Datele de contact apar aici după ce o ofertă este acceptată. Până atunci, discutați pe UNRET: plata, recenziile și suportul nostru acoperă doar ce se întâmplă aici.",
 };

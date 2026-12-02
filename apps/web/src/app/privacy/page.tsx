@@ -16,7 +16,7 @@ export default function Page() {
         { h: 'Ce date prelucrăm', list: [
           'Cont: nume, email și/sau telefon, parola (doar în formă criptată ireversibil), limba, orașul, poza de profil.',
           'Cereri și lucrări: ce descrii, adresa sau zona, datele când ești disponibil, pozele atașate, ofertele, programările, modificările și confirmările.',
-          'Mesaje: conversațiile din platformă, inclusiv fișierele trimise.',
+          'Mesaje: conversațiile din platformă, inclusiv fișierele trimise. Până la acceptarea unei oferte, numerele de telefon, adresele de email și linkurile de mesagerie din mesaje, cereri, oferte și profiluri sunt ascunse automat; nu păstrăm ce a fost ascuns, doar faptul că s-a încercat.',
           'Plăți: suma, metoda, stadiul plății. Datele cardului sunt introduse direct la procesatorul de plăți (Stripe) și nu ajung la noi. Pentru profesioniști: IBAN-ul, păstrat criptat.',
           'Profesioniști: profil public, servicii și prețuri, program, zona de lucru, portofoliu, documentele de verificare (identitate, firmă, calificări), recenziile primite.',
           'Locația profesionistului, doar dacă alege „Sunt pe drum” și acceptă să o trimită: este arătată clientului lucrării până la sosire și se șterge la sosire, la începerea sau anularea lucrării, cel târziu după 3 ore.',
@@ -69,7 +69,7 @@ export default function Page() {
         { h: 'What data we process', list: [
           'Account: name, email and/or phone, password (only as an irreversible hash), language, city, profile photo.',
           'Requests and jobs: what you describe, the address or area, the dates you are available, attached photos, offers, appointments, changes and confirmations.',
-          'Messages: conversations on the platform, including files sent.',
+          'Messages: conversations on the platform, including files sent. Until an offer is accepted, phone numbers, emails and messenger links in messages, requests, offers and profiles are hidden automatically; we do not keep what was hidden, only that it was tried.',
           'Payments: amount, method, payment status. Card details are entered directly with the payment processor (Stripe) and never reach us. For professionals: the IBAN, stored encrypted.',
           'Professionals: public profile, services and prices, working hours, work area, portfolio, verification documents (identity, company, qualifications), reviews received.',
           'The professional\'s location, only if they tap "On my way" and agree to share it: it is shown to that job\'s customer until arrival and deleted on arrival, when the job starts or is cancelled, and after 3 hours at the latest.',

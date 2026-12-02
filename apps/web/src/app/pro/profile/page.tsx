@@ -11,6 +11,7 @@ import { durationLabel, majorToMinor } from '@/lib/format';
 
 const DURATIONS = [30, 60, 90, 120, 150, 180, 240, 300, 360, 480];
 import { useApi } from '@/lib/hooks';
+import { ContactHint } from '@/components/contact-notice';
 import { useT } from '@/lib/i18n';
 
 export default function Page() {
@@ -71,7 +72,7 @@ function ProfileEditor() {
             <Field label={t('Years of experience')}><Input type="number" min={0} max={70} value={f.experienceYears} onChange={(e) => setF({ ...f, experienceYears: e.target.value })} /></Field>
           </div>
           <Field label={t('Headline')} hint={t('One line that tells customers what you do best.')}><Input value={f.headline} maxLength={160} onChange={(e) => setF({ ...f, headline: e.target.value })} /></Field>
-          <Field label={t('Description')} hint={t('Your services, experience, how you work. At least 50 characters.')}><Textarea value={f.biography} onChange={(e) => setF({ ...f, biography: e.target.value })} className="min-h-[160px]" /></Field>
+          <Field label={t('Description')} hint={t('Your services, experience, how you work. At least 50 characters.')}><Textarea value={f.biography} onChange={(e) => setF({ ...f, biography: e.target.value })} className="min-h-[160px]" /><ContactHint text={`${f.headline} ${f.biography}`} /></Field>
           <Field label={t('Languages')} hint={t('Comma separated, e.g. ro, en, hu')}><Input value={f.languages} onChange={(e) => setF({ ...f, languages: e.target.value })} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('Base city')}><CitySelect value={f.city} onChange={(c, lat, lng) => setF({ ...f, city: c, baseLat: lat, baseLng: lng })} /></Field>
