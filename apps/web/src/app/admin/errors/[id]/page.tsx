@@ -52,7 +52,7 @@ function ErrorDetail() {
               <thead><tr className="border-b border-surface-line text-left text-ink-muted dark:border-white/10">{['When', 'Person', 'Device', 'Page / screen', 'Version'].map((h) => <th key={h} className="px-4 py-2 font-medium">{t(h)}</th>)}</tr></thead>
               <tbody>
                 {g.events.map((e: any) => (
-                  <tr key={e.id} className="cursor-pointer border-b border-surface-line align-top last:border-0 hover:bg-surface-sunk/50 dark:border-white/10" onClick={() => setOpen(open === e.id ? null : e.id)}>
+                  <tr key={e.id} className="cursor-pointer border-b border-surface-line align-top last:border-0 hover:bg-surface-sunk/50 dark:border-white/10 dark:hover:bg-white/5" onClick={() => setOpen(open === e.id ? null : e.id)}>
                     <td className="whitespace-nowrap px-4 py-2 text-ink-muted">{dateTime(e.createdAt, intl)}</td>
                     <td className="px-4 py-2">{e.user ? <Link href={`/admin/users/${e.user.id}`} className="text-brand-700 hover:underline" onClick={(x) => x.stopPropagation()}>{e.user.name}</Link> : <span className="text-ink-muted">{t('not signed in')}</span>}</td>
                     <td className="max-w-[220px] truncate px-4 py-2 text-ink-muted" title={e.device ?? ''}>{e.platform ?? '—'}{e.device ? ` · ${e.device}` : ''}{e.status ? ` · ${e.method ?? ''} ${e.status}` : ''}</td>

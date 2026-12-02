@@ -1938,4 +1938,9 @@ export const ro: Record<string, string> = {
   "Unfinished requests": "Cereri nefinalizate",
   "Morning summary of new requests": "Rezumatul de dimineață cu cereri noi",
   "Profile tips": "Sfaturi pentru profil",
+  "Appearance": "Aspect",
+  "Automatic": "Automat",
+  "Light": "Luminos",
+  "Dark": "Întunecat",
+  "Automatic follows your device’s light or dark setting.": "Automat urmează setarea de luminos sau întunecat a dispozitivului.",
 };

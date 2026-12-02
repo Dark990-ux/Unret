@@ -115,7 +115,7 @@ export function AvailabilityCalendar({ professionalId, professionalName, service
         })}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
-        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-brand-600 bg-brand-50" />{t('Available')}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-brand-600 bg-brand-50 dark:bg-brand-900/40" />{t('Available')}</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-accent-600 bg-accent-100" />{t('Partly booked')}</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-surface-line" />{t('Unavailable')}</span>
       </div>

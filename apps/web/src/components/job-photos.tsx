@@ -37,7 +37,7 @@ export function JobPhotosCard({ job, onUpdated }: { job: any; onUpdated: (j: any
         <div className="grid grid-cols-3 gap-2">
           {list.map((p) => (
             <div key={p.id} className="group relative">
-              <button type="button" onClick={() => setView(p)} className="block w-full overflow-hidden rounded-lg bg-surface-sunk">
+              <button type="button" onClick={() => setView(p)} className="block w-full overflow-hidden rounded-lg bg-surface-sunk dark:bg-white/5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.url} alt={phase === 'before' ? t('Before') : t('After')} className="aspect-square w-full object-cover" loading="lazy" />
               </button>

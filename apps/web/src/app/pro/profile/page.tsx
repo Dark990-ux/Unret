@@ -138,7 +138,7 @@ function ProfileEditor() {
           {!p.portfolio.length ? <p className="text-sm text-ink-muted">{t('Show photos of your best work.')}</p> : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {p.portfolio.map((i: any) => (
-                <figure key={i.id} className="group relative overflow-hidden rounded-xl bg-surface-sunk">
+                <figure key={i.id} className="group relative overflow-hidden rounded-xl bg-surface-sunk dark:bg-white/5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={i.url} alt={i.title} className="aspect-square w-full object-cover" />
                   <figcaption className="truncate px-2 py-1 text-xs">{i.title}</figcaption>

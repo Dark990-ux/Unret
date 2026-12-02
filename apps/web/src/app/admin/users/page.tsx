@@ -31,7 +31,7 @@ function Users() {
             <thead className="text-left text-ink-muted"><tr className="border-b border-surface-line dark:border-white/10"><th className="p-3 font-medium">{t('Name')}</th><th className="p-3 font-medium">{t('Contact')}</th><th className="p-3 font-medium">{t('Roles')}</th><th className="p-3 font-medium">{t('Activity')}</th><th className="p-3 font-medium">{t('Joined')}</th><th className="p-3 font-medium">{t('Status')}</th></tr></thead>
             <tbody>
               {data?.items.map((u) => (
-                <tr key={u.id} className="border-b border-surface-line last:border-0 hover:bg-surface-sunk/50 dark:border-white/10">
+                <tr key={u.id} className="border-b border-surface-line last:border-0 hover:bg-surface-sunk/50 dark:border-white/10 dark:hover:bg-white/5">
                   <td className="p-3"><Link href={`/admin/users/${u.id}`} className="font-medium text-brand-700 hover:underline">{u.name}</Link></td>
                   <td className="p-3 text-ink-soft">{u.email ?? u.phone}</td>
                   <td className="p-3"><div className="flex flex-wrap gap-1">{u.role === 'ADMIN' && <Badge tone="red">Admin</Badge>}<Badge>{t('Customer')}</Badge>{u.professional && <Badge tone="blue">{t('Professional')}</Badge>}</div></td>

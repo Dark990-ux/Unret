@@ -135,7 +135,7 @@ export default function ProfilePage() {
               <h2 className="mb-3 font-semibold text-ink dark:text-white">{t('Portfolio')}</h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {p.portfolio.map((i) => (
-                  <figure key={i.id} className="overflow-hidden rounded-xl bg-surface-sunk">
+                  <figure key={i.id} className="overflow-hidden rounded-xl bg-surface-sunk dark:bg-white/5">
                     {i.beforeUrl ? <BeforeAfter after={i.url} before={i.beforeUrl} title={i.title} /> : (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={i.url} alt={i.title} className="aspect-square w-full object-cover" loading="lazy" />

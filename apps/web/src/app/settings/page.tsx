@@ -14,6 +14,7 @@ import { AvailabilityAlertsCard } from '@/components/alerts-card';
 import { AddressBookCard } from '@/components/addresses';
 import { DesktopNotificationsToggle } from '@/components/notify';
 import { PhoneGate } from '@/components/phone-verify';
+import { ThemeSwitch } from '@/components/theme';
 import { EmailNotificationsSwitch } from '@/components/email-settings';
 
 export default function Page() {
@@ -79,6 +80,11 @@ function Settings() {
             setLocale(profile.preferredLanguage as any);
             await reload();
           }, t('Profile saved.'))}>{t('Save profile')}</Button>
+        </Card>
+
+        <Card id="appearance" className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+          <div><h2 className="font-semibold text-ink dark:text-white">{t('Appearance')}</h2><p className="text-sm text-ink-muted">{t('Automatic follows your device’s light or dark setting.')}</p></div>
+          <ThemeSwitch />
         </Card>
 
         <Card id="notifications" className="p-5 sm:p-6">

@@ -80,7 +80,7 @@ export function ConsentBanner() {
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {optional ? (
           <>
-            {!details && <button onClick={() => setDetails(true)} className="rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-surface-sunk dark:text-white/80">{t('Choose')}</button>}
+            {!details && <button onClick={() => setDetails(true)} className="rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-surface-sunk dark:text-white/80 dark:hover:bg-white/5">{t('Choose')}</button>}
             {details && <button onClick={() => save(choices)} className="rounded-lg border border-surface-line px-3 py-2 text-sm font-medium dark:border-white/15">{t('Save my choices')}</button>}
             {/* "Only necessary" is as easy to pick as "Accept all", as the rules require. */}
             <button onClick={() => save({})} className="rounded-lg border border-surface-line px-3 py-2 text-sm font-medium dark:border-white/15">{t('Only necessary')}</button>

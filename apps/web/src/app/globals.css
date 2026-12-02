@@ -11,8 +11,17 @@ body {
   @apply bg-surface-sunk/40 text-ink antialiased;
   font-feature-settings: 'cv11', 'ss01';
 }
-@media (prefers-color-scheme: dark) {
-  body { background: #0c0c1d; color: #e9e9f6; }
+.dark body { background: #0c0c1d; color: #e9e9f6; }
+
+/*
+ * Dark mode defaults for colours that are only right on a light background. Placed in the base layer, so any
+ * element that sets its own dark colour (dark:text-…) keeps it.
+ */
+@layer base {
+  .dark .text-brand-700, .dark .text-brand-800 { color: #a1a2ff; }
+  .dark .text-ink { color: #f3f3fb; }
+  .dark .text-ink-soft { color: rgb(255 255 255 / 0.78); }
+  .dark .text-ink-muted { color: rgb(255 255 255 / 0.6); }
 }
 
 @layer utilities {

@@ -4,6 +4,7 @@ import { Providers } from './providers';
 import { NotificationToasts } from '@/components/notify';
 import { ErrorReporter } from '@/components/error-reporter';
 import { ConsentBanner } from '@/components/consent';
+import { THEME_SCRIPT } from '@/components/theme';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -17,7 +18,11 @@ export const viewport: Viewport = { themeColor: '#2b2fd6', width: 'device-width'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ro">
+    <html lang="ro" suppressHydrationWarning>
+      <head>
+        {/* Light or dark before the page is shown (no white flash). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-screen flex-col">
         <Providers>
           <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">Skip to content</a>

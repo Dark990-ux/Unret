@@ -136,7 +136,7 @@ function NewRequest() {
                   {x.mime.startsWith('image') ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={x.url} alt={x.name} className="h-16 w-16 rounded-lg object-cover" />
-                  ) : <span className="flex h-16 w-16 items-center justify-center rounded-lg bg-surface-sunk text-xs">PDF</span>}
+                  ) : <span className="flex h-16 w-16 items-center justify-center rounded-lg bg-surface-sunk text-xs dark:bg-white/10">PDF</span>}
                   <button type="button" onClick={() => setFiles(files.filter((y) => y.key !== x.key))} className="absolute -right-1.5 -top-1.5 rounded-full bg-ink p-0.5 text-white" aria-label={t('Remove')}><X className="h-3 w-3" /></button>
                 </span>
               ))}

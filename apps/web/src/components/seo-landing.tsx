@@ -84,7 +84,7 @@ export function SeoLandingView({ d }: { d: SeoLanding }) {
             {d.professionals.map((p) => (
               <li key={p.id}>
                 <Link href={`/pros/${p.id}`} className="flex h-full gap-3 rounded-2xl border border-surface-line bg-white p-4 hover:shadow-md dark:border-white/10 dark:bg-white/5">
-                  {p.avatarUrl ? <img src={p.avatarUrl} alt="" width={56} height={56} loading="lazy" className="h-14 w-14 shrink-0 rounded-full object-cover" /> : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-700">{p.name.slice(0, 2).toUpperCase()}</div>}
+                  {p.avatarUrl ? <img src={p.avatarUrl} alt="" width={56} height={56} loading="lazy" className="h-14 w-14 shrink-0 rounded-full object-cover" /> : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">{p.name.slice(0, 2).toUpperCase()}</div>}
                   <div className="min-w-0 space-y-1 text-sm">
                     <div className="font-semibold text-ink dark:text-white">{p.name}</div>
                     {p.headline && <div className="line-clamp-2 text-ink-soft dark:text-white/70">{p.headline}</div>}

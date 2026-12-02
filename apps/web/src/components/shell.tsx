@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { useT, LOCALES } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { useRealtime } from '@/lib/realtime';
+import { ThemeButton, ThemeSwitch } from './theme';
 import { Avatar, Button, PageLoader, cx } from './ui';
 
 export function Logo({ className }: { className?: string }) {
@@ -126,6 +127,7 @@ export function SiteHeader() {
                         <button key={l.code} onClick={() => setLocale(l.code)} className={cx('rounded px-1.5 py-0.5', locale === l.code ? 'bg-brand-50 font-medium text-brand-800 dark:bg-brand-900/50 dark:text-brand-100' : 'hover:text-ink')}>{l.code.toUpperCase()}</button>
                       ))}
                     </div>
+                    <div className="px-4 py-2"><ThemeSwitch compact /></div>
                     <MenuItem onClick={async () => { await logout(); router.push('/'); }} icon={<LogOut className="h-4 w-4" />}>{t('Sign out')}</MenuItem>
                   </div>
                 )}
@@ -133,6 +135,7 @@ export function SiteHeader() {
             </>
           ) : (
             <>
+              <ThemeButton />
               <button onClick={() => setLocale(locale === 'ro' ? 'en' : 'ro')} className="hidden items-center gap-1 rounded-lg px-2 py-2 text-sm text-ink-soft hover:text-ink sm:inline-flex dark:text-white/70" aria-label={t('Language')}>
                 <Globe className="h-4 w-4" />{locale.toUpperCase()}
               </button>

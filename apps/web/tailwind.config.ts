@@ -2,7 +2,8 @@ import type { Config } from 'tailwindcss';
 
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
-  darkMode: 'media',
+  // Dark mode follows the person's choice (Automatic / Light / Dark): see components/theme.tsx.
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {

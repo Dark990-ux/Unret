@@ -148,7 +148,7 @@ function RequestDetail() {
             {r.attachments.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {r.attachments.map((a: any) => a.mimeType === 'application/pdf'
-                  ? <a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="flex h-16 w-16 items-center justify-center rounded-lg bg-surface-sunk text-xs">PDF</a>
+                  ? <a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="flex h-16 w-16 items-center justify-center rounded-lg bg-surface-sunk text-xs dark:bg-white/10">PDF</a>
                   // eslint-disable-next-line @next/next/no-img-element
                   : <a key={a.id} href={a.url} target="_blank" rel="noreferrer"><img src={a.url} alt={a.fileName} className="h-16 w-16 rounded-lg object-cover" /></a>)}
               </div>
