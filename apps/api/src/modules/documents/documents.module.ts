@@ -11,6 +11,7 @@ import { requirePro } from '../../common/guards';
 import { PrismaService } from '../../common/prisma.service';
 import { JobsService } from '../jobs/jobs.service';
 import { EmailChannel } from '../notifications/channels';
+import { signingSecret } from '../../common/production-check';
 
 const TZ = 'Europe/Bucharest';
 /** Money that reached the professional (directly or through UNRET); refunds are subtracted. */
@@ -67,7 +68,7 @@ function localMidnight(y: number, m: number, d: number) {
 export class DocumentsService {
   constructor(private prisma: PrismaService, private jobs: JobsService, private email: EmailChannel, private audit: AuditService) {}
 
-  private secret() { return process.env.FILE_SIGNING_SECRET || process.env.JWT_ACCESS_SECRET || 'unret'; }
+  private secret() { return signingSecret(); }
   private apiBase() { return (process.env.PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '') + '/api/v1'; }
 
   sign(payload: Record<string, string>, minutes = 15) {

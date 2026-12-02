@@ -6,6 +6,7 @@ import { PrismaService } from '../../common/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { EmailChannel, PushChannel, SmsChannel } from './channels';
 import { QueueService } from './queue.service';
+import { signingSecret } from '../../common/production-check';
 
 /** Events important enough to send by SMS where the user enabled it. */
 const SMS_ELIGIBLE: NotificationType[] = ['OFFER_ACCEPTED', 'JOB_CANCELLED', 'APPOINTMENT_APPROACHING'];
@@ -92,7 +93,7 @@ export class NotificationsService implements OnModuleInit {
   }
 
   private secret() {
-    return process.env.FILE_SIGNING_SECRET || process.env.JWT_ACCESS_SECRET || 'unret';
+    return signingSecret();
   }
 
   /** Signed token for the one-click "turn off email notifications" link (works without signing in, cannot be forged). */

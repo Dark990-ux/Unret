@@ -4,9 +4,12 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { assertProductionConfig } from './common/production-check';
 import { ErrorCaptureFilter, ErrorsService } from './modules/errors/errors.module';
 
 export async function createApp() {
+  // In production, refuse to start with missing secrets or simulated payments.
+  assertProductionConfig(process.env, new Logger('Settings'));
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   app.set('trust proxy', 1);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));

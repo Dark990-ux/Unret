@@ -19,6 +19,7 @@ import { SubscriptionsService } from '../subscriptions/subscriptions.module';
 import { CouponsService } from '../coupons/coupons.module';
 import { CodeDto } from '../coupons/coupons.module';
 import { MockPaymentProvider, PaymentProvider } from './provider';
+import { isProduction } from '../../common/production-check';
 
 type Part = 'deposit' | 'balance' | 'full';
 class PartDto {
@@ -556,7 +557,10 @@ export class PaymentsController {
       inject: [ConfigService, MockPaymentProvider],
       useFactory: (config: ConfigService, mock: MockPaymentProvider) => {
         const name = config.get('PAYMENT_PROVIDER') ?? 'mock';
-        if (name === 'mock') return mock;
+        if (name === 'mock') {
+          if (isProduction() && process.env.ALLOW_SIMULATED_PAYMENTS !== 'yes') throw new Error('Simulated payments (PAYMENT_PROVIDER=mock) are not allowed in production. Use PAYMENT_PROVIDER=stripe (see docs/payments.md).');
+          return mock;
+        }
         if (name === 'stripe') {
           const key = config.get<string>('STRIPE_SECRET_KEY');
           if (!key) throw new Error('PAYMENT_PROVIDER=stripe needs STRIPE_SECRET_KEY (see docs/payments.md)');

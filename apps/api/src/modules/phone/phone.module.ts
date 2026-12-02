@@ -20,6 +20,7 @@ class VerifyDto { @Matches(/^\d{6}$/, { message: 'The code has 6 digits' }) code
 
 export { phoneCheckOn, phoneMissing } from './phone-rules';
 import { phoneMissing } from './phone-rules';
+import { signingSecret } from '../../common/production-check';
 
 /** "07xx xxx xxx" or "+40 7xx…" → "+407xxxxxxxx". */
 export function normalizePhone(raw: string) {
@@ -41,7 +42,7 @@ export class PhoneService {
   constructor(private prisma: PrismaService, private sms: SmsChannel, private audit: AuditService, private professionals: ProfessionalsService) {}
 
   private hash(userId: string, phone: string, code: string) {
-    return createHmac('sha256', process.env.FILE_SIGNING_SECRET || process.env.JWT_ACCESS_SECRET || 'unret').update(`phone:${userId}:${phone}:${code}`).digest('base64url');
+    return createHmac('sha256', signingSecret()).update(`phone:${userId}:${phone}:${code}`).digest('base64url');
   }
 
   /** Used before posting a request, booking, sending an offer. */

@@ -1,0 +1,28 @@
+# Running UNRET in production
+
+With `NODE_ENV=production` the API checks its settings when it starts. If something would put money or
+personal data at risk, **it refuses to start** and prints the list of settings to fix.
+
+## Required (the API will not start without them)
+
+| Setting | What to put |
+| --- | --- |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `FILE_SIGNING_SECRET` | Three **different** random values, at least 32 characters each: `openssl rand -hex 32` |
+| `DATA_ENCRYPTION_KEY` | 32 bytes, `openssl rand -hex 32`. Encrypts IBANs. Generate it **once** and never change it, or saved IBANs can no longer be read. |
+| `PAYMENT_PROVIDER` | `stripe`, with `STRIPE_SECRET_KEY` (see [payments.md](payments.md)). `mock` (simulated payments) is refused: anyone could mark a job as paid. |
+| `WEB_ORIGIN`, `PUBLIC_WEB_URL` | The public website address, e.g. `https://unret.ro` (used in email links). |
+| `PUBLIC_API_URL` | The public API address, e.g. `https://api.unret.ro` (used in document links). |
+
+Example values from `.env.example` or `docker-compose.yml` (`change-me…`, `demo-…`) are refused.
+
+## Recommended (the API starts, with a warning)
+
+- `STRIPE_WEBHOOK_SECRET`: payments are confirmed faster.
+- `SMTP_*`: without it nobody receives emails ([email.md](email.md)).
+- `SMS_PROVIDER`: without it phone numbers are not confirmed.
+- `INVOICING_PROVIDER=smartbill`: without it plan invoices are test invoices only.
+
+## A demo site without real customers
+
+To show the app with simulated payments on a public demo server, set `ALLOW_SIMULATED_PAYMENTS=yes`.
+The API logs a warning at every start. Never use it where real customers pay.

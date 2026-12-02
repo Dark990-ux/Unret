@@ -65,9 +65,9 @@ pnpm --filter @unret/mobile dev             # Expo: iOS simulator, Android emula
 
 ## Before going live
 
-- **Payment provider:** implement `PaymentProvider` in `apps/api/src/modules/payments/provider.ts` for a provider that supports marketplace payouts in Romania (e.g. Stripe Connect, Adyen for Platforms, Mangopay), including webhook signature checks.
-- **Delivery channels:** connect real email, push (Expo/FCM/APNs) and SMS providers in `notifications/channels.ts`.
+- **Settings:** with `NODE_ENV=production` the API refuses to start with example secrets or simulated payments. See [docs/production.md](docs/production.md) for the full list.
+- **Payments:** Stripe Connect is built in ([docs/payments.md](docs/payments.md)); it needs a live Stripe account.
+- **Delivery channels:** email works through any SMTP service ([docs/email.md](docs/email.md)); SMS needs a provider account.
 - **File storage:** replace the local-disk driver in `files/storage.service.ts` with S3-compatible storage and presigned URLs.
-- **Notification language:** server-generated notification texts are English only.
 - **Locations:** location is chosen from a built-in city list; a geocoding provider is needed for street-level accuracy.
-- **Legal pages:** terms and privacy pages are placeholders that need legal review.
+- **Legal pages:** terms and privacy pages need legal review.

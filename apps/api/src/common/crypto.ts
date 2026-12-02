@@ -12,6 +12,7 @@ function key(): Buffer {
     if (k.length === 32) return k;
     throw new Error('DATA_ENCRYPTION_KEY must be 32 bytes (64 hex characters or base64)');
   }
+  if (process.env.NODE_ENV === 'production') throw new Error('DATA_ENCRYPTION_KEY is not set');
   return createHash('sha256').update(`unret-data:${process.env.FILE_SIGNING_SECRET ?? 'dev'}`).digest();
 }
 
