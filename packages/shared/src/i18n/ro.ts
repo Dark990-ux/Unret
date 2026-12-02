@@ -1932,4 +1932,5 @@ export const ro: Record<string, string> = {
   "Give either a percentage or an amount": "Alege fie un procent, fie o sumă",
   "This code already exists": "Acest cod există deja",
   "Use 3–30 letters, digits or dashes": "Folosește 3–30 de litere, cifre sau cratime",
+  "Paid plans are shown higher in search and matching, and customers see them marked “Promoted”. Ranking still depends first on the service, distance, availability and reviews, so a plan never hides a better match.": "Planurile plătite apar mai sus în căutare și la potrivirea cererilor, iar clienții le văd marcate „Promovat”. Ordinea depinde însă în primul rând de serviciu, distanță, disponibilitate și recenzii, așa că un plan nu ascunde niciodată o potrivire mai bună.",
 };

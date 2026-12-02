@@ -27,7 +27,7 @@ function Plans() {
   return (
     <>
       <PageHeader title={t('Subscription plans')} actions={<Button onClick={() => { setErr(null); setEdit({ code: '', name: '', countryCode: 'RO', price: '0', currency: 'RON', isActive: true, features: '{}' }); }}>{t('New plan')}</Button>} />
-      <div className="mb-4"><Alert tone="blue">{t('Plans must never influence matching or search ranking.')}</Alert></div>
+      <div className="mb-4"><Alert tone="blue">{t('Paid plans are shown higher in search and matching, and customers see them marked “Promoted”. Ranking still depends first on the service, distance, availability and reviews, so a plan never hides a better match.')}</Alert></div>
       {loading ? <PageLoader /> : (
         <div className="grid gap-3 md:grid-cols-3">
           {data?.map((p) => (
