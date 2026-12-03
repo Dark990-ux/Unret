@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { formatMoney } from '@unret/shared';
-import { jobEventNote } from '@unret/shared';
+import { JOB_STATUS_LABELS, jobEventNote } from '@unret/shared';
 import { ev } from '../../common/job-event';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
@@ -159,11 +159,11 @@ export class PaymentChecksService {
     const who = [gap.customer && `the customer (${gap.customer === 'pay' ? 'did not pay in the app' : 'did not say they paid'})`, gap.professional && `the professional (${marked ? 'did not confirm receiving the money' : 'did not confirm any payment'})`].filter(Boolean).join(' and ');
     const web = (process.env.PUBLIC_WEB_URL || (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',')[0]).replace(/\/$/, '');
     const form = [
-      'PAYMENT NOT CONFIRMED AFTER THE JOB ENDED',
+      'Payment not confirmed after the job ended',
       '',
       `Job:            ${j.request.title}`,
       `Job page:       ${web}/jobs/${j.id}`,
-      `Job status:     ${j.status}`,
+      `Job status:     ${JOB_STATUS_LABELS[j.status] ?? j.status}`,
       `Job ended:      ${fmt(ends)}${j.completedAt ? ' (marked complete)' : ' (end of the scheduled time)'}`,
       '',
       `Customer:       ${j.customer.name} · ${j.customer.email ?? '—'} · ${j.customer.phone ?? '—'}`,

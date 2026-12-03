@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { ROLE_WORDS, codeWord } from '@/lib/codes';
 
 export default function Page() {
   return <AdminShell><UserDetail /></AdminShell>;
@@ -33,7 +34,7 @@ function UserDetail() {
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="p-5">
           <h2 className="mb-3 font-semibold">{t('Account')}</h2>
-          <KeyValue items={[[t('Email'), u.email ?? '—'], [t('Phone'), u.phone ?? '—'], [t('Country'), u.countryCode], [t('Language'), u.preferredLanguage], [t('Joined'), dateTime(u.createdAt, intl)], [t('Last login'), dateTime(u.lastLoginAt, intl)], [t('Role'), u.role], ['MFA', u.mfaEnabled ? t('Enabled') : t('Disabled')]]} />
+          <KeyValue items={[[t('Email'), u.email ?? '—'], [t('Phone'), u.phone ?? '—'], [t('Country'), u.countryCode], [t('Language'), u.preferredLanguage], [t('Joined'), dateTime(u.createdAt, intl)], [t('Last login'), dateTime(u.lastLoginAt, intl)], [t('Role'), t(codeWord(u.role, ROLE_WORDS))], ['MFA', u.mfaEnabled ? t('Enabled') : t('Disabled')]]} />
         </Card>
         {u.professional && (
           <Card className="p-5">

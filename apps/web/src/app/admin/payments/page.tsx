@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { dateTime, majorToMinor, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { PAYMENT_METHOD_WORDS, PAYMENT_PROVIDER_WORDS, codeWord } from '@/lib/codes';
 
 export default function Page() {
   return <AdminShell><Payments /></AdminShell>;
@@ -35,7 +36,7 @@ function Payments() {
                 <tr key={p.id} className="border-b border-surface-line last:border-0 dark:border-white/10">
                   <td className="p-3 whitespace-nowrap">{dateTime(p.createdAt, intl)}</td>
                   <td className="p-3"><Link href={`/jobs/${p.job.id}`} className="text-brand-700">{p.job.request.title}</Link><div className="text-xs text-ink-muted">{p.job.customer.name}</div></td>
-                  <td className="p-3">{p.method}{p.provider && ` · ${p.provider}`}</td>
+                  <td className="p-3">{t(codeWord(p.method, PAYMENT_METHOD_WORDS))}{p.provider && <div className="text-xs text-ink-muted">{t(PAYMENT_PROVIDER_WORDS[p.provider] ?? p.provider)}</div>}</td>
                   {[p.grossMinor, p.platformFeeMinor, p.providerFeeMinor, p.payoutMinor, p.refundedMinor].map((v, i) => <td key={i} className="p-3 text-right tabular-nums">{money(v, p.currency, intl)}</td>)}
                   <td className="max-w-[140px] truncate p-3 font-mono text-xs">{p.providerReference ?? '—'}</td>
                   <td className="p-3"><StatusBadge status={p.status} /></td>

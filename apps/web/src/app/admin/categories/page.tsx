@@ -7,6 +7,7 @@ import { AdminShell } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { VERIFICATION_TYPE_WORDS } from '@/lib/codes';
 
 export default function Page() {
   return <AdminShell><Categories /></AdminShell>;
@@ -40,7 +41,7 @@ function Categories() {
     <div className={`flex items-center justify-between gap-2 py-2.5 ${child ? 'pl-8' : ''}`}>
       <div className="min-w-0 text-sm">
         <span className={child ? '' : 'font-semibold'}>{c.icon} {name(c, 'en')}</span> <span className="text-ink-muted">/ {name(c, 'ro')} · {c.slug}</span>
-        <span className="ml-2 inline-flex gap-1">{!c.isActive && <Badge tone="red">{t('Inactive')}</Badge>}{c.remoteAllowed && <Badge>{t('Remote')}</Badge>}{c.requiredVerifications.map((v: string) => <Badge key={v} tone="violet">{v}</Badge>)}</span>
+        <span className="ml-2 inline-flex gap-1">{!c.isActive && <Badge tone="red">{t('Inactive')}</Badge>}{c.remoteAllowed && <Badge>{t('Remote')}</Badge>}{c.requiredVerifications.map((v: string) => <Badge key={v} tone="violet">{t(VERIFICATION_TYPE_WORDS[v] ?? v)}</Badge>)}</span>
       </div>
       <div className="flex shrink-0 gap-1">
         {!child && <Button size="sm" variant="ghost" onClick={() => open(null, c.id)}><Plus className="h-3.5 w-3.5" /></Button>}
@@ -72,7 +73,7 @@ function Categories() {
             </div>
             <fieldset>
               <legend className="mb-2 text-sm font-medium">{t('Mandatory verifications for professionals')}</legend>
-              <div className="flex flex-wrap gap-4">{VTYPES.map((v) => <Checkbox key={v} label={v} checked={edit.requiredVerifications.includes(v)} onChange={(e) => setEdit({ ...edit, requiredVerifications: e.target.checked ? [...edit.requiredVerifications, v] : edit.requiredVerifications.filter((x: string) => x !== v) })} />)}</div>
+              <div className="flex flex-wrap gap-4">{VTYPES.map((v) => <Checkbox key={v} label={t(VERIFICATION_TYPE_WORDS[v])} checked={edit.requiredVerifications.includes(v)} onChange={(e) => setEdit({ ...edit, requiredVerifications: e.target.checked ? [...edit.requiredVerifications, v] : edit.requiredVerifications.filter((x: string) => x !== v) })} />)}</div>
             </fieldset>
             {err && <Alert>{err}</Alert>}
             <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setEdit(null)}>{t('Cancel')}</Button><Button disabled={!edit.slug || !edit.en || !edit.ro} onClick={save}>{t('Save')}</Button></div>

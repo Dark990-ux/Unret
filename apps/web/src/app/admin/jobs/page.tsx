@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { JOB_STATUS_LABELS } from '@unret/shared';
 
 export default function Page() {
   return <AdminShell><Suspense><Jobs /></Suspense></AdminShell>;
@@ -37,7 +38,7 @@ function Jobs() {
       <div className="mb-4 flex flex-wrap gap-2">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search: title, customer, professional, ID')} className="max-w-sm" aria-label={t('Search')} />
         <Select value={status} onChange={(e) => setStatus(e.target.value)} className="max-w-[200px]" aria-label={t('Status')}>
-          <option value="">{t('Any status')}</option>{['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'DISPUTED', 'CANCELLED'].map((s) => <option key={s} value={s}>{s}</option>)}
+          <option value="">{t('Any status')}</option>{['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'DISPUTED', 'CANCELLED'].map((s) => <option key={s} value={s}>{t(JOB_STATUS_LABELS[s] ?? s)}</option>)}
         </Select>
       </div>
       {ok && <div className="mb-4"><Alert tone="green">{ok}</Alert></div>}

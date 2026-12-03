@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { REPORT_TARGET_WORDS, codeWord } from '@/lib/codes';
 
 export default function Page() {
   return <AdminShell><Reports /></AdminShell>;
@@ -29,7 +30,7 @@ function Reports() {
         <div className="space-y-3">
           {data.items.map((r) => (
             <Card key={r.id} className="space-y-2 p-4 text-sm">
-              <div className="flex flex-wrap items-center gap-2"><Badge tone="red">{r.targetType}</Badge><b>{r.reason}</b><span className="text-ink-muted">{t('by')} {r.reporter.name} · {dateTime(r.createdAt, intl)}</span><StatusBadge status={r.status} /></div>
+              <div className="flex flex-wrap items-center gap-2"><Badge tone="red">{t(codeWord(r.targetType, REPORT_TARGET_WORDS))}</Badge><b>{r.reason}</b><span className="text-ink-muted">{t('by')} {r.reporter.name} · {dateTime(r.createdAt, intl)}</span><StatusBadge status={r.status} /></div>
               {r.details && <p className="text-ink-soft">{r.details}</p>}
               <div className="text-xs text-ink-muted">{t('Target')}: {link(r) ? <Link href={link(r)!} className="text-brand-700">{r.targetId}</Link> : r.targetId}</div>
               {r.resolution && <p className="text-ink-soft">{t('Resolution')}: {r.resolution}</p>}

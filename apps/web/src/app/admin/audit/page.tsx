@@ -6,6 +6,7 @@ import { AdminShell } from '@/components/shell';
 import { dateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { ENTITY_WORDS, codeWord, keyWords } from '@/lib/codes';
 
 export default function Page() {
   return <AdminShell><Audit /></AdminShell>;
@@ -35,8 +36,8 @@ function Audit() {
                   <td className="whitespace-nowrap p-3">{dateTime(a.createdAt, intl)}</td>
                   <td className="p-3">{a.actor?.name ?? t('System')}{a.actor?.role === 'ADMIN' && ' 🛡️'}</td>
                   <td className="p-3 font-mono text-xs">{a.action}</td>
-                  <td className="p-3 text-xs">{a.entityType}<div className="font-mono text-ink-muted">{a.entityId}</div></td>
-                  <td className="max-w-xs p-3"><code className="block truncate text-xs" title={JSON.stringify(a.metadata)}>{JSON.stringify(a.metadata)}</code></td>
+                  <td className="p-3 text-xs">{t(ENTITY_WORDS[a.entityType] ?? a.entityType)}<div className="font-mono text-ink-muted">{a.entityId}</div></td>
+                  <td className="max-w-xs p-3 text-xs"><Details value={a.metadata} /></td>
                   <td className="p-3 text-xs">{a.ip ?? ''}</td>
                 </tr>
               ))}
@@ -51,5 +52,25 @@ function Audit() {
         </div>
       )}
     </>
+  );
+}
+
+/** The entry's details as words ("Account type: Individual"), not raw data. */
+function Details({ value }: { value: unknown }) {
+  const { t, intl } = useT();
+  if (value == null || (typeof value === 'object' && !Object.keys(value as object).length)) return null;
+  const show = (v: unknown): string => {
+    if (v == null || v === '') return '—';
+    if (typeof v === 'boolean') return t(v ? 'Yes' : 'No');
+    if (typeof v === 'number') return v.toLocaleString(intl);
+    if (typeof v === 'string') return /^\d{4}-\d\d-\d\dT/.test(v) ? dateTime(v, intl) : t(codeWord(v));
+    if (Array.isArray(v)) return v.map(show).join(', ');
+    return Object.entries(v as object).map(([k, x]) => `${t(keyWords(k))}: ${show(x)}`).join(' · ');
+  };
+  if (typeof value !== 'object' || Array.isArray(value)) return <span>{show(value)}</span>;
+  return (
+    <dl className="space-y-0.5">
+      {Object.entries(value as object).map(([k, v]) => <div key={k} className="break-words"><dt className="inline text-ink-muted">{t(keyWords(k))}: </dt><dd className="inline">{show(v)}</dd></div>)}
+    </dl>
   );
 }
