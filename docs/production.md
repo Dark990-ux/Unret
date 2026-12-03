@@ -47,3 +47,20 @@ off the server):
 - **Redis (`REDIS_URL`):** all servers then share request limits (e.g. sign-in attempts), live updates reach
   people connected to any server, and only one server runs the scheduled jobs (reminders, payment checks,
   invoices). If that server stops, another takes over within a minute.
+
+## The production database
+
+Create it empty, then:
+
+```bash
+cd apps/api
+npx prisma migrate deploy
+NODE_ENV=production ADMIN_EMAIL=you@yourcompany.ro ADMIN_NAME="Your name" ADMIN_PASSWORD='a long password' npx ts-node prisma/seed.ts
+```
+
+In production the seed adds only countries, service categories and plans, and the first administrator (Owner)
+from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (at least 12 characters). It never adds the demo accounts, which share a
+published password. Sign in, turn on two-factor login, and remove `ADMIN_PASSWORD` from the settings. Running the
+seed again is safe: it never changes existing data. (`SEED_DEMO=yes` adds the demo data, only for a demo site.)
+
+Never point the automated tests or `pnpm db:test` / `pnpm db:reset-demo` at the production database.

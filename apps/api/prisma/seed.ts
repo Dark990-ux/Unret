@@ -201,6 +201,16 @@ async function main() {
   ])
     await prisma.subscriptionPlan.upsert({ where: { code_countryCode: { code: plan.code, countryCode: 'RO' } }, create: { ...plan, countryCode: 'RO', currency: 'EUR' }, update: {} });
 
+  // Demo accounts, requests and jobs (all with the published demo password) are for development and demo sites
+  // only. In production the seed adds just the data above, plus the first administrator from settings.
+  const demo = process.env.SEED_DEMO ? process.env.SEED_DEMO === 'yes' : process.env.NODE_ENV !== 'production';
+  if (!demo) {
+    await firstAdmin();
+    console.log('\n✔ Seed complete (no demo data).');
+    return;
+  }
+  if (process.env.NODE_ENV === 'production') console.warn('⚠ SEED_DEMO=yes: adding demo accounts with a published password. Only for a demo site.');
+
   console.log('Seeding users…');
   await user('admin@unret.ro', 'UNRET Admin', { role: 'ADMIN' });
   const ana = await user('ana.popescu@example.com', 'Ana Popescu', { city: 'București' });
@@ -335,6 +345,23 @@ async function main() {
   console.log('  Admin:        admin@unret.ro');
   console.log('  Customer:     ana.popescu@example.com');
   console.log('  Professional: ion.electric@example.com');
+}
+
+/** The first administrator (Owner) of a real site, from ADMIN_EMAIL / ADMIN_NAME / ADMIN_PASSWORD. Never changes an existing account. */
+async function firstAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD ?? '';
+  if (!email) {
+    if (!(await prisma.user.count({ where: { role: 'ADMIN' } }))) console.log('No administrator yet: set ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD and run the seed again.');
+    return;
+  }
+  if (password.length < 12) throw new Error('ADMIN_PASSWORD must have at least 12 characters.');
+  if (await prisma.user.findUnique({ where: { email } })) { console.log(`Administrator ${email} already exists: left unchanged.`); return; }
+  await prisma.user.create({ data: {
+    email, name: process.env.ADMIN_NAME?.trim() || 'UNRET Admin', passwordHash: await bcrypt.hash(password, 12), countryCode: 'RO',
+    preferredLanguage: 'ro', termsAcceptedAt: new Date(), role: 'ADMIN', adminRole: 'OWNER',
+  } });
+  console.log(`Administrator ${email} created. Sign in, then turn on two-factor login in Settings. Remove ADMIN_PASSWORD from the settings afterwards.`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());

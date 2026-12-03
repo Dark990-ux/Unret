@@ -12,7 +12,9 @@
     "seed": "ts-node prisma/seed.ts",
     "test": "jest --runInBand",
     "test:unit": "jest --runInBand test/unit",
-    "files:to-s3": "ts-node scripts/files-to-s3.ts"
+    "files:to-s3": "ts-node scripts/files-to-s3.ts",
+    "db:test": "node scripts/db.js test",
+    "db:reset-demo": "node scripts/db.js reset-demo"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

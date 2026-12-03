@@ -1,7 +1,15 @@
+import { readFileSync } from 'fs';
+import { parseEnv } from 'util';
+
 /**
  * Runs before every test file. Integration tests start the real API in memory against the
- * database in DATABASE_URL (migrated and seeded first: see test/README.md).
+ * test database (TEST_DATABASE_URL, else DATABASE_URL), migrated and seeded first: see test/README.md.
  */
+// Tests create many accounts, requests and notifications: keep them in a separate database (pnpm db:test).
+if (!process.env.TEST_DATABASE_URL) {
+  try { process.env.TEST_DATABASE_URL = (parseEnv(readFileSync('.env', 'utf8')) as Record<string, string | undefined>).TEST_DATABASE_URL; } catch { /* no .env */ }
+}
+if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.NODE_ENV = 'test';
 process.env.THROTTLE_DISABLED = 'true';
 process.env.SCHEDULER_ENABLED = 'false';
