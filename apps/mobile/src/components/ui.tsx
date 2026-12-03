@@ -227,10 +227,10 @@ export function Alert({ children, tone = 'red' }: { children: ReactNode; tone?: 
   return <View style={{ backgroundColor: c[0], borderRadius: radius.md, padding: 12 }} accessibilityRole={tone === 'red' ? 'alert' : undefined}><RNText style={{ color: c[1], fontSize: 14 }}>{children}</RNText></View>;
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+export function Chip({ label, selected, onPress, accessibilityLabel }: { label: string; selected?: boolean; onPress: () => void; accessibilityLabel?: string }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={accessibilityLabel}
       style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: selected ? t.brand : t.line, backgroundColor: selected ? t.brand : t.card }}>
       <Text style={{ fontSize: 14, color: selected ? t.onBrand : t.soft }}>{label}</Text>
     </Pressable>

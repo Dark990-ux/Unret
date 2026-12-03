@@ -13,7 +13,7 @@ import { Avatar, Badge, Button, Card, Input, Row, Select, Stars, Text } from './
 import { radius, useTheme } from './theme';
 import { money } from '@/lib/format';
 
-export interface CategoryNode { id: string; slug: string; name: string; icon: string | null; remoteAllowed: boolean; requiredVerifications: string[]; children: CategoryNode[] }
+export interface CategoryNode { id: string; slug: string; name: string; otherNames?: string[]; icon: string | null; remoteAllowed: boolean; requiredVerifications: string[]; children: CategoryNode[] }
 const cache: Record<string, CategoryNode[]> = {};
 
 export function useCategories() {

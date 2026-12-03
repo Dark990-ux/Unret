@@ -2075,4 +2075,12 @@ export const ro: Record<string, string> = {
   "Deposit paid and on its way to {name}. {amount} is left to pay.": "Avans plătit și în drum spre {name}. Mai sunt de plată {amount}.",
   "The deposit is on its way to you. If you have not added a payout account yet, add it to receive the money.": "Avansul este în drum spre tine. Dacă nu ai adăugat încă un cont de încasare, adaugă-l ca să primești banii.",
   "Started without an agreed appointment · the start time was saved as the appointment": "Începută fără o programare stabilită · ora de începere a fost salvată ca programare",
+  "Search services, e.g. plumber, painting, lessons": "Caută servicii, de ex. instalator, zugrăveli, meditații",
+  "Search services": "Caută servicii",
+  "{n} services found": "{n} servicii găsite",
+  "Selected ({n}):": "Alese ({n}):",
+  "Remove {name}": "Elimină {name}",
+  "No service matches “{q}”.": "Niciun serviciu nu se potrivește cu „{q}”.",
+  "Add “{q}” as another service": "Adaugă „{q}” ca alt serviciu",
+  "1 service found": "1 serviciu găsit",
 };

@@ -11,3 +11,4 @@ export * from './offers';
 export * from './contact';
 export * from './seo';
 export * from './job-events';
+export * from './category-search';

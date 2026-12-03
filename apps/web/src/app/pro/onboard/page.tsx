@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Building2, User } from 'lucide-react';
+import { Building2, Search, User, X } from 'lucide-react';
+import { categoryMatches } from '@unret/shared';
 import { CitySelect, useCategories } from '@/components/domain';
 import { Alert, Button, Card, Checkbox, Container, Field, Input, PageHeader, cx } from '@/components/ui-exports';
 import { RequireAuth } from '@/components/shell';
@@ -18,12 +19,18 @@ function Onboard() {
   const { t } = useT();
   const { me, reload, setMode } = useAuth();
   const router = useRouter();
-  const { tree } = useCategories();
+  const { tree, flat } = useCategories();
   const [f, setF] = useState({ accountType: 'INDIVIDUAL', businessName: '', registrationNumber: '', city: me?.city ?? '', lat: 0, lng: 0, serviceRadiusKm: 25, remoteAvailable: false });
   const [cats, setCats] = useState<string[]>([]);
   const [otherOn, setOtherOn] = useState(false);
+  const [q, setQ] = useState('');
   const [other, setOther] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  // Groups and services that match the search (a group's name matches all its services).
+  const shown = tree.filter((p) => p.slug !== 'other-services')
+    .map((p) => ({ ...p, children: p.children.filter((c) => categoryMatches(q, [c.name, ...(c.otherNames ?? []), p.name, ...(p.otherNames ?? [])])) }))
+    .filter((p) => p.children.length);
+  const selected = flat.filter((c) => cats.includes(c.id));
   const [busy, setBusy] = useState(false);
 
   if (me?.professional) { router.replace('/pro'); return null; }
@@ -73,7 +80,21 @@ function Onboard() {
 
         <Card className="space-y-4 p-5 sm:p-6">
           <h2 className="font-semibold text-ink dark:text-white">2. {t('Which services do you offer?')}</h2>
-          {tree.filter((p) => p.slug !== 'other-services').map((p) => (
+          <div className="relative">
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+            <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} className="pl-9" placeholder={t('Search services, e.g. plumber, painting, lessons')} aria-label={t('Search services')} aria-describedby="service-search-result" />
+          </div>
+          <p id="service-search-result" className="sr-only" aria-live="polite">{q.trim() ? (() => { const n = shown.reduce((a, g) => a + g.children.length, 0); return n === 1 ? t('1 service found') : t('{n} services found', { n }); })() : ''}</p>
+          {selected.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-sunk p-3 text-sm dark:bg-white/5">
+              <span className="text-ink-muted">{t('Selected ({n}):', { n: selected.length })}</span>
+              {selected.map((c) => (
+                <button type="button" key={c.id} onClick={() => toggle(c.id)} aria-label={t('Remove {name}', { name: c.name })}
+                  className="inline-flex items-center gap-1 rounded-full bg-brand-700 px-3 py-1 text-white">{c.name}<X aria-hidden className="h-3.5 w-3.5" /></button>
+              ))}
+            </div>
+          )}
+          {shown.map((p) => (
             <fieldset key={p.id}>
               <legend className="mb-2 text-sm font-medium text-ink-soft dark:text-white/70">{p.icon} {p.name}</legend>
               <div className="flex flex-wrap gap-2">
@@ -86,6 +107,12 @@ function Onboard() {
               </div>
             </fieldset>
           ))}
+          {q.trim() && !shown.length && (
+            <div className="rounded-xl border border-dashed border-surface-line p-4 text-sm dark:border-white/15">
+              <p className="text-ink-soft dark:text-white/70">{t('No service matches “{q}”.', { q: q.trim() })}</p>
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => { setOtherOn(true); setOther(q.trim().slice(0, 80)); setQ(''); }}>＋ {t('Add “{q}” as another service', { q: q.trim() })}</Button>
+            </div>
+          )}
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-ink-soft dark:text-white/70">✨ {t('More services')}</legend>
             <button type="button" onClick={() => setOtherOn((x) => !x)} aria-pressed={otherOn}

@@ -7,6 +7,8 @@ export interface CategoryNode {
   id: string;
   slug: string;
   name: string;
+  /** The name in the other languages, so a search finds it whichever language the person types in. */
+  otherNames: string[];
   description: string | null;
   icon: string | null;
   remoteAllowed: boolean;
@@ -43,6 +45,7 @@ export class CategoriesService {
     const toNode = (c: CatRow): CategoryNode => ({
       id: c.id, slug: c.slug, icon: c.icon, remoteAllowed: c.remoteAllowed,
       ...this.pickName(c, locale),
+      otherNames: [...new Set(c.translations.filter((x) => x.locale !== locale).map((x) => x.name))],
       requiredVerifications: this.requiredFor(c, countryCode),
       children: visible.filter((x) => x.parentId === c.id).map(toNode),
     });

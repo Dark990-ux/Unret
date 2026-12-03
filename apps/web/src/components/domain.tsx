@@ -10,7 +10,7 @@ import { PlanBadge, PromotedLabel } from './plans';
 import { money } from '@/lib/format';
 import { Avatar, Badge, Card, Select, Stars, cx } from './ui';
 
-export interface CategoryNode { id: string; slug: string; name: string; icon: string | null; remoteAllowed: boolean; requiredVerifications: string[]; children: CategoryNode[] }
+export interface CategoryNode { id: string; slug: string; name: string; otherNames?: string[]; icon: string | null; remoteAllowed: boolean; requiredVerifications: string[]; children: CategoryNode[] }
 
 const cache: Record<string, CategoryNode[]> = {};
 
