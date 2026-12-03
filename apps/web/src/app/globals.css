@@ -18,6 +18,12 @@ body {
  * element that sets its own dark colour (dark:text-…) keeps it.
  */
 @layer base {
+  /* Grid items may shrink to the screen: without this a long name or text makes a one-column grid wider
+     than a phone screen (truncate then has no effect). */
+  .grid > * { min-width: 0; }
+  /* Scroll boxes (wide tables, tab rows) also hold their hidden screen-reader labels, which are positioned
+     absolutely and would otherwise stick out and widen the page. */
+  .overflow-x-auto, .overflow-auto { position: relative; }
   .dark .text-brand-700, .dark .text-brand-800 { color: #a1a2ff; }
   .dark .text-ink { color: #f3f3fb; }
   .dark .text-ink-soft { color: rgb(255 255 255 / 0.78); }

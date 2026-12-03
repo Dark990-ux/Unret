@@ -278,11 +278,12 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
   );
 }
 
+/** A number on a dashboard. Amounts may wrap before the currency ("19.447,58" / "RON") on narrow screens. */
 export function Stat({ label, value, hint, icon }: { label: string; value: React.ReactNode; hint?: React.ReactNode; icon?: React.ReactNode }) {
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between text-sm text-ink-muted dark:text-white/60"><span>{label}</span>{icon}</div>
-      <div className="mt-1.5 text-2xl font-semibold tabular-nums text-ink dark:text-white">{value}</div>
+      <div className="mt-1.5 break-words text-xl font-semibold tabular-nums text-ink sm:text-2xl dark:text-white">{typeof value === 'string' ? value.replace(/\u00a0(?=\p{L})/u, ' ') : value}</div>
       {hint && <div className="mt-0.5 text-xs text-ink-muted dark:text-white/50">{hint}</div>}
     </Card>
   );
