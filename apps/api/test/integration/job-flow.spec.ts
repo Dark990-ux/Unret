@@ -87,7 +87,7 @@ it('after the job time, nobody confirmed the payment → both get reminder 1, th
   const job = await api.prisma.job.findUniqueOrThrow({ where: { id: jobId } });
   const ticket = await api.ok(`/admin/support/tickets/${job.paymentTicketId}`, { token: admin });
   expect(ticket).toMatchObject({ kind: 'automatic', category: 'payments', priority: 'HIGH' });
-  expect(ticket.messages[0].body).toMatch(/PAYMENT NOT CONFIRMED[\s\S]*Flow Customer/);
+  expect(ticket.messages[0].body).toMatch(/Payment not confirmed[\s\S]*Flow Customer/);
 });
 
 it('the customer says "I paid", the professional confirms → paid, and the admins\' case closes itself', async () => {

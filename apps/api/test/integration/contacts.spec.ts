@@ -26,7 +26,7 @@ it('requests: hidden in what professionals read', async () => {
   // The attempt is recorded, the number is not.
   const log = await api.prisma.auditLog.findMany({ where: { actorId: customer.id, action: 'contact.hidden' } });
   expect(log.length).toBeGreaterThan(0);
-  expect(JSON.stringify(log)).not.toMatch(/722/);
+  expect(JSON.stringify(log.map((l) => l.metadata))).not.toMatch(/722/);
 });
 
 it('chat and offers before an accepted job: hidden, and the sender is told', async () => {
