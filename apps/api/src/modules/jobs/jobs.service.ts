@@ -3,6 +3,8 @@ import { JobPhotosService } from './job-photos';
 import { ReferralsService } from '../referrals/referrals.module';
 import { JobStatus, Prisma } from '@prisma/client';
 import { canTransitionJob, formatMoney } from '@unret/shared';
+import { jobEventNote } from '@unret/shared';
+import { ev } from '../../common/job-event';
 import { AuditService } from '../../common/audit.service';
 import { AuthUser } from '../../common/decorators';
 import { pageResult, paginate } from '../../common/pagination';
@@ -291,11 +293,11 @@ export class JobsService {
     return a;
   }
 
-  private async transition(tx: Tx, jobId: string, from: JobStatus, to: JobStatus, actorId: string | null, type = 'STATUS_CHANGE', note?: string, extra: Prisma.JobUpdateManyMutationInput = {}) {
+  private async transition(tx: Tx, jobId: string, from: JobStatus, to: JobStatus, actorId: string | null, type = 'STATUS_CHANGE', note?: string | ReturnType<typeof jobEventNote>, extra: Prisma.JobUpdateManyMutationInput = {}) {
     if (!canTransitionJob(from, to)) throw new BadRequestException(`Cannot move job from ${from} to ${to}`);
     const res = await tx.job.updateMany({ where: { id: jobId, status: from }, data: { status: to, ...extra } });
     if (!res.count) throw new ConflictException('Job status changed concurrently; reload and try again');
-    await tx.jobEvent.create({ data: { jobId, actorId, fromStatus: from, toStatus: to, type, note } });
+    await tx.jobEvent.create({ data: { jobId, actorId, fromStatus: from, toStatus: to, type, ...(typeof note === 'object' ? ev(note) : { note }) } });
   }
 
   async start(user: AuthUser, jobId: string) {
@@ -319,9 +321,9 @@ export class JobsService {
 
     await this.prisma.$transaction(async (tx) => {
       await tx.job.update({ where: { id: jobId }, data: { [field]: now } });
-      await tx.jobEvent.create({ data: { jobId, actorId: user.id, type: 'CONFIRMED', note: `${role} confirmed completion` } });
+      await tx.jobEvent.create({ data: { jobId, actorId: user.id, type: 'CONFIRMED', ...ev(jobEventNote(role === 'customer' ? 'The customer confirmed completion' : 'The professional confirmed completion')) } });
       if (bothConfirmed) {
-        await this.transition(tx, jobId, 'IN_PROGRESS', 'COMPLETED', user.id, 'STATUS_CHANGE', 'Both parties confirmed', { completedAt: now });
+        await this.transition(tx, jobId, 'IN_PROGRESS', 'COMPLETED', user.id, 'STATUS_CHANGE', jobEventNote('Both parties confirmed'), { completedAt: now });
         await tx.appointment.updateMany({ where: { jobId, status: 'RESERVED' }, data: { status: 'DONE' } });
       }
     });
@@ -352,7 +354,7 @@ export class JobsService {
     });
     for (const j of due) {
       await this.prisma.$transaction(async (tx) => {
-        await this.transition(tx, j.id, 'IN_PROGRESS', 'COMPLETED', null, 'AUTO_COMPLETED', `No customer response within ${AUTO_COMPLETE_DAYS} days`, { completedAt: new Date() });
+        await this.transition(tx, j.id, 'IN_PROGRESS', 'COMPLETED', null, 'AUTO_COMPLETED', jobEventNote('No customer response within {days} days', { days: AUTO_COMPLETE_DAYS }), { completedAt: new Date() });
         await tx.appointment.updateMany({ where: { jobId: j.id, status: 'RESERVED' }, data: { status: 'DONE' } });
       });
       await this.photos.publish(j.id);
@@ -375,7 +377,7 @@ export class JobsService {
     const share = dto.lat != null && dto.lng != null;
     await this.prisma.$transaction(async (tx) => {
       await tx.job.update({ where: { id: jobId }, data: { enRouteAt: again ? undefined : now, etaAt, ...(share ? { proLat: dto.lat, proLng: dto.lng, proLocationAt: now } : again ? {} : CLEAR_POSITION) } });
-      await tx.jobEvent.create({ data: { jobId, actorId: user.id, type: again ? 'ETA_UPDATED' : 'ON_THE_WAY', note: `Arrives in about ${dto.etaMinutes} min` } });
+      await tx.jobEvent.create({ data: { jobId, actorId: user.id, type: again ? 'ETA_UPDATED' : 'ON_THE_WAY', ...ev(jobEventNote('Arrives in about {minutes} min', { minutes: dto.etaMinutes })) } });
     });
     const pro = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { id: job.professionalId }, select: { businessName: true, timezone: true, user: { select: { name: true } } } });
     const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: job.customerId }, select: { preferredLanguage: true } });
@@ -462,7 +464,7 @@ export class JobsService {
     if (arrivalView(job)?.state !== 'on_the_way') throw new BadRequestException('Tap "On my way" first');
     await this.prisma.$transaction(async (tx) => {
       await tx.job.update({ where: { id: jobId }, data: { arrivedAt: new Date(), ...CLEAR_POSITION } });
-      await tx.jobEvent.create({ data: { jobId, actorId: user.id, type: 'ARRIVED', note: 'The professional arrived' } });
+      await tx.jobEvent.create({ data: { jobId, actorId: user.id, type: 'ARRIVED', ...ev(jobEventNote('The professional arrived')) } });
     });
     const pro = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { id: job.professionalId }, select: { businessName: true, user: { select: { name: true } } } });
     await this.notifications.notify({
@@ -482,9 +484,9 @@ export class JobsService {
     if (role !== 'professional') throw new ForbiddenException('Only the professional can do this');
     const req = await this.prisma.serviceRequest.findUniqueOrThrow({ where: { id: job.requestId }, select: { instantBooking: true, categoryId: true, category: { select: { slug: true } } } });
     if (!canDeclineBooking({ status: job.status, createdAt: job.createdAt, instantBooking: req.instantBooking })) throw new BadRequestException('Bookings can be declined only in the first 2 hours. You can still cancel the job.');
-    const note = reason?.trim() ? `Booking declined: ${reason.trim()}` : 'Booking declined by the professional';
+    const note = reason?.trim() ? `Booking declined: ${reason.trim()}` : 'Booking declined by the professional'; // cancellation reason (plain text)
     await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, jobId, job.status, 'CANCELLED', user.id, 'BOOKING_DECLINED', note, { cancelledAt: new Date(), cancelledById: user.id, cancellationReason: note, ...CLEAR_POSITION });
+      await this.transition(tx, jobId, job.status, 'CANCELLED', user.id, 'BOOKING_DECLINED', reason?.trim() ? jobEventNote('Booking declined: {reason}', { reason: reason.trim() }) : jobEventNote('Booking declined by the professional'), { cancelledAt: new Date(), cancelledById: user.id, cancellationReason: note, ...CLEAR_POSITION });
       await tx.serviceRequest.update({ where: { id: job.requestId }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
       await this.availability.release(tx, jobId);
       await this.audit.log({ actorId: user.id, action: 'booking.decline', entityType: 'Job', entityId: jobId, metadata: { reason } }, tx);
@@ -585,7 +587,7 @@ export class JobsService {
         }
         await tx.job.update({ where: { id: jobId }, data });
         if (change.scheduledStartAt && job.status === 'ACCEPTED')
-          await this.transition(tx, jobId, 'ACCEPTED', 'SCHEDULED', user.id, 'STATUS_CHANGE', 'Appointment agreed');
+          await this.transition(tx, jobId, 'ACCEPTED', 'SCHEDULED', user.id, 'STATUS_CHANGE', jobEventNote('Appointment agreed'));
       }
       await this.audit.log({ actorId: user.id, action: `job.change.${decision}`, entityType: 'Job', entityId: jobId, metadata: { changeId } }, tx);
     });
@@ -690,7 +692,7 @@ export class JobsService {
     if (!member) throw new BadRequestException('User is not a member of this company');
     await this.prisma.$transaction([
       this.prisma.job.update({ where: { id: jobId }, data: { assignedMemberUserId: memberUserId } }),
-      this.prisma.jobEvent.create({ data: { jobId, actorId: user.id, type: 'ASSIGNED', note: `Assigned to team member` } }),
+      this.prisma.jobEvent.create({ data: { jobId, actorId: user.id, type: 'ASSIGNED', ...ev(jobEventNote('Assigned to team member')) } }),
     ]);
     await this.notifyStatus(memberUserId, jobId, '', 'A job was assigned to you');
     return this.detail(user, jobId);

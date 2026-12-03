@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { formatMoney } from '@unret/shared';
+import { jobEventNote } from '@unret/shared';
+import { ev } from '../../common/job-event';
 import { AuditService } from '../../common/audit.service';
 import { decrypt } from '../../common/crypto';
 import { PrismaService } from '../../common/prisma.service';
@@ -54,7 +56,7 @@ export class PayoutsService {
       try {
         const { reference } = await this.provider.payout({ paymentReference: p.providerReference!, amountMinor: amount, currency: p.currency, jobId: p.jobId, payee: dest.payee });
         await this.prisma.payment.update({ where: { id: p.id }, data: { payoutStatus: 'SENT', payoutReference: reference, payoutAt: new Date() } });
-        await this.prisma.jobEvent.create({ data: { jobId: p.jobId, type: 'PAYOUT_SENT', note: `${formatMoney(amount, p.currency)}${p.kind === 'DEPOSIT' ? ' · deposit' : ''} → ${dest.label}` } });
+        await this.prisma.jobEvent.create({ data: { jobId: p.jobId, type: 'PAYOUT_SENT', ...ev(jobEventNote(p.kind === 'DEPOSIT' ? 'Deposit {amount} → {destination}' : '{amount} → {destination}', { amount: { money: amount, currency: p.currency }, destination: dest.label })) } });
         await this.audit.log({ action: 'payment.payout.sent', entityType: 'Payment', entityId: p.id, metadata: { amount, reference, kind: p.kind, reason } });
         const what = p.kind === 'DEPOSIT' ? 'The deposit' : 'Your payment';
         await this.notifications.notify({ userId: p.job.professional.userId, type: 'PAYMENT_COMPLETED', title: `${what} was sent to your account`, body: `${formatMoney(amount, p.currency)} for "${p.job.request.title}" → ${dest.label}.`, data: { jobId: p.jobId, url: `/jobs/${p.jobId}` } });
@@ -100,7 +102,7 @@ export class PayoutsService {
       await this.provider.refund(p.providerReference!, amount);
       await this.prisma.payment.update({ where: { id: p.id }, data: { status: 'REFUNDED', refundedMinor: p.grossMinor, payoutStatus: 'REFUNDED' } });
       await this.prisma.couponRedemption.updateMany({ where: { paymentId: p.id, status: { in: ['USED', 'RESERVED'] } }, data: { status: 'RELEASED' } });
-      await this.prisma.jobEvent.create({ data: { jobId, type: 'PAYMENT_REFUNDED', note: `${formatMoney(amount, p.currency)} · ${reason}` } });
+      await this.prisma.jobEvent.create({ data: { jobId, type: 'PAYMENT_REFUNDED', ...ev(jobEventNote('{amount} · {reason}', { amount: { money: amount, currency: p.currency }, reason: { t: reason } })) } });
       await this.audit.log({ action: 'payment.refund.auto', entityType: 'Payment', entityId: p.id, metadata: { amount, reason } });
       await this.notifications.notify({ userId: p.job.customerId, type: 'PAYMENT_COMPLETED', title: 'Payment refunded', body: `${formatMoney(amount, p.currency)} for "${p.job.request.title}" was returned to you.`, data: { jobId, url: `/jobs/${jobId}` } });
     }

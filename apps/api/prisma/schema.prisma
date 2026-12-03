@@ -845,6 +845,8 @@ model JobEvent {
   toStatus   JobStatus?
   type       String // STATUS_CHANGE, CHANGE_PROPOSED, CHANGE_ACCEPTED, CONFIRMED, …
   note       String?
+  /// System notes: { key, vars } (see packages/shared/src/job-events.ts); each screen translates them. Null for words a person typed.
+  data       Json?
   createdAt  DateTime   @default(now())
 
   job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)

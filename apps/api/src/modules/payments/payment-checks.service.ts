@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { formatMoney } from '@unret/shared';
+import { jobEventNote } from '@unret/shared';
+import { ev } from '../../common/job-event';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
 import { OPEN_PAYMENT_CHECK, PAYMENT_REMINDER_GRACE_HOURS, PAYMENT_REMINDER_INTERVAL_HOURS, PaymentGap, jobEndsAt, paymentGap, paymentSummary } from '../jobs/jobs.service';
@@ -146,7 +148,7 @@ export class PaymentChecksService {
         body: (gap.customer ? L.confirmNone(title, amount) : L.confirmMarked(title, amount)) + (n === 2 ? L.last : L.again), data,
       });
     }
-    await this.prisma.jobEvent.create({ data: { jobId: j.id, type: 'PAYMENT_REMINDER', note: `Reminder ${n} · job ended ${fmt(ends)} · waiting for ${[gap.customer && 'customer', gap.professional && 'professional'].filter(Boolean).join(' and ')}` } });
+    await this.prisma.jobEvent.create({ data: { jobId: j.id, type: 'PAYMENT_REMINDER', ...ev(jobEventNote(gap.customer && gap.professional ? 'Reminder {n} · the job ended on {date} · waiting for the customer and the professional' : gap.customer ? 'Reminder {n} · the job ended on {date} · waiting for the customer' : 'Reminder {n} · the job ended on {date} · waiting for the professional', { n, date: { date: ends.toISOString() } })) } });
     for (const u of [j.customerId, j.professional.userId]) this.realtime.emitToUser(u, 'job', { jobId: j.id });
   }
 
@@ -183,7 +185,7 @@ export class PaymentChecksService {
     ].join('\n');
     const t = await this.support.createAutomatic({ category: 'payments', subject: `Payment not confirmed: ${j.request.title}`, body: form, priority: 'HIGH', jobId: j.id, paymentId: marked?.id });
     await this.prisma.job.update({ where: { id: j.id }, data: { paymentCheckStage: 3, paymentEscalatedAt: now, paymentTicketId: t.id } });
-    await this.prisma.jobEvent.create({ data: { jobId: j.id, type: 'PAYMENT_ESCALATED', note: `Sent to the UNRET team · ticket #${t.number}` } });
+    await this.prisma.jobEvent.create({ data: { jobId: j.id, type: 'PAYMENT_ESCALATED', ...ev(jobEventNote('Sent to the UNRET team · ticket #{number}', { number: t.number })) } });
     await this.audit.log({ actorId: null, action: 'payment.follow_up.escalated', entityType: 'Job', entityId: j.id, metadata: { ticket: t.number, waitingFor: gap } });
     for (const [u, lang] of [[j.customerId, j.customer.preferredLanguage], [j.professional.userId, j.professional.user.preferredLanguage]] as const) {
       const L = tx(lang);
@@ -194,7 +196,7 @@ export class PaymentChecksService {
 
   private async settle(j: Awaited<ReturnType<PaymentChecksService['load']>>[number], now: Date) {
     await this.prisma.job.update({ where: { id: j.id }, data: { paymentCheckResolvedAt: now } });
-    await this.prisma.jobEvent.create({ data: { jobId: j.id, type: 'PAYMENT_FOLLOW_UP_CLOSED', note: 'Payment complete' } });
+    await this.prisma.jobEvent.create({ data: { jobId: j.id, type: 'PAYMENT_FOLLOW_UP_CLOSED', ...ev(jobEventNote('Payment complete')) } });
     if (j.paymentTicketId) {
       const last = j.payments.filter((p) => ['CONFIRMED', 'SUCCEEDED'].includes(p.status)).at(-1);
       await this.support.systemNote(j.paymentTicketId, `The payment is now complete${last ? ` (${formatMoney(last.grossMinor ?? 0, j.currency)}, ${last.status === 'CONFIRMED' ? 'confirmed by the professional' : 'paid through UNRET'} on ${fmt(last.confirmedAt ?? last.updatedAt)})` : ''}. Nothing else to do unless someone reports a problem.`, 'Payment confirmed after the reminders.');

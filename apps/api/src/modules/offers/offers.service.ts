@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { OPEN_REQUEST_STATUSES, formatMoney } from '@unret/shared';
+import { jobEventNote } from '@unret/shared';
+import { ev } from '../../common/job-event';
 import { AuditService } from '../../common/audit.service';
 import { AuthUser } from '../../common/decorators';
 import { PrismaService } from '../../common/prisma.service';
@@ -180,10 +182,10 @@ export class OffersService {
           scheduledStartAt: rev.proposedStartAt, scheduledEndAt: rev.proposedEndAt,
         },
       });
-      await tx.jobEvent.create({ data: { jobId: j.id, actorId: user.id, toStatus: 'ACCEPTED', type: 'CREATED', note: `Offer v${rev.revision} accepted` } });
+      await tx.jobEvent.create({ data: { jobId: j.id, actorId: user.id, toStatus: 'ACCEPTED', type: 'CREATED', ...ev(jobEventNote('Offer v{revision} accepted', { revision: rev.revision })) } });
       if (scheduled) {
         await this.availability.reserve(tx, offer.professionalId, j.id, rev.proposedStartAt!, rev.proposedEndAt!);
-        await tx.jobEvent.create({ data: { jobId: j.id, actorId: user.id, fromStatus: 'ACCEPTED', toStatus: 'SCHEDULED', type: 'STATUS_CHANGE', note: 'Appointment from offer reserved' } });
+        await tx.jobEvent.create({ data: { jobId: j.id, actorId: user.id, fromStatus: 'ACCEPTED', toStatus: 'SCHEDULED', type: 'STATUS_CHANGE', ...ev(jobEventNote('Appointment from offer reserved')) } });
       }
       const conv = await this.conversations.ensure({ requestId: offer.requestId, customerId: user.id, professionalId: offer.professionalId, jobId: j.id }, tx);
       await this.conversations.system(conv.id, `Offer accepted — job created (${formatMoney(rev.priceMinor, rev.currency)}).`, tx);

@@ -1,5 +1,6 @@
 'use client';
 
+import { jobEventText, jobEventTitle } from '@unret/shared';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -27,7 +28,7 @@ export default function Page() {
 
 function JobDetail() {
   const { id } = useParams<{ id: string }>();
-  const { t, intl } = useT();
+  const { t, intl, locale } = useT();
   const { me } = useAuth();
   const { data: j, loading, reload, setData } = useApi<any>(`/jobs/${id}`);
   const act = useAction(async (path: string, body?: unknown) => { setData(await api(path, { method: 'POST', body: body ?? {} })); });
@@ -172,9 +173,9 @@ function JobDetail() {
               {j.events.map((e: any) => (
                 <li key={e.id} className="text-sm">
                   <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full bg-brand-600" />
-                  <div className="font-medium text-ink dark:text-white">{eventLabel(e, t)}</div>
+                  <div className="font-medium text-ink dark:text-white">{jobEventTitle(e, t)}</div>
                   <div className="text-xs text-ink-muted">{dateTime(e.createdAt, intl)}{e.actor ? ` · ${e.actor.name}` : ''}</div>
-                  {e.note && <div className="text-ink-soft dark:text-white/70">{e.note}</div>}
+                  {jobEventText(e, locale, intl) && <div className="text-ink-soft dark:text-white/70">{jobEventText(e, locale, intl)}</div>}
                 </li>
               ))}
             </ol>
@@ -219,19 +220,6 @@ function JobDetail() {
       <ReviewModal open={modal === 'review'} onClose={() => setModal(null)} onSubmit={async (b) => { await api('/reviews', { body: { ...b, jobId: id } }); setModal(null); reload(); }} />
     </Container>
   );
-}
-
-function eventLabel(e: any, t: (s: string) => string) {
-  const map: Record<string, string> = {
-    CREATED: 'Job created from accepted offer', CONFIRMED: 'Completion confirmed', CHANGE_PROPOSED: 'Change proposed', CHANGE_ACCEPTED: 'Change accepted',
-    CHANGE_REJECTED: 'Change declined', CANCELLED_BY_CUSTOMER: 'Cancelled by customer', CANCELLED_BY_PROFESSIONAL: 'Cancelled by professional',
-    DISPUTE_OPENED: 'Dispute opened', DISPUTE_RESOLVED: 'Dispute resolved', AUTO_COMPLETED: 'Completed automatically', ASSIGNED: 'Assigned to team member',
-    PAYMENT_RECORDED: 'Payment recorded', PAYMENT_SUCCEEDED: 'Paid through UNRET (held until the job is done)',
-    PAYMENT_MARKED_PAID: 'Customer says the payment was sent', PAYMENT_CONFIRMED: 'Professional confirmed receiving the payment',
-    PAYOUT_SENT: 'Payment sent to the professional', PAYMENT_REFUNDED: 'Payment refunded to the customer', PAYMENT_METHOD_CHANGED: 'Payment method changed', PAYMENT_REMINDER: 'Payment reminder sent', PAYMENT_ESCALATED: 'Sent to the UNRET team to check the payment', PAYMENT_FOLLOW_UP_CLOSED: 'Payment complete — reminders stopped',
-  };
-  if (e.type === 'STATUS_CHANGE') return `${t('Status')}: ${t({ ACCEPTED: 'Accepted', SCHEDULED: 'Scheduled', IN_PROGRESS: 'In progress', COMPLETED: 'Completed', CANCELLED: 'Cancelled', DISPUTED: 'Disputed' }[e.toStatus as string] ?? e.toStatus)}`;
-  return t(map[e.type] ?? e.type);
 }
 
 function ChangeModal({ open, onClose, job, onSubmit }: { open: boolean; onClose: () => void; job: any; onSubmit: (b: any) => Promise<void> }) {

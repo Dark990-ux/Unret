@@ -2,6 +2,8 @@ import { BadRequestException, Body, Controller, Get, Injectable, Module, NotFoun
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PaymentMethod } from '@prisma/client';
 import { formatMoney } from '@unret/shared';
+import { jobEventNote } from '@unret/shared';
+import { ev } from '../../common/job-event';
 import { IsDateString, IsIn, IsLatitude, IsLongitude, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 import { AuditService } from '../../common/audit.service';
 import { AuthUser, CurrentUser, Public } from '../../common/decorators';
@@ -142,10 +144,10 @@ export class BookingsService {
           status: 'SCHEDULED', scheduledStartAt: startsAt, scheduledEndAt: endsAt,
         },
       });
-      await tx.jobEvent.create({ data: { jobId: j.id, actorId: user.id, toStatus: 'ACCEPTED', type: 'CREATED', note: 'Booked instantly at the listed price' } });
+      await tx.jobEvent.create({ data: { jobId: j.id, actorId: user.id, toStatus: 'ACCEPTED', type: 'CREATED', ...ev(jobEventNote('Booked instantly at the listed price')) } });
       // The database refuses overlapping appointments, so two people can never book the same slot.
       await this.availability.reserve(tx, pro.id, j.id, startsAt, endsAt);
-      await tx.jobEvent.create({ data: { jobId: j.id, actorId: user.id, fromStatus: 'ACCEPTED', toStatus: 'SCHEDULED', type: 'STATUS_CHANGE', note: 'Appointment reserved' } });
+      await tx.jobEvent.create({ data: { jobId: j.id, actorId: user.id, fromStatus: 'ACCEPTED', toStatus: 'SCHEDULED', type: 'STATUS_CHANGE', ...ev(jobEventNote('Appointment reserved')) } });
       const conv = await this.conversations.ensure({ requestId: req.id, customerId: user.id, professionalId: pro.id, jobId: j.id }, tx);
       await this.conversations.system(conv.id, `Booked instantly: ${name}, ${formatMoney(price, s.currency)}.`, tx);
       if (dto.note?.trim()) await tx.message.create({ data: { conversationId: conv.id, senderId: user.id, body: dto.note.trim() } });

@@ -5,6 +5,8 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PaymentMethod } from '@prisma/client';
 import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Length, MaxLength, Min } from 'class-validator';
 import { checkIban, formatMoney, maskIban } from '@unret/shared';
+import { jobEventNote, paymentMethodWord } from '@unret/shared';
+import { ev } from '../../common/job-event';
 import { decrypt, encrypt } from '../../common/crypto';
 import { requirePro } from '../../common/guards';
 import { AuditService } from '../../common/audit.service';
@@ -128,7 +130,7 @@ export class PaymentsService {
     await this.prisma.$transaction([
       this.prisma.job.update({ where: { id: jobId }, data: { paymentMethod: method } }),
       this.prisma.payment.updateMany({ where: { jobId, status: { in: ['AWAITING_CONFIRMATION', 'PENDING'] } }, data: { status: 'FAILED' } }),
-      this.prisma.jobEvent.create({ data: { jobId, actorId: user.id, type: 'PAYMENT_METHOD_CHANGED', note: method } }),
+      this.prisma.jobEvent.create({ data: { jobId, actorId: user.id, type: 'PAYMENT_METHOD_CHANGED', ...ev(jobEventNote('New method: {method}', { method: paymentMethodWord(method) })) } }),
     ]);
     await this.notifications.notify({ userId: otherUserId, type: 'JOB_STATUS_CHANGED', title: 'Payment method changed', body: `The customer will pay for "${job.request.title}" ${({ TRANSFER: 'by card / bank transfer', CASH: 'in cash', PLATFORM: 'through UNRET' } as Record<string, string>)[method]}.`, data: { jobId, url: `/jobs/${jobId}` } });
     return this.jobs.detail(user, jobId);
@@ -147,7 +149,7 @@ export class PaymentsService {
       await this.prisma.payment.create({
         data: { jobId, method: job.paymentMethod, kind, grossMinor: amount, payoutMinor: amount, currency: job.currency, status: 'AWAITING_CONFIRMATION', customerMarkedPaidAt: new Date(), paymentMethodNote: dto.note || null },
       });
-      await this.prisma.jobEvent.create({ data: { jobId, actorId: user.id, type: 'PAYMENT_MARKED_PAID', note: `${formatMoney(amount, job.currency)}${kind === 'DEPOSIT' ? ' · deposit' : ''}` } });
+      await this.prisma.jobEvent.create({ data: { jobId, actorId: user.id, type: 'PAYMENT_MARKED_PAID', ...ev(jobEventNote(kind === 'DEPOSIT' ? 'Deposit {amount}' : '{amount}', { amount: { money: amount, currency: job.currency } })) } });
     }
     await this.notifications.notify({
       userId: otherUserId, type: 'PAYMENT_TO_CONFIRM', title: 'Please confirm the payment',
@@ -175,7 +177,7 @@ export class PaymentsService {
     const p = awaiting
       ? await this.prisma.payment.update({ where: { id: awaiting.id }, data: { ...data, paymentMethodNote: dto.note ?? awaiting.paymentMethodNote } })
       : await this.prisma.payment.create({ data: { ...data, jobId, method: job.paymentMethod, currency: job.currency, paymentMethodNote: dto.note || null } });
-    await this.prisma.jobEvent.create({ data: { jobId, actorId: user.id, type: 'PAYMENT_CONFIRMED', note: `${formatMoney(amount, job.currency)} · ${job.paymentMethod === 'CASH' ? 'cash' : 'transfer'}` } });
+    await this.prisma.jobEvent.create({ data: { jobId, actorId: user.id, type: 'PAYMENT_CONFIRMED', ...ev(jobEventNote(job.paymentMethod === 'CASH' ? '{amount} · cash' : '{amount} · bank transfer', { amount: { money: amount, currency: job.currency } })) } });
     await this.audit.log({ actorId: user.id, action: 'payment.confirm', entityType: 'Payment', entityId: p.id, metadata: { jobId, amount, method: job.paymentMethod } });
     await this.notifications.notify({
       userId: otherUserId, type: 'PAYMENT_COMPLETED', title: 'Payment confirmed',
@@ -268,7 +270,7 @@ export class PaymentsService {
     await this.coupons.onPaymentResult(p.id, status === 'SUCCEEDED');
     await this.audit.log({ action: `payment.${status.toLowerCase()}`, entityType: 'Payment', entityId: p.id, metadata: { reference } });
     if (status !== 'SUCCEEDED') return;
-    await this.prisma.jobEvent.create({ data: { jobId: p.jobId, type: 'PAYMENT_SUCCEEDED', note: formatMoney(p.grossMinor, p.currency) } });
+    await this.prisma.jobEvent.create({ data: { jobId: p.jobId, type: 'PAYMENT_SUCCEEDED', ...ev(jobEventNote('{amount}', { amount: { money: p.grossMinor, currency: p.currency } })) } });
     await this.notifications.notify({ userId: p.job.customerId, type: 'PAYMENT_COMPLETED', title: p.kind === 'DEPOSIT' ? 'Deposit received by UNRET' : 'Payment received by UNRET', body: p.kind === 'DEPOSIT' ? `${formatMoney(p.grossMinor, p.currency)} deposit for "${p.job.request.title}" is held and released to the professional when the work starts.` : `${formatMoney(p.grossMinor, p.currency)} for "${p.job.request.title}" is held safely and sent to the professional when the job is done.`, data: { jobId: p.jobId, url: `/jobs/${p.jobId}` } });
     await this.notifications.notify({ userId: p.job.professional.userId, type: 'PAYMENT_COMPLETED', title: 'The customer paid through UNRET', body: `${formatMoney(p.grossMinor, p.currency)} for "${p.job.request.title}" is held by UNRET and sent to you when the job is completed.`, data: { jobId: p.jobId, url: `/jobs/${p.jobId}` } });
     if (p.job.status === 'COMPLETED') await this.payouts.releaseForJob(p.jobId);

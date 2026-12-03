@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { jobEventText, jobEventTitle } from '@unret/shared';
 import { useState } from 'react';
 import { Alert as RNAlert, Linking, View } from 'react-native';
 import { DateTimeField } from '@/components/domain';
@@ -17,19 +18,11 @@ import { RateCustomer } from '@/components/customer-rating';
 import { useRealtime } from '@/lib/realtime';
 
 const STEPS = ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'];
-const STATUS_NAMES: Record<string, string> = { ACCEPTED: 'Accepted', SCHEDULED: 'Scheduled', IN_PROGRESS: 'In progress', COMPLETED: 'Completed', CANCELLED: 'Cancelled', DISPUTED: 'Disputed' };
-const EVENT_NAMES: Record<string, string> = {
-  CREATED: 'Job created from accepted offer', CONFIRMED: 'Completion confirmed', CHANGE_PROPOSED: 'Change proposed', CHANGE_ACCEPTED: 'Change accepted', CHANGE_REJECTED: 'Change declined',
-  DISPUTE_OPENED: 'Dispute opened', DISPUTE_RESOLVED: 'Dispute resolved', AUTO_COMPLETED: 'Completed automatically',
-  PAYMENT_SUCCEEDED: 'Paid through UNRET (held until the job is done)', PAYMENT_MARKED_PAID: 'Customer says the payment was sent',
-  PAYMENT_CONFIRMED: 'Professional confirmed receiving the payment', PAYOUT_SENT: 'Payment sent to the professional',
-  PAYMENT_REFUNDED: 'Payment refunded to the customer', PAYMENT_METHOD_CHANGED: 'Payment method changed', PAYMENT_REMINDER: 'Payment reminder sent', PAYMENT_ESCALATED: 'Sent to the UNRET team to check the payment', PAYMENT_FOLLOW_UP_CLOSED: 'Payment complete — reminders stopped', PAYMENT_RECORDED: 'Payment recorded',
-};
 type SheetKind = null | 'change' | 'cancel' | 'dispute' | 'review' | 'payment';
 
 export default function JobDetail() {
   const { id, booked } = useLocalSearchParams<{ id: string; booked?: string }>();
-  const { t, intl } = useT();
+  const { t, intl, locale } = useT();
   const th = useTheme();
   const { me } = useAuth();
   const { data: j, loading, reload, setData, refresh, refreshing } = useApi<any>(`/jobs/${id}`);
@@ -134,7 +127,7 @@ export default function JobDetail() {
       <JobPhotos job={j} onUpdated={setData} />
       <Button variant="outline" title={`🧾 ${t('Work and payment statement')}`} onPress={async () => { try { const { url } = await api<{ url: string }>(`/documents/jobs/${id}/statement-link`, { body: {} }); await Linking.openURL(url); } catch (e) { setErr((e as Error).message); } }} />
       <Section title={t('Timeline')}>
-        <Card>{j.events.map((e: any) => <View key={e.id}><Text variant="label">{e.toStatus ? `${t('Status')}: ${t(STATUS_NAMES[e.toStatus] ?? e.toStatus)}` : t(EVENT_NAMES[e.type] ?? e.type)}</Text><Text variant="small">{dateTime(e.createdAt, intl)}{e.actor ? ` · ${e.actor.name}` : ''}{e.note ? ` — ${e.note}` : ''}</Text></View>)}</Card>
+        <Card>{j.events.map((e: any) => <View key={e.id}><Text variant="label">{jobEventTitle(e, t)}</Text><Text variant="small">{dateTime(e.createdAt, intl)}{e.actor ? ` · ${e.actor.name}` : ''}</Text>{jobEventText(e, locale, intl) ? <Text variant="small">{jobEventText(e, locale, intl)}</Text> : null}</View>)}</Card>
       </Section>
 
       <Section title={t('Need help?')}>

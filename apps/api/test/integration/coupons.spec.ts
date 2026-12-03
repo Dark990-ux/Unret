@@ -69,6 +69,10 @@ it('a deposit and the rest each get their part of the discount: the whole job ge
   const paid = await api.prisma.payment.findMany({ where: { jobId, status: 'SUCCEEDED' } });
   expect(paid.reduce((s, p) => s + p.grossMinor, 0)).toBe(40500);
   expect(await api.ok('/coupons/welcome', { token: c.token })).toBeNull();
+  // The history stores keys and values, translated by each screen.
+  const history = (await api.ok(`/jobs/${jobId}`, { token: c.token })).events;
+  expect(history.find((e: any) => e.type === 'CREATED').data).toEqual({ key: 'Offer v{revision} accepted', vars: { revision: 1 } });
+  expect(history.find((e: any) => e.type === 'PAYMENT_SUCCEEDED').data).toEqual({ key: '{amount}', vars: { amount: { money: 8100, currency: 'RON' } } });
 });
 
 it('a fixed-amount code and an "at most" limit count for the whole job, not for each payment', async () => {
