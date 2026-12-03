@@ -61,6 +61,12 @@ export function productionProblems(env: NodeJS.ProcessEnv = process.env): { erro
   if (!web || /localhost|127\.0\.0\.1/.test(web)) errors.push('PUBLIC_WEB_URL (or WEB_ORIGIN) must be the public website address, not localhost: it is used in email links.');
   if (!env.PUBLIC_API_URL || /localhost|127\.0\.0\.1/.test(env.PUBLIC_API_URL)) errors.push('PUBLIC_API_URL must be the public API address (e.g. https://api.unret.ro): it is used in document links.');
 
+  // Files and several servers.
+  if (env.STORAGE_DRIVER === 's3') {
+    if (!env.S3_BUCKET) errors.push('STORAGE_DRIVER=s3 needs S3_BUCKET (and S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY, plus S3_ENDPOINT for non-Amazon storage).');
+  } else warnings.push(`Uploaded files are stored on this server's disk (${env.STORAGE_DIR || './uploads'}). Back that folder up, and use STORAGE_DRIVER=s3 before running more than one API server.`);
+  if (!env.REDIS_URL) warnings.push('REDIS_URL is not set: request limits, live updates and scheduled jobs work for one API server only, and emails are sent without a retry queue.');
+
   // Optional services: the app works without them, but the team should know.
   if (!env.SMTP_HOST) warnings.push('SMTP_HOST is not set: emails are only written to the log, nobody receives them (see docs/email.md).');
   if (!env.SMS_PROVIDER || env.SMS_PROVIDER === 'log') warnings.push('SMS_PROVIDER is not set: phone numbers are not confirmed and SMS are only written to the log.');

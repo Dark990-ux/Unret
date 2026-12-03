@@ -15,6 +15,9 @@ const good: NodeJS.ProcessEnv = {
   SMTP_HOST: 'smtp.example.net',
   SMS_PROVIDER: 'smsapi',
   INVOICING_PROVIDER: 'smartbill',
+  STORAGE_DRIVER: 's3',
+  S3_BUCKET: 'unret-files',
+  REDIS_URL: 'redis://cache:6379',
 };
 const quiet = { warn: () => undefined };
 
@@ -54,6 +57,13 @@ describe('production settings check', () => {
     expect(w).toMatch(/SMTP_HOST/);
     expect(w).toMatch(/SMS_PROVIDER/);
     expect(w).toMatch(/INVOICING_PROVIDER/);
+  });
+
+  it('files and several servers: S3 needs a bucket; disk storage and no Redis only warn', () => {
+    expect(productionProblems({ ...good, S3_BUCKET: undefined }).errors.join()).toMatch(/S3_BUCKET/);
+    const w = productionProblems({ ...good, STORAGE_DRIVER: undefined, REDIS_URL: undefined });
+    expect(w.errors).toEqual([]);
+    expect(w.warnings.join()).toMatch(/server's disk[\s\S]*REDIS_URL/);
   });
 
   it('stops startup with a readable list of what to fix', () => {

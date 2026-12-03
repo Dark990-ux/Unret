@@ -33,3 +33,17 @@ The API logs a warning at every start. Never use it where real customers pay.
 - Set `PUBLIC_API_URL` for the website too (the same address as the API's). The website's Content-Security-Policy
   allows pictures and voice messages only from the website itself and that address.
 - `API_INTERNAL_URL` is where the website forwards `/api/v1` requests (the API's address inside your servers).
+
+## Files and running more than one API server
+
+One API server works out of the box: files go to `STORAGE_DIR` on its disk (back that folder up), and request
+limits, live updates and scheduled jobs live in that server. To run two or more API servers (or to keep files
+off the server):
+
+- **Files:** set `STORAGE_DRIVER=s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (and
+  `S3_ENDPOINT` for Cloudflare R2, Backblaze B2, DigitalOcean Spaces or MinIO). Keep the bucket private: people
+  only get files through the API's signed, time-limited links. To move the files uploaded so far, run
+  `pnpm --filter @unret/api files:to-s3` once (it copies them with their names and types; nothing is deleted).
+- **Redis (`REDIS_URL`):** all servers then share request limits (e.g. sign-in attempts), live updates reach
+  people connected to any server, and only one server runs the scheduled jobs (reminders, payment checks,
+  invoices). If that server stops, another takes over within a minute.

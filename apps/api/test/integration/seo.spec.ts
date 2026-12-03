@@ -16,7 +16,9 @@ it('a city page lists professionals serving that city, with prices and nearby ci
   const pro = await newProfessional(api, 'Seo Handyman');
   await api.prisma.professionalService.updateMany({ where: { professionalId: pro.professionalId }, data: { pricingType: 'FIXED', indicativePriceMinor: 9900 } });
   // The page shows the best 12: make this one rank first among the test accounts.
-  await api.prisma.professionalProfile.update({ where: { id: pro.professionalId }, data: { ratingAvg: 5, ratingCount: 400, completedJobs: 400 } });
+  // Earlier test runs left boosted accounts too, so go above all of them.
+  const top = await api.prisma.professionalProfile.aggregate({ _max: { ratingCount: true, completedJobs: true } });
+  await api.prisma.professionalProfile.update({ where: { id: pro.professionalId }, data: { ratingAvg: 5, ratingCount: (top._max.ratingCount ?? 0) + 1, completedJobs: (top._max.completedJobs ?? 0) + 1 } });
   const d = await api.ok('/seo/landing?service=mester-reparatii&city=bucuresti');
   expect(d.city).toEqual({ name: 'București', slug: 'bucuresti' });
   expect(d.professionals.some((p: any) => p.id === pro.professionalId)).toBe(true);

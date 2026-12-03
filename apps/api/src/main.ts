@@ -5,6 +5,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { assertProductionConfig } from './common/production-check';
+import { redisUrl } from './common/redis';
+import { RedisIoAdapter } from './common/redis-io-adapter';
 import { ErrorCaptureFilter, ErrorsService } from './modules/errors/errors.module';
 
 export async function createApp() {
@@ -19,6 +21,9 @@ export async function createApp() {
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, transformOptions: { enableImplicitConversion: false } }));
   app.enableShutdownHooks();
+  // Several API servers: live updates reach people connected to any of them.
+  const redis = redisUrl();
+  if (redis) { const io = new RedisIoAdapter(app, redis); io.connect(); app.useWebSocketAdapter(io); }
   // Unexpected server errors are recorded in Administration → Errors.
   app.useGlobalFilters(new ErrorCaptureFilter(app.get(HttpAdapterHost).httpAdapter, app.get(ErrorsService)));
 

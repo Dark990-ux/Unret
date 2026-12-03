@@ -11,6 +11,9 @@ import { AiModule } from './modules/ai/ai.module';
 import { JwtAuthGuard, RolesGuard } from './common/guards';
 import { PrismaModule } from './common/prisma.service';
 import { HealthController } from './health.controller';
+import { CronLeader } from './common/cron-leader';
+import { sharedRedis } from './common/redis';
+import { RedisThrottlerStorage } from './common/redis-throttler';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AvailabilityModule } from './modules/availability/availability.module';
@@ -59,6 +62,8 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
       throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
       // Automated tests sign in many times a minute; the switch only works in test mode.
       skipIf: () => process.env.NODE_ENV === 'test' && process.env.THROTTLE_DISABLED === 'true',
+      // With Redis the limits are shared by all API servers (ConfigModule above has loaded .env by now).
+      ...(sharedRedis() ? { storage: new RedisThrottlerStorage(sharedRedis()!) } : {}),
     }),
     ScheduleModule.forRoot(),
     PrismaModule,
@@ -112,6 +117,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    CronLeader,
   ],
 })
 export class AppModule {}

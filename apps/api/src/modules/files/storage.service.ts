@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
-import { promises as fs } from 'fs';
 import * as path from 'path';
 import sharp from 'sharp';
+import { BlobStore, blobStoreFromEnv } from './blob-store';
 
 export type FilePurpose = 'avatar' | 'portfolio' | 'request' | 'message' | 'verification' | 'logo' | 'support' | 'job' | 'voice';
 
@@ -53,18 +53,17 @@ async function cleanImage(buffer: Buffer, mime: string): Promise<Buffer> {
 const PUBLIC_PURPOSES: FilePurpose[] = ['avatar', 'logo', 'portfolio'];
 
 /**
- * S3-compatible storage abstraction. The local-disk driver is used in development;
- * in production replace `put`/`read` with an S3 client and return presigned URLs.
- * Every download URL is signed and time-limited; personal documents are never public.
+ * Uploaded files: on this server's disk (default) or in S3-compatible cloud storage (STORAGE_DRIVER=s3), which
+ * every API server shares. Every download URL is signed and time-limited; personal documents are never public.
  */
 @Injectable()
 export class StorageService {
-  private dir: string;
+  private blobs: BlobStore;
   private secret: string;
   private baseUrl: string;
 
   constructor(config: ConfigService) {
-    this.dir = path.resolve(config.get('STORAGE_DIR') ?? './uploads');
+    this.blobs = blobStoreFromEnv(path.resolve(config.get('STORAGE_DIR') ?? './uploads'));
     this.secret = config.getOrThrow('FILE_SIGNING_SECRET');
     this.baseUrl = config.get('PUBLIC_API_URL') ?? 'http://localhost:4000';
   }
@@ -78,10 +77,7 @@ export class StorageService {
     if (purpose === 'voice' && !looksLikeAudio(file.buffer)) throw new BadRequestException('This is not an audio recording');
     const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 6);
     const key = `${purpose}/${ownerId}/${randomUUID()}${ext}`;
-    const full = this.resolve(key);
-    await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, await cleanImage(file.buffer, mime));
-    await fs.writeFile(full + '.meta', JSON.stringify({ mime, name: file.originalname }));
+    await this.blobs.write(key, await cleanImage(file.buffer, mime), { mime, name: file.originalname });
     return { key, name: file.originalname, mime };
   }
 
@@ -108,51 +104,40 @@ export class StorageService {
     const expected = Buffer.from(this.sign(key, exp));
     const given = Buffer.from(sig ?? '');
     if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw new NotFoundException();
-    const full = this.resolve(key);
-    try {
-      const [data, meta] = await Promise.all([fs.readFile(full), fs.readFile(full + '.meta', 'utf8')]);
-      return { data, ...(JSON.parse(meta) as { mime: string; name: string }) };
-    } catch {
-      throw new NotFoundException();
-    }
+    this.checkKey(key);
+    return this.blobs.read(key);
   }
 
   /** Reads a file uploaded by `ownerId` for `purpose` (server-side use only, e.g. analysing a request photo). */
   async readOwned(key: string, ownerId: string, purpose: FilePurpose) {
     this.assertOwned(key, ownerId, purpose);
-    const full = this.resolve(key);
     try {
-      const [data, meta] = await Promise.all([fs.readFile(full), fs.readFile(full + '.meta', 'utf8')]);
-      return { data, ...(JSON.parse(meta) as { mime: string; name: string }) };
-    } catch {
-      throw new NotFoundException('File not found');
+      return await this.blobs.read(key);
+    } catch (e) {
+      if (e instanceof NotFoundException) throw new NotFoundException('File not found');
+      throw e;
     }
   }
 
   /** Copies a stored file under another purpose (e.g. a job photo that becomes a public portfolio photo). */
   async copy(key: string, ownerId: string, purpose: FilePurpose) {
-    if (key.includes('..')) throw new BadRequestException('Invalid file reference');
-    const src = this.resolve(key);
+    this.checkKey(key);
     const newKey = `${purpose}/${ownerId}/${randomUUID()}${path.extname(key)}`;
-    const dst = this.resolve(newKey);
-    await fs.mkdir(path.dirname(dst), { recursive: true });
-    await fs.copyFile(src, dst);
-    await fs.copyFile(src + '.meta', dst + '.meta');
+    await this.blobs.copy(key, newKey);
     return newKey;
   }
 
   async remove(key: string) {
-    await fs.rm(this.resolve(key), { force: true });
-    await fs.rm(this.resolve(key) + '.meta', { force: true });
+    this.checkKey(key);
+    await this.blobs.remove(key);
   }
 
   private sign(key: string, exp: number) {
     return createHmac('sha256', this.secret).update(`${key}:${exp}`).digest('base64url');
   }
 
-  private resolve(key: string) {
-    const full = path.resolve(this.dir, key);
-    if (!full.startsWith(this.dir + path.sep)) throw new BadRequestException('Invalid key');
-    return full;
+  /** Keys look like purpose/owner/file: nothing that could reach outside the storage. */
+  private checkKey(key: string) {
+    if (!key || key.includes('..') || key.startsWith('/') || key.includes('\\')) throw new BadRequestException('Invalid key');
   }
 }
