@@ -25,7 +25,7 @@ function Offers() {
         <Card className="divide-y divide-surface-line dark:divide-white/10">
           {data.map((o) => (
             <Link key={o.id} href={o.job ? `/jobs/${o.job.id}` : `/pro/requests/${o.request.id}`} className="flex flex-col gap-2 p-4 hover:bg-surface-sunk/60 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-white/5">
-              <div className="min-w-0"><div className="truncate font-medium text-ink dark:text-white">{o.request.title}</div><div className="text-sm text-ink-muted">{o.request.city} · v{o.currentRevision} · {timeAgo(o.updatedAt, intl)}</div></div>
+              <div className="min-w-0"><div className="truncate font-medium text-ink dark:text-white">{o.request.title}</div><div className="text-sm text-ink-muted">{o.request.city} · v{o.currentRevision}{o.latest.depositPercent ? ` · ${t('Deposit {pct}%', { pct: o.latest.depositPercent })}` : ''} · {timeAgo(o.updatedAt, intl)}</div></div>
               <div className="flex items-center gap-3"><span className="font-semibold tabular-nums">{money(o.latest.priceMinor, o.latest.currency, intl)}</span><StatusBadge status={o.status} /></div>
             </Link>
           ))}

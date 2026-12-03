@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { CalendarDays, MapPin, MessageSquare, ThumbsDown, Wifi } from 'lucide-react';
 import { Alert, Badge, Button, Card, Checkbox, Empty, Field, Input, KeyValue, PageHeader, PageLoader, Select, StatusBadge, Textarea } from '@/components/ui-exports';
 import { ProShell } from '@/components/shell';
-import { DepositPicker, methodIcon, methodLabel } from '@/components/payment';
+import { DepositLine, DepositPicker, methodIcon, methodLabel } from '@/components/payment';
 import { api } from '@/lib/api';
 import { date, dateTime, fromLocalInput, majorToMinor, money, period, toLocalInput } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
@@ -85,6 +85,7 @@ function ProRequest() {
               {offer.status === 'MODIFICATION_REQUESTED' && <Alert tone="amber">{t('The customer asked for changes. Check your messages, then revise the offer.')}</Alert>}
               <div className="text-2xl font-semibold">{money(latest.priceMinor, latest.currency, intl)} <span className="text-sm font-normal text-ink-muted">{latest.priceType === 'FIXED' ? t('Fixed price') : t('Estimate')} · v{offer.currentRevision}</span></div>
               <p className="whitespace-pre-line text-sm text-ink-soft dark:text-white/75">{latest.description}</p>
+              {latest.depositPercent ? <DepositLine priceMinor={latest.priceMinor} percent={latest.depositPercent} note={latest.depositNote} currency={latest.currency} /> : <p className="text-sm text-ink-muted">{t('No deposit')}</p>}
               {latest.proposedStartAt && <p className="inline-flex items-center gap-1.5 text-sm"><CalendarDays className="h-4 w-4" />{dateTime(latest.proposedStartAt, intl)}</p>}
               <p className="text-xs text-ink-muted">{t('Valid until {date}', { date: date(offer.expiresAt, intl) })}</p>
               {canEdit && (

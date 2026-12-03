@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { DateTimeField } from '@/components/domain';
-import { DepositPicker, methodIcon, methodLabel } from '@/components/payment';
+import { DepositLine, DepositPicker, methodIcon, methodLabel } from '@/components/payment';
 import { useTheme } from '@/components/theme';
 import { Alert, Badge, Button, Card, Empty, Field, Input, KV, Loader, Row, Screen, Section, Segmented, StatusBadge, Text } from '@/components/ui';
 import { absUrl, api } from '@/lib/api';
@@ -56,6 +56,7 @@ export default function ProRequest() {
             <Row style={{ justifyContent: 'space-between' }}><Text variant="title">{money(latest.priceMinor, latest.currency, intl)}</Text><StatusBadge status={offer.status} /></Row>
             {offer.status === 'MODIFICATION_REQUESTED' && <Alert tone="amber">{t('The customer asked for changes. Check your messages, then revise the offer.')}</Alert>}
             <Text>{latest.description}</Text>
+            {latest.depositPercent ? <DepositLine priceMinor={latest.priceMinor} percent={latest.depositPercent} note={latest.depositNote} currency={latest.currency} /> : <Text variant="small">{t('No deposit')}</Text>}
             {latest.proposedStartAt && <Text variant="small">📅 {dateTime(latest.proposedStartAt, intl)}</Text>}
             <Text variant="small">{t('Valid until {date}', { date: date(offer.expiresAt, intl) })} · v{offer.currentRevision}</Text>
             {canEdit && <Button title={t('Revise offer')} variant="soft" onPress={() => setEditing(true)} />}

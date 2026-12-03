@@ -2083,4 +2083,5 @@ export const ro: Record<string, string> = {
   "No service matches “{q}”.": "Niciun serviciu nu se potrivește cu „{q}”.",
   "Add “{q}” as another service": "Adaugă „{q}” ca alt serviciu",
   "1 service found": "1 serviciu găsit",
+  "Deposit {pct}%": "Avans {pct}%",
 };
