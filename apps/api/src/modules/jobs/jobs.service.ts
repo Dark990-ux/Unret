@@ -303,7 +303,13 @@ export class JobsService {
   async start(user: AuthUser, jobId: string) {
     const { job, role, otherUserId } = await this.access(user, jobId);
     if (role !== 'professional') throw new ForbiddenException('Only the professional can start the job');
-    await this.prisma.$transaction((tx) => this.transition(tx, jobId, job.status, 'IN_PROGRESS', user.id, 'STATUS_CHANGE', undefined, { ...CLEAR_POSITION, arrivedAt: job.enRouteAt && !job.arrivedAt ? new Date() : undefined }));
+    // No appointment was ever agreed: the start time becomes the appointment, so the job has a date in its history,
+    // calendars and payment reminders (which count from the job's time).
+    const now = new Date();
+    const unscheduled = !job.scheduledStartAt;
+    await this.prisma.$transaction((tx) => this.transition(tx, jobId, job.status, 'IN_PROGRESS', user.id, 'STATUS_CHANGE',
+      unscheduled ? jobEventNote('Started without an agreed appointment · the start time was saved as the appointment') : undefined,
+      { ...CLEAR_POSITION, arrivedAt: job.enRouteAt && !job.arrivedAt ? now : undefined, ...(unscheduled ? { scheduledStartAt: now } : {}) }));
     await this.payouts.releaseDeposit(jobId);
     await this.notifyStatus(otherUserId, jobId, job.request.title, 'Work has started');
     return this.detail(user, jobId);

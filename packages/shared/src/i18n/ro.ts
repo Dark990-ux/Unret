@@ -2070,4 +2070,9 @@ export const ro: Record<string, string> = {
   "Transfer": "Transfer",
   "Limit": "Limită",
   "Test": "Test",
+  "No appointment time was agreed. Start now? The current time is saved as the appointment.": "Nu a fost stabilită o oră pentru programare. Începi acum? Ora de acum se salvează ca programare.",
+  "No time was set": "Nu a fost stabilită o oră",
+  "Deposit paid and on its way to {name}. {amount} is left to pay.": "Avans plătit și în drum spre {name}. Mai sunt de plată {amount}.",
+  "The deposit is on its way to you. If you have not added a payout account yet, add it to receive the money.": "Avansul este în drum spre tine. Dacă nu ai adăugat încă un cont de încasare, adaugă-l ca să primești banii.",
+  "Started without an agreed appointment · the start time was saved as the appointment": "Începută fără o programare stabilită · ora de începere a fost salvată ca programare",
 };

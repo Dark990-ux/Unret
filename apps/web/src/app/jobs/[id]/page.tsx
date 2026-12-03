@@ -55,7 +55,7 @@ function JobDetail() {
         actions={<>
           {j.conversationId && <Button variant="outline" href={`/messages/${j.conversationId}`}><MessageSquare className="h-4 w-4" />{t('Messages')}</Button>}
           {j.viewerRole !== 'admin' && <Button variant="outline" onClick={() => openDocument(() => api(`/documents/jobs/${id}/statement-link`, { body: {} }))} title={t('Work and payment statement (PDF / print)')}>🧾 {t('Statement')}</Button>}
-          {can('start') && <Button onClick={() => act.run(`/jobs/${id}/start`)} loading={act.pending}><Play className="h-4 w-4" />{t('Start work')}</Button>}
+          {can('start') && <Button onClick={() => { if (j.scheduledStartAt || confirm(t('No appointment time was agreed. Start now? The current time is saved as the appointment.'))) act.run(`/jobs/${id}/start`); }} loading={act.pending}><Play className="h-4 w-4" />{t('Start work')}</Button>}
           {can('confirm_completion') && <Button onClick={() => act.run(`/jobs/${id}/confirm-completion`)} loading={act.pending}><Check className="h-4 w-4" />{isCustomer ? t('Confirm job is done') : t('Mark as finished')}</Button>}
           {can('review') && <Button onClick={() => setModal('review')}><Star className="h-4 w-4" />{t('Leave a review')}</Button>}
           {isCustomer && j.status === 'COMPLETED' && <BookAgainButton jobId={j.id} variant={can('review') ? 'outline' : 'primary'} />}
@@ -126,7 +126,7 @@ function JobDetail() {
             </div>
             <KeyValue items={[
               [t('Agreed price'), <span key="p" className="text-lg">{money(j.agreedPriceMinor, j.currency, intl)} <span className="text-sm font-normal text-ink-muted">({j.priceType === 'FIXED' ? t('Fixed price') : t('Estimate')})</span></span>],
-              [t('Appointment'), j.scheduledStartAt ? `${dateTime(j.scheduledStartAt, intl)} – ${new Date(j.scheduledEndAt).toLocaleTimeString(intl, { timeStyle: 'short' })}` : t('To be agreed — propose a time')],
+              [t('Appointment'), j.scheduledStartAt ? `${dateTime(j.scheduledStartAt, intl)}${j.scheduledEndAt ? ` – ${new Date(j.scheduledEndAt).toLocaleTimeString(intl, { timeStyle: 'short' })}` : ''}` : can('propose_change') ? t('To be agreed — propose a time') : t('No time was set')],
               [t('Location'), j.request.serviceMode === 'REMOTE' ? t('Remote') : [j.request.addressText, j.request.city].filter(Boolean).join(', ')],
             ]} />
             <div className="mt-4 border-t border-surface-line pt-4 dark:border-white/10">

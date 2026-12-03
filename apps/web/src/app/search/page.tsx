@@ -58,7 +58,7 @@ function SearchPage() {
       ) : <h1 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">{t('Find professionals')}</h1>}
       <form onSubmit={apply} className="mt-5 grid gap-2 sm:grid-cols-[1.3fr_1fr_1fr_auto_auto]">
         <CategorySelect value={f.category} onChange={(v) => setF({ ...f, category: v })} includeParents placeholder={t('All services')} />
-        <CitySelect value={f.city} onChange={(c) => setF({ ...f, city: c })} allowEmpty />
+        <CitySelect value={f.city} onChange={(c) => setF({ ...f, city: c })} allowEmpty ariaLabel={t('City')} />
         <Input placeholder={anyService ? t('e.g. piano tuning, bike repair, chimney sweep') : t('Name or keyword')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label={t('Name or keyword')} autoFocus={anyService} data-testid="search-words" />
         <Button type="button" variant="outline" onClick={() => setFiltersOpen((x) => !x)} aria-expanded={filtersOpen}><SlidersHorizontal className="h-4 w-4" />{t('Filters')}</Button>
         <Button type="submit">{t('Search')}</Button>

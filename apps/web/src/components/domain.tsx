@@ -42,11 +42,12 @@ export function CategorySelect({ value, onChange, includeParents, placeholder, r
   );
 }
 
-export function CitySelect({ value, onChange, country = 'RO', allowEmpty, id }: { value: string; onChange: (city: string, lat?: number, lng?: number) => void; country?: string; allowEmpty?: boolean; id?: string }) {
+/** Inside a <Field> the field's visible label names it; on its own, pass `ariaLabel`. */
+export function CitySelect({ value, onChange, country = 'RO', allowEmpty, id, ariaLabel }: { value: string; onChange: (city: string, lat?: number, lng?: number) => void; country?: string; allowEmpty?: boolean; id?: string; ariaLabel?: string }) {
   const { t } = useT();
   const cities = citiesFor(country);
   return (
-    <Select id={id} value={value} aria-label={id ? undefined : t('City')} onChange={(e) => { const c = cities.find((x) => x.name === e.target.value); onChange(e.target.value, c?.lat, c?.lng); }}>
+    <Select id={id} value={value} aria-label={ariaLabel} onChange={(e) => { const c = cities.find((x) => x.name === e.target.value); onChange(e.target.value, c?.lat, c?.lng); }}>
       {allowEmpty && <option value="">{t('Any city')}</option>}
       {!allowEmpty && !value && <option value="">{t('Choose a city')}</option>}
       {cities.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}

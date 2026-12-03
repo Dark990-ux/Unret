@@ -148,6 +148,8 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
   const depositDiscount = coupon && platform ? coupon.depositDiscountMinor ?? 0 : 0;
   const usedDiscount = coupon?.usedMinor ?? 0;
   const started = ['IN_PROGRESS', 'COMPLETED'].includes(job.status);
+  // The deposit is released when the work starts; say "sent" only once it really was.
+  const depositSent = job.payments.some((p: any) => p.kind === 'DEPOSIT' && p.payoutStatus === 'SENT');
 
   let text: string;
   if (job.paymentMethod === 'PLATFORM') {
@@ -155,8 +157,8 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
     else if (state === 'paid_out') text = t('Sent to the professional on {date}.', { date: dateTime(lastPayout, intl) });
     else if (state === 'refunded') text = t('The payment was refunded to the customer.');
     else if (state === 'deposit_paid') text = isCustomer
-      ? (started ? t('Deposit paid and sent to {name}. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor - discount) }) : t('Deposit paid. UNRET releases it to {name} when the work starts. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor - discount) }))
-      : (started ? t('The deposit was sent to you. The customer pays the rest through UNRET.') : t('The customer paid the deposit. You receive it when you start the work; the rest is paid later.'));
+      ? (depositSent ? t('Deposit paid and sent to {name}. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor - discount) }) : started ? t('Deposit paid and on its way to {name}. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor - discount) }) : t('Deposit paid. UNRET releases it to {name} when the work starts. {amount} is left to pay.', { name: pro, amount: m(s.remainingMinor - discount) }))
+      : (depositSent ? t('The deposit was sent to you. The customer pays the rest through UNRET.') : started ? t('The deposit is on its way to you. If you have not added a payout account yet, add it to receive the money.') : t('The customer paid the deposit. You receive it when you start the work; the rest is paid later.'));
     else if (depositDue) text = isCustomer ? t('{name} asks for a {amount} deposit before starting. Pay the deposit now and the rest later, or everything at once.', { name: pro, amount: m(s.depositMinor) }) : t('The customer pays a {amount} deposit through UNRET. You receive it when you start the work.', { amount: m(s.depositMinor) });
     else text = isCustomer ? t('Pay {amount} by card in the app. UNRET keeps it safe until the job is done.', { amount: m(s.remainingMinor - discount) }) : t('The customer will pay {amount} through UNRET. You are paid when the job is completed.', { amount: m(s.remainingMinor) });
   } else if (state === 'paid') text = t('{name} confirmed receiving the payment.', { name: pro });

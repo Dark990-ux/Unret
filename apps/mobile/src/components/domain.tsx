@@ -34,11 +34,11 @@ export function CategorySelect({ value, onChange, bySlug, placeholder }: { value
   return <Select value={value} onChange={onChange} options={options} placeholder={placeholder ?? t('Choose a service')} label={t('Service')} />;
 }
 
-export function CitySelect({ value, onChange, allowEmpty }: { value: string; onChange: (city: string, lat?: number, lng?: number) => void; allowEmpty?: boolean }) {
+export function CitySelect({ value, onChange, allowEmpty, label }: { value: string; onChange: (city: string, lat?: number, lng?: number) => void; allowEmpty?: boolean; label?: string }) {
   const { t } = useT();
   const cities = citiesFor('RO');
   const options = [...(allowEmpty ? [{ value: '', label: t('Any city') }] : []), ...cities.map((c) => ({ value: c.name, label: c.name }))];
-  return <Select value={value} label={t('City')} placeholder={allowEmpty ? t('Any city') : t('Choose a city')} options={options as any}
+  return <Select value={value} label={label ?? t('City')} placeholder={allowEmpty ? t('Any city') : t('Choose a city')} options={options as any}
     onChange={(v) => { const c = cities.find((x) => x.name === v); onChange(v, c?.lat, c?.lng); }} />;
 }
 

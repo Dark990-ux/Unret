@@ -110,7 +110,7 @@ export default function ProfileEditor() {
           <Field label={t('Languages you speak')}>
             <Row gap={6}>{LANGS.map(([code, name]) => <Chip key={code} label={name} selected={f.languages.includes(code)} onPress={() => setF({ ...f, languages: f.languages.includes(code) ? f.languages.filter((x: string) => x !== code) : [...f.languages, code] })} />)}</Row>
           </Field>
-          <Field label={t('Base city')}><CitySelect value={f.city} onChange={(city, lat, lng) => setF({ ...f, city, baseLat: lat ?? f.baseLat, baseLng: lng ?? f.baseLng })} /></Field>
+          <Field label={t('Base city')}><CitySelect label={t('Base city')} value={f.city} onChange={(city, lat, lng) => setF({ ...f, city, baseLat: lat ?? f.baseLat, baseLng: lng ?? f.baseLng })} /></Field>
           <Field label={t('How far you travel: {n} km', { n: f.serviceRadiusKm })}>
             <Row gap={6}>{RADII.map((r) => <Chip key={r} label={`${r} km`} selected={Number(f.serviceRadiusKm) === r} onPress={() => setF({ ...f, serviceRadiusKm: r })} />)}</Row>
           </Field>

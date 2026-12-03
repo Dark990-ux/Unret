@@ -45,6 +45,7 @@ export const JOB_EVENT_NOTES = [
   'Reminder {n} · the job ended on {date} · waiting for the customer and the professional',
   'Sent to the UNRET team · ticket #{number}',
   'Payment complete',
+  'Started without an agreed appointment · the start time was saved as the appointment',
 ] as const;
 export type JobEventNoteKey = (typeof JOB_EVENT_NOTES)[number];
 

@@ -53,7 +53,7 @@ export default function Onboard() {
       </Card>
       <Card>
         <Text variant="h2">3. {t('Where do you work?')}</Text>
-        <Field label={t('Base city')} required><CitySelect value={f.city} onChange={(city, lat, lng) => setF({ ...f, city, lat: lat ?? 0, lng: lng ?? 0 })} /></Field>
+        <Field label={t('Base city')} required><CitySelect label={t('Base city')} value={f.city} onChange={(city, lat, lng) => setF({ ...f, city, lat: lat ?? 0, lng: lng ?? 0 })} /></Field>
         <Field label={t('Travel radius: {n} km', { n: f.serviceRadiusKm })}><Input value={f.serviceRadiusKm} onChangeText={(serviceRadiusKm) => setF({ ...f, serviceRadiusKm })} keyboardType="number-pad" /></Field>
       </Card>
       {err && <Alert>{err}</Alert>}

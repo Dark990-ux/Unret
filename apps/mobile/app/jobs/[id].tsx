@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { jobEventText, jobEventTitle } from '@unret/shared';
 import { useState } from 'react';
-import { Alert as RNAlert, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
+import { askConfirm } from '../../src/lib/confirm';
 import { DateTimeField } from '@/components/domain';
 import { PaymentFollowUp, PaymentPanel } from '@/components/payment';
 import { bookAgain } from '@/components/my-pros';
@@ -56,7 +57,7 @@ export default function JobDetail() {
       {can('decline_booking') && (
         <Card style={{ backgroundColor: th.sunSoft, borderColor: th.sunSoft }}>
           <Text>⚡ {t('New instant booking. If you cannot make it, you can decline it for free until {time}.', { time: new Date(new Date(j.createdAt).getTime() + 2 * 3600e3).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' }) })}</Text>
-          <Button small variant="outline" title={t('Decline booking')} loading={busy} onPress={() => RNAlert.alert(t('Decline booking'), t('The customer is told right away and the time becomes free again. It does not count against you.'), [{ text: t('Cancel'), style: 'cancel' }, { text: t('Decline booking'), style: 'destructive', onPress: () => act(`/jobs/${id}/decline-booking`) }])} />
+          <Button small variant="outline" title={t('Decline booking')} loading={busy} onPress={() => askConfirm({ title: t('Decline booking'), message: t('The customer is told right away and the time becomes free again. It does not count against you.'), ok: t('Decline booking'), cancel: t('Cancel'), destructive: true, onYes: () => act(`/jobs/${id}/decline-booking`) })} />
         </Card>
       )}
       {isCustomer ? <ArrivalBanner arrival={j.arrival} name={j.professional.displayName} active={['ACCEPTED', 'SCHEDULED'].includes(j.status)} />
@@ -69,7 +70,7 @@ export default function JobDetail() {
         <Alert tone="blue">{isCustomer ? t('Waiting for the professional to confirm completion.') : t('The customer confirmed the job is finished. Please confirm completion.')}</Alert>
       )}
 
-      {can('start') && <Button title={t('Start work')} onPress={() => act(`/jobs/${id}/start`)} loading={busy} />}
+      {can('start') && <Button title={t('Start work')} onPress={() => j.scheduledStartAt ? act(`/jobs/${id}/start`) : askConfirm({ title: t('Start work'), message: t('No appointment time was agreed. Start now? The current time is saved as the appointment.'), ok: t('Start work'), cancel: t('Cancel'), onYes: () => act(`/jobs/${id}/start`) })} loading={busy} />}
       {can('confirm_completion') && <Button title={isCustomer ? t('Confirm job is done') : t('Mark job as finished')} onPress={() => act(`/jobs/${id}/confirm-completion`)} loading={busy} />}
       {can('review') && <Button title={`★ ${t('Leave a review')}`} onPress={() => setSheet('review')} />}
       {isCustomer && j.status === 'COMPLETED' && <Button title={`🔁 ${t('Book again')}`} variant={can('review') ? 'outline' : 'primary'} onPress={() => bookAgain(j.id)} />}
@@ -104,7 +105,7 @@ export default function JobDetail() {
       <Section title={t('Agreement')}>
         <Card>
           <KV label={t('Agreed price')} value={`${money(j.agreedPriceMinor, j.currency, intl)} (${j.priceType === 'FIXED' ? t('Fixed price') : t('Estimate')})`} />
-          <KV label={t('Appointment')} value={j.scheduledStartAt ? dateTime(j.scheduledStartAt, intl) : t('To be agreed — propose a time')} />
+          <KV label={t('Appointment')} value={j.scheduledStartAt ? dateTime(j.scheduledStartAt, intl) : can('propose_change') ? t('To be agreed — propose a time') : t('No time was set')} />
           <KV label={t('Location')} value={j.request.serviceMode === 'REMOTE' ? t('Remote') : [j.request.addressText, j.request.city].filter(Boolean).join(', ')} />
           
           <Divider />
