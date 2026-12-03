@@ -34,7 +34,6 @@ export class UsersService {
             offers: { include: { revisions: true } },
             jobs: { include: { changes: true, payments: true, events: true, photos: true } },
             reviews: true,
-            subscriptions: true,
             payoutAccount: { select: { holderName: true, ibanLast4: true, countryCode: true, bankCode: true, showToCustomers: true, createdAt: true, updatedAt: true } },
           },
         },

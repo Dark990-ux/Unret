@@ -41,10 +41,6 @@ class NotifyUserDto {
   @IsString() @Length(3, 120) title: string;
   @IsString() @Length(3, 1000) body: string;
 }
-class SetPlanDto {
-  @IsString() @Length(2, 30) planCode: string;
-  @IsOptional() @IsInt() @Min(1) @Max(365) days?: number;
-}
 class JobsQuery extends PageQuery {
   @IsOptional() @IsString() q?: string;
   @IsOptional() @IsString() status?: string;
@@ -139,21 +135,20 @@ export class AdminService {
   async overview(admin: AuthUser) {
     const can = (p: Parameters<typeof hasAdminPermission>[1]) => hasAdminPermission(admin.adminRole, p);
     const dayAgo = new Date(Date.now() - 864e5), weekAgo = new Date(Date.now() - 7 * 864e5);
-    const [tickets, reports, disputes, verifications, failedPayments, stuckPayouts, pastDue, newUsers, newRequests, activeJobs, recentTickets] = await Promise.all([
+    const [tickets, reports, disputes, verifications, failedPayments, stuckPayouts, newUsers, newRequests, activeJobs, recentTickets] = await Promise.all([
       can('tickets.manage') ? this.support.counts(admin) : null,
       can('content.moderate') ? this.prisma.report.count({ where: { status: 'OPEN' } }) : null,
       can('disputes.manage') ? this.prisma.dispute.count({ where: { status: { in: ['OPEN', 'UNDER_REVIEW'] } } }) : null,
       can('verifications.manage') ? this.prisma.verification.count({ where: { status: 'PENDING' } }) : null,
       can('payments.view') ? this.prisma.payment.count({ where: { status: 'FAILED', createdAt: { gt: weekAgo } } }) : null,
       can('payments.view') ? this.prisma.payment.count({ where: { payoutStatus: 'HELD', status: 'SUCCEEDED', job: { status: 'COMPLETED' }, createdAt: { lt: dayAgo } } }) : null,
-      can('payments.view') ? this.prisma.professionalSubscription.count({ where: { status: 'PAST_DUE' } }) : null,
       this.prisma.user.count({ where: { createdAt: { gt: dayAgo } } }),
       this.prisma.serviceRequest.count({ where: { publishedAt: { gt: dayAgo } } }),
       this.prisma.job.count({ where: { status: { in: ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'] } } }),
       can('tickets.manage') ? this.prisma.supportTicket.findMany({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } }, orderBy: [{ priority: 'desc' }, { lastMessageAt: 'desc' }], take: 6, include: { user: { select: { name: true } } } }) : [],
     ]);
     const errors = can('errors.view') ? { open: await this.prisma.errorGroup.count({ where: { status: 'OPEN' } }), last24h: await this.prisma.errorEvent.count({ where: { createdAt: { gt: dayAgo } } }) } : null;
-    return { tickets, reports, disputes, verifications, failedPayments, stuckPayouts, pastDue, errors, today: { newUsers, newRequests, activeJobs }, recentTickets };
+    return { tickets, reports, disputes, verifications, failedPayments, stuckPayouts, errors, today: { newUsers, newRequests, activeJobs }, recentTickets };
   }
 
   // ── Helping users ──
@@ -168,21 +163,6 @@ export class AdminService {
   async notifyUser(admin: AuthUser, id: string, dto: NotifyUserDto, ip?: string) {
     await this.notifications.notify({ userId: id, type: 'SUPPORT_UPDATED', title: dto.title, body: dto.body, data: { url: '/help' } });
     await this.audit.log({ actorId: admin.id, action: 'admin.user.notify', entityType: 'User', entityId: id, metadata: { title: dto.title }, ip });
-    return { ok: true };
-  }
-
-  /** Give or change a professional's plan (goodwill, fixing a billing problem). "free" ends the paid plan now. */
-  async setPlan(admin: AuthUser, id: string, dto: SetPlanDto, ip?: string) {
-    const pro = await this.prisma.professionalProfile.findUnique({ where: { userId: id }, select: { id: true, countryCode: true } });
-    if (!pro) throw new BadRequestException('This person has no professional profile');
-    await this.prisma.professionalSubscription.updateMany({ where: { professionalId: pro.id, status: { in: ['ACTIVE', 'PAST_DUE', 'PENDING'] } }, data: { status: 'CANCELLED' } });
-    if (dto.planCode !== 'free') {
-      const plan = await this.prisma.subscriptionPlan.findFirst({ where: { code: dto.planCode, countryCode: pro.countryCode, isActive: true } });
-      if (!plan) throw new BadRequestException('Plan not available');
-      await this.prisma.professionalSubscription.create({ data: { professionalId: pro.id, planId: plan.id, status: 'ACTIVE', provider: 'admin', cancelAtPeriodEnd: true, currentPeriodEnd: new Date(Date.now() + (dto.days ?? 30) * 864e5) } });
-      await this.notifications.notify({ userId: id, type: 'SUBSCRIPTION_UPDATED', title: `UNRET gave you the ${plan.name} plan`, body: `Free of charge for ${dto.days ?? 30} days. It ends automatically; nothing will be charged.`, data: { url: '/pro/plans' } });
-    }
-    await this.audit.log({ actorId: admin.id, action: 'admin.user.set_plan', entityType: 'User', entityId: id, metadata: dto as object, ip });
     return { ok: true };
   }
 
@@ -463,12 +443,6 @@ export class AdminController {
   @Post('users/:id/notify')
   notifyUser(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() dto: NotifyUserDto, @ClientIp() ip: string) {
     return this.admin.notifyUser(u, id, dto, ip);
-  }
-
-  @Permission('payments.manage')
-  @Post('users/:id/plan')
-  setPlan(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() dto: SetPlanDto, @ClientIp() ip: string) {
-    return this.admin.setPlan(u, id, dto, ip);
   }
 
   @Permission('conversations.read')

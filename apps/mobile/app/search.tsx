@@ -72,7 +72,7 @@ export default function Search() {
         items={[{ value: 'relevance', label: t('Best match') }, { value: 'rating', label: t('Rating') }, { value: 'distance', label: t('Distance') }, { value: 'price', label: t('Price') }]} />
       <Segmented value={f.verified} onChange={(verified) => { const n = { ...f, verified }; setF(n); setQuery(n); }}
         items={[{ value: '', label: t('Any') }, { value: 'identity', label: t('Identity verified') }, { value: 'qualification', label: t('Qualification verified') }]} />
-      <Text variant="small">{t('Ranked by relevance, distance, availability, reliability and rating. Professionals with a paid plan are shown higher and marked Promoted.')}</Text>
+      <Text variant="small">{t('Ranked by relevance, distance, availability, reliability and rating. Nobody can pay to be shown higher.')}</Text>
       {results}
     </Screen>
   );

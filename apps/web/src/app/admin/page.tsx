@@ -42,7 +42,6 @@ function Overview() {
         {queue('/admin/verifications', <ShieldCheck className="h-4 w-4" />, 'Verifications waiting', o.verifications)}
         {queue('/admin/payments?status=FAILED', <CreditCard className="h-4 w-4" />, 'Failed payments (7 days)', o.failedPayments)}
         {queue('/admin/payments', <CreditCard className="h-4 w-4" />, 'Payouts stuck > 1 day', o.stuckPayouts, t('Completed jobs whose money is still held'), true)}
-        {queue('/admin/plans', <CreditCard className="h-4 w-4" />, 'Plans with failed renewal', o.pastDue)}
         {o.errors && queue('/admin/errors', <Bug className="h-4 w-4" />, 'Errors to fix', o.errors.open, t('{n} occurrences in 24 hours', { n: o.errors.last24h }), o.errors.last24h > 0)}
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-3">

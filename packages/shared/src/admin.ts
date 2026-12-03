@@ -14,8 +14,8 @@ export const ADMIN_PERMISSIONS = {
   'content.moderate': 'Handle reports and reviews',
   'verifications.manage': 'Approve or reject verifications',
   'payments.view': 'See payments and payouts',
-  'payments.manage': 'Refund payments, retry payouts, change plans',
-  'plans.manage': 'Edit subscription plans',
+  'payments.manage': 'Refund payments and retry payouts',
+  'coupons.manage': 'Create and edit discount coupons',
   'catalog.manage': 'Edit categories and countries',
   'analytics.view': 'See platform analytics',
   'fraud.view': 'See fraud signals',
@@ -30,14 +30,14 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
   OWNER: ALL,
   SUPPORT: ['dashboard.view', 'tickets.manage', 'users.view', 'users.manage', 'conversations.read', 'jobs.manage', 'disputes.manage', 'payments.view'],
   MODERATOR: ['dashboard.view', 'tickets.manage', 'users.view', 'users.manage', 'users.suspend', 'conversations.read', 'jobs.manage', 'content.moderate', 'verifications.manage', 'fraud.view'],
-  FINANCE: ['dashboard.view', 'tickets.manage', 'users.view', 'disputes.manage', 'payments.view', 'payments.manage', 'plans.manage', 'analytics.view'],
+  FINANCE: ['dashboard.view', 'tickets.manage', 'users.view', 'disputes.manage', 'payments.view', 'payments.manage', 'coupons.manage', 'analytics.view'],
 };
 
 export const ADMIN_ROLE_LABELS: Record<AdminRole, { name: string; description: string }> = {
   OWNER: { name: 'Owner', description: 'Full access, including the admin team.' },
   SUPPORT: { name: 'Support', description: 'Tickets, helping users, jobs and disputes.' },
   MODERATOR: { name: 'Moderator', description: 'Reports, reviews, verifications and account safety.' },
-  FINANCE: { name: 'Finance', description: 'Payments, refunds, payouts, plans and analytics.' },
+  FINANCE: { name: 'Finance', description: 'Payments, refunds, payouts, coupons and analytics.' },
 };
 
 export function hasAdminPermission(role: string | null | undefined, permission: AdminPermission): boolean {

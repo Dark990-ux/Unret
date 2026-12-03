@@ -131,7 +131,6 @@ export class SchedulerService {
   async cleanup() {
     if (!this.enabled) return;
     await this.prisma.refreshToken.deleteMany({ where: { OR: [{ expiresAt: { lt: new Date() } }, { revokedAt: { lt: new Date(Date.now() - 7 * 864e5) } }] } });
-    await this.prisma.professionalSubscription.updateMany({ where: { status: 'ACTIVE', currentPeriodEnd: { lt: new Date() } }, data: { status: 'EXPIRED' } });
   }
 }
 

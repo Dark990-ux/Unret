@@ -20,7 +20,6 @@ Example values from `.env.example` or `docker-compose.yml` (`change-me…`, `dem
 - `STRIPE_WEBHOOK_SECRET`: payments are confirmed faster.
 - `SMTP_*`: without it nobody receives emails ([email.md](email.md)).
 - `SMS_PROVIDER`: without it phone numbers are not confirmed.
-- `INVOICING_PROVIDER=smartbill`: without it plan invoices are test invoices only.
 
 ## A demo site without real customers
 
@@ -58,7 +57,7 @@ npx prisma migrate deploy
 NODE_ENV=production ADMIN_EMAIL=you@yourcompany.ro ADMIN_NAME="Your name" ADMIN_PASSWORD='a long password' npx ts-node prisma/seed.ts
 ```
 
-In production the seed adds only countries, service categories and plans, and the first administrator (Owner)
+In production the seed adds only countries and service categories, and the first administrator (Owner)
 from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (at least 12 characters). It never adds the demo accounts, which share a
 published password. Sign in, turn on two-factor login, and remove `ADMIN_PASSWORD` from the settings. Running the
 seed again is safe: it never changes existing data. (`SEED_DEMO=yes` adds the demo data, only for a demo site.)

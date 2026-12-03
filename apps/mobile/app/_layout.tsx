@@ -56,7 +56,6 @@ function Nav() {
         <Stack.Screen name="help/new" options={{ title: tr('Write to UNRET') }} />
         <Stack.Screen name="help/[id]" options={{ title: tr('Support') }} />
         <Stack.Screen name="pro/profile" options={{ title: tr('Edit profile') }} />
-        <Stack.Screen name="pro/plans" options={{ title: tr('Plans') }} />
         <Stack.Screen name="pro/payout" options={{ title: tr('Payout account (IBAN)') }} />
         <Stack.Screen name="pro/availability" options={{ title: tr('Calendar & availability') }} />
         <Stack.Screen name="jobs/[id]" options={{ title: tr('Job') }} />

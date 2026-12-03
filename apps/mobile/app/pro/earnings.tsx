@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { BusinessDetails } from '@/components/business-details';
 
 type Report = { currency: string; jobs: number; totals: { grossMinor: number; netMinor: number }; methods: { method: string; grossMinor: number }[] };
 const METHOD: Record<string, string> = { TRANSFER: 'Card / transfer', CASH: 'Cash', PLATFORM: 'Through UNRET', DIRECT: 'Direct' };
@@ -26,7 +27,7 @@ export default function Earnings() {
   const cur = r.data?.currency ?? 'RON';
   return (
     <Screen onRefresh={r.refresh} refreshing={r.refreshing}>
-      <Text variant="small">{t('Every payment you received in the month, fees, refunds and what reached you, plus your UNRET plan invoices.')}</Text>
+      <Text variant="small">{t('Every payment you received in the month, fees, refunds and what reached you.')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {months.map((m) => <Chip key={m} label={label(m)} selected={m === month} onPress={() => setMonth(m)} />)}
       </ScrollView>
@@ -44,6 +45,7 @@ export default function Earnings() {
       <Button variant="outline" title={`🖨️ ${t('PDF / print')}`} loading={busy === 'html'} onPress={() => openLink('html')} />
       <Button variant="outline" title={`⬇️ ${t('Excel')}`} loading={busy === 'xlsx'} onPress={() => openLink('xlsx')} />
       {msg && <Alert tone={msg.ok ? 'green' : 'red'}>{msg.text}</Alert>}
+      <BusinessDetails />
     </Screen>
   );
 }

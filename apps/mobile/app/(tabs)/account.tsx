@@ -6,7 +6,6 @@ import { Alert, Avatar, Badge, Button, Card, Divider, Row, Screen, Segmented, St
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
-import { UsageCard } from '@/components/plans';
 import { useT } from '@/lib/i18n';
 import Constants from 'expo-constants';
 
@@ -15,7 +14,6 @@ export default function Account() {
   const th = useTheme();
   const { me, mode, setMode, logout } = useAuth();
   const avail = useApi<any>(me?.professional && mode === 'professional' ? '/availability/me' : null);
-  const plan = useApi<any>(me?.professional && mode === 'professional' ? '/subscriptions/summary' : null);
   if (!me) return null;
   const toggleAccepting = async (v: boolean) => {
     const s = await api('/availability/me/settings', { method: 'PUT', body: { acceptingRequests: v } });
@@ -42,14 +40,6 @@ export default function Account() {
           </>
         )}
       </Card>
-
-      {/* Plan (subscription): how many requests per day, and upgrades. */}
-      {mode === 'professional' && plan.data && (
-        <View style={{ gap: 6 }}>
-          <Text variant="h2">👑 {t('Your plan')}</Text>
-          <UsageCard s={plan.data} compact />
-        </View>
-      )}
 
       {mode === 'professional' && avail.data && (
         <Card>

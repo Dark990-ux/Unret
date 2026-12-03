@@ -28,7 +28,7 @@ const NOTIF_LABELS: Record<string, string> = {
   OFFER_MODIFICATION_REQUESTED: 'Offer changes requested', OFFER_REVISED: 'Offer revised', NEW_MESSAGE: 'New message',
   APPOINTMENT_APPROACHING: 'Appointment reminder', JOB_STATUS_CHANGED: 'Job updates', PRO_ON_THE_WAY: 'Professional on the way', REBOOK_REMINDER: 'Book again reminders', OFFERS_WAITING: 'Offers waiting for you', REVIEW_REMINDER: 'Review reminders', DRAFT_REMINDER: 'Unfinished requests', REQUESTS_DIGEST: 'Morning summary of new requests', PROFILE_REMINDER: 'Profile tips', JOB_CHANGE_PROPOSED: 'Proposed job changes',
   JOB_CANCELLED: 'Job cancelled', PAYMENT_COMPLETED: 'Payment completed', PAYMENT_TO_CONFIRM: 'Payment to confirm', PAYMENT_REMINDER: 'Payment reminders after a job', SUPPORT_UPDATED: 'Replies from UNRET support', REVIEW_RECEIVED: 'Review received',
-  VERIFICATION_UPDATED: 'Verification result', DISPUTE_UPDATED: 'Dispute updates', AVAILABILITY_OPENED: 'A professional you follow is free', PLAN_LIMIT_REACHED: 'Daily request limit reached', SUBSCRIPTION_UPDATED: 'Plan and billing updates',
+  VERIFICATION_UPDATED: 'Verification result', DISPUTE_UPDATED: 'Dispute updates', AVAILABILITY_OPENED: 'A professional you follow is free', REFERRAL_UPDATED: 'Colleagues you invited',
   ERROR_ALERT: 'Error alerts (administrators)',
 };
 

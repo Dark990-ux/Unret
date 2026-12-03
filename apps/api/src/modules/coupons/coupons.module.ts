@@ -223,13 +223,13 @@ export class AdminCouponsController {
   }
 
   @Post()
-  @Permission('plans.manage')
+  @Permission('coupons.manage')
   create(@CurrentUser() u: AuthUser, @Body() dto: CouponDto) {
     return this.coupons.create(u, dto);
   }
 
   @Patch(':id')
-  @Permission('plans.manage')
+  @Permission('coupons.manage')
   update(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CouponUpdateDto) {
     return this.coupons.update(u, id, dto);
   }

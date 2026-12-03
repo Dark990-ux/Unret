@@ -13,9 +13,9 @@ describe('money', () => {
 
 describe('admin roles', () => {
   it('Owner can do everything', () => expect(hasAdminPermission('OWNER', 'team.manage')).toBe(true));
-  it('Support handles tickets but cannot change plans or the team', () => {
+  it('Support handles tickets but cannot manage coupons or the team', () => {
     expect(hasAdminPermission('SUPPORT', 'tickets.manage')).toBe(true);
-    expect(hasAdminPermission('SUPPORT', 'plans.manage')).toBe(false);
+    expect(hasAdminPermission('SUPPORT', 'coupons.manage')).toBe(false);
     expect(hasAdminPermission('SUPPORT', 'team.manage')).toBe(false);
   });
   it('every role can see the dashboard and tickets', () => {

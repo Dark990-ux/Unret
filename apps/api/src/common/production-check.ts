@@ -70,7 +70,6 @@ export function productionProblems(env: NodeJS.ProcessEnv = process.env): { erro
   // Optional services: the app works without them, but the team should know.
   if (!env.SMTP_HOST) warnings.push('SMTP_HOST is not set: emails are only written to the log, nobody receives them (see docs/email.md).');
   if (!env.SMS_PROVIDER || env.SMS_PROVIDER === 'log') warnings.push('SMS_PROVIDER is not set: phone numbers are not confirmed and SMS are only written to the log.');
-  if (env.INVOICING_PROVIDER !== 'smartbill') warnings.push('INVOICING_PROVIDER is not smartbill: plan invoices are test invoices only.');
 
   return { errors, warnings };
 }

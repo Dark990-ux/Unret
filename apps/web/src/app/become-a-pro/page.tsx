@@ -24,6 +24,7 @@ export default function BecomeAPro() {
         <h1 className="text-balance text-4xl font-semibold tracking-tight text-ink dark:text-white">{t('Grow your business with UNRET')}</h1>
         <p className="mx-auto mt-4 max-w-2xl text-lg text-ink-soft dark:text-white/70">{t('Registration takes two minutes. Complete your profile at your own pace — you start receiving requests as soon as the essentials are in place.')}</p>
         <Button size="lg" className="mt-8" href={cta}>{t('Start offering services')}</Button>
+        <p className="mx-auto mt-4 max-w-xl text-sm text-ink-muted" data-testid="free-note">{t('Free for professionals: no subscription and no monthly fee. UNRET keeps 10% only of payments a customer makes by card through UNRET.')}</p>
       </div>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {features.map(([Icon, title, text], i) => {

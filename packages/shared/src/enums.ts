@@ -90,10 +90,8 @@ export const NotificationType = {
   DISPUTE_UPDATED: 'DISPUTE_UPDATED',
   /** "Notify me when X is free" fired. */
   AVAILABILITY_OPENED: 'AVAILABILITY_OPENED',
-  /** A professional reached their plan's daily number of new requests. */
-  PLAN_LIMIT_REACHED: 'PLAN_LIMIT_REACHED',
-  /** Subscription started, renewed, payment failed or ended. */
-  SUBSCRIPTION_UPDATED: 'SUBSCRIPTION_UPDATED',
+  /** Professionals: someone they invited joined or completed their first job. */
+  REFERRAL_UPDATED: 'REFERRAL_UPDATED',
   /** Support ticket replies and status changes (and admin team notices). */
   SUPPORT_UPDATED: 'SUPPORT_UPDATED',
   /** Administrators: a new kind of error appeared (or a fixed one came back). */
@@ -117,7 +115,7 @@ export const PROFESSIONAL_NOTIFICATIONS: NotificationType[] = [
   'NEW_MATCHING_REQUEST',
   'REQUESTS_DIGEST',
   'PROFILE_REMINDER',
-  'PLAN_LIMIT_REACHED',
+  'REFERRAL_UPDATED',
   'VERIFICATION_UPDATED',
   'REVIEW_RECEIVED',
 ];

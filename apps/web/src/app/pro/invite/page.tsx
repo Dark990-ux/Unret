@@ -7,7 +7,7 @@ import { date } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 
-type Mine = { code: string; link: string; joined: number; rewarded: number; freeMonthCredits: number; rules: { days: number; yearlyLimit: number; freeDays: number }; invited: { firstName: string; status: 'PENDING' | 'REWARDED' | 'EXPIRED'; note: string | null; createdAt: string; rewardedAt: string | null }[] };
+type Mine = { code: string; link: string; joined: number; working: number; invited: { firstName: string; status: 'PENDING' | 'WORKING'; createdAt: string; firstJobAt: string | null }[] };
 
 export default function Page() {
   return <ProShell><Invite /></ProShell>;
@@ -18,14 +18,14 @@ function Invite() {
   const { data: m, loading } = useApi<Mine>('/referrals/mine');
   const [copied, setCopied] = useState<string | null>(null);
   if (loading || !m) return <PageLoader />;
-  const message = t('I use UNRET to get customers. Join with my link and we both get a free month of Standard: {link}', { link: m.link });
+  const message = t('I use UNRET to get customers. It is free for professionals. Join with my link: {link}', { link: m.link });
   const copy = async (what: string, text: string) => { try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(null), 2000); } catch { /* ignore */ } };
   const share = async () => { if (navigator.share) await navigator.share({ title: 'UNRET', text: message, url: m.link }).catch(() => undefined); else copy('message', message); };
-  const tone = { PENDING: 'amber', REWARDED: 'green', EXPIRED: 'gray' } as const;
-  const label = { PENDING: t('Waiting for their first job'), REWARDED: t('Free month given ✓'), EXPIRED: t('No reward') };
+  const tone = { PENDING: 'gray', WORKING: 'green' } as const;
+  const label = { PENDING: t('No job yet'), WORKING: t('First job done ✓') };
   return (
     <>
-      <PageHeader title={t('Invite a colleague')} subtitle={t('Know a good electrician, plumber, cleaner…? Invite them: when they complete their first job on UNRET, you both get a free month of Standard.')} />
+      <PageHeader title={t('Invite a colleague')} subtitle={t('Know a good electrician, plumber, cleaner…? Invite them to UNRET. It is free for professionals.')} />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Card className="space-y-4 p-5" data-testid="invite-card">
@@ -55,16 +55,13 @@ function Invite() {
         <Card className="h-fit space-y-3 p-5 text-sm">
           <div className="grid grid-cols-2 gap-3 text-center">
             <div className="rounded-xl bg-surface-sunk p-3 dark:bg-white/5"><div className="text-2xl font-semibold">{m.joined}</div><div className="text-xs text-ink-muted">{t('joined')}</div></div>
-            <div className="rounded-xl bg-surface-sunk p-3 dark:bg-white/5"><div className="text-2xl font-semibold">{m.rewarded}</div><div className="text-xs text-ink-muted">{t('free months earned')}</div></div>
+            <div className="rounded-xl bg-surface-sunk p-3 dark:bg-white/5"><div className="text-2xl font-semibold">{m.working}</div><div className="text-xs text-ink-muted">{t('first jobs done')}</div></div>
           </div>
-          {m.freeMonthCredits > 0 && <p className="rounded-lg bg-amber-50 p-2 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">🎁 {t('{n} free month(s) waiting: they start when your card plan ends.', { n: m.freeMonthCredits })}</p>}
           <h3 className="font-semibold text-ink dark:text-white">{t('How it works')}</h3>
           <ol className="list-decimal space-y-1 pl-5 text-ink-soft dark:text-white/75">
             <li>{t('Your colleague creates a professional account with your link or code.')}</li>
-            <li>{t('They complete their first job for a customer within {n} days.', { n: m.rules.days })}</li>
-            <li>{t('You both get {n} days of Standard, free. Nothing is ever charged for it.', { n: m.rules.freeDays })}</li>
+            <li>{t('You see here when they join and when they finish their first job for a customer.')}</li>
           </ol>
-          <p className="text-xs text-ink-muted">{t('Up to {n} free months a year. Jobs you hire them for yourself do not count.', { n: m.rules.yearlyLimit })}</p>
         </Card>
       </div>
     </>

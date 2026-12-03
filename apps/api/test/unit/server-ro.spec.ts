@@ -11,10 +11,9 @@ describe('server texts in Romanian', () => {
     expect(tr('Arrives in about 15 min (around 08:57) · "Schimb prize"', 'ro')).toBe('Ajunge în aproximativ 15 min (pe la 08:57) · „Schimb prize”');
     expect(tr('It\'s been 2 weeks since "Curățenie". Book again in one tap.', 'ro')).toBe('Au trecut 2 săptămâni de la „Curățenie”. Rezervi din nou dintr-o atingere.');
     expect(tr('"Schimb prize" was cancelled by the professional. Reason: Bolnav', 'ro')).toBe('„Schimb prize” a fost anulată de profesionist. Motiv: Bolnav');
-    expect(tr('Payment received. Up to 40 new requests per day, and customers see you higher in search.', 'ro')).toBe('Plată primită. Până la 40 de cereri noi pe zi, iar clienții te văd mai sus în căutare.');
+    expect(tr('Maria completed their first job', 'ro')).toBe('Maria a finalizat prima lucrare');
     expect(tr('Servicii electrice · București · 5 km away', 'ro')).toBe('Servicii electrice · București · la 5 km');
     expect(tr('Proposed change: price RON 100.00 → RON 150.00, scope. Your approval is required.', 'ro')).toBe('Modificare propusă: preț RON 100.00 → RON 150.00, ce include lucrarea. Este nevoie de acordul tău.');
-    expect(tr('Up to 8 new requests per day.', 'ro')).toBe('Până la 8 cereri noi pe zi.');
     expect(tr('Servicii electrice · București · 25 km away', 'ro')).toBe('Servicii electrice · București · la 25 de km');
     expect(tr('Identity verification approved ✓', 'ro')).toBe('Verificarea identității aprobată ✓');
   });

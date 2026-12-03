@@ -44,7 +44,7 @@ export function EarningsReportCard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold text-ink dark:text-white">📊 {t('Monthly report for your accountant')}</h2>
-          <p className="text-sm text-ink-muted">{t('Every payment you received in the month, fees, refunds and what reached you, plus your UNRET plan invoices.')}</p>
+          <p className="text-sm text-ink-muted">{t('Every payment you received in the month, fees, refunds and what reached you.')}</p>
         </div>
         <Select value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t('Month')} className="w-48">
           {months.map((m) => <option key={m} value={m}>{label(m)}</option>)}

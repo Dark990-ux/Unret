@@ -53,14 +53,14 @@ pnpm --filter @unret/mobile dev             # Expo: iOS simulator, Android emula
 | Verification | Separate badges for identity, business, qualification (tied to a specific service) and additional checks. Required checks can vary by category and by country. Documents are private, served through short-lived signed links, and every admin view is logged |
 | Categories | Hierarchical; localized names (ro/en); per-country availability and requirements; managed in the admin interface with no app release needed |
 | Requests | Draft → Published → Offers received → Offer accepted; plus Cancelled and Expired. The exact address is shown only to the professional who is hired |
-| Matching | Steps follow PRD §20 and are explainable: every professional considered gets a recorded decision, a reason and a score breakdown. Requests go out to a first group of 10, and the group expands after 12 hours if fewer than 2 offers arrive. Subscriptions play no part in ranking |
+| Matching | Steps follow PRD §20 and are explainable: every professional considered gets a recorded decision, a reason and a score breakdown. Requests go out to a first group of 10, and the group expands after 12 hours if fewer than 2 offers arrive. Nobody can pay to rank higher |
 | Offers | Fixed price or estimate, materials, extra costs, proposed time and expiry. Revisions never overwrite earlier versions. Accepting checks the version the customer saw. Customers can request changes or decline |
 | Jobs | The accepted offer becomes the agreement record. Changes to price, scope or schedule must be accepted by the other party, with full history kept. Completion needs both sides to confirm (it auto-completes 7 days after the professional confirms). Includes cancellations, disputes, a timeline, and assigning jobs to company team members |
 | Calendar | Weekly hours, blocked periods, emergency availability, pausing new requests, open slots. The database itself prevents double booking (exclusion constraint) |
 | Messaging & notifications | Conversations linked to requests or jobs, attachments, real-time delivery. In-app notifications plus email/push/SMS through a Redis queue (delivery is currently only logged), with per-user preferences; essential notifications cannot be turned off |
 | Payments | Direct (recorded only) or online through a payment-provider interface (`MockPaymentProvider` in development). Records fees, payouts and refunds; card data is never stored |
 | Reviews | Only the customer of a completed job can review, once per job, with four ratings. Professionals can reply; admins moderate |
-| Admin | Statistics (PRD §26 metrics), users (suspend/reactivate), verification queue, categories, reports, disputes, review moderation, payments and refunds, subscription plans, risk indicators, countries, audit log |
+| Admin | Statistics (PRD §26 metrics), users (suspend/reactivate), verification queue, categories, reports, disputes, review moderation, payments and refunds, discount codes, risk indicators, countries, audit log |
 | Internationalisation | Money stored in integer minor units with a currency code; times in UTC with time zones for availability; country table; ro/en interface |
 
 ## Before going live

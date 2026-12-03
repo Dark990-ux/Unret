@@ -14,7 +14,6 @@ const good: NodeJS.ProcessEnv = {
   PUBLIC_API_URL: 'https://api.unret.ro',
   SMTP_HOST: 'smtp.example.net',
   SMS_PROVIDER: 'smsapi',
-  INVOICING_PROVIDER: 'smartbill',
   STORAGE_DRIVER: 's3',
   S3_BUCKET: 'unret-files',
   REDIS_URL: 'redis://cache:6379',
@@ -53,10 +52,9 @@ describe('production settings check', () => {
   it('refuses localhost addresses and warns about missing optional services', () => {
     expect(productionProblems({ ...good, WEB_ORIGIN: 'http://localhost:3000' }).errors.join()).toMatch(/not localhost/);
     expect(productionProblems({ ...good, PUBLIC_API_URL: undefined }).errors.join()).toMatch(/PUBLIC_API_URL/);
-    const w = productionProblems({ ...good, SMTP_HOST: undefined, SMS_PROVIDER: undefined, INVOICING_PROVIDER: undefined }).warnings.join();
+    const w = productionProblems({ ...good, SMTP_HOST: undefined, SMS_PROVIDER: undefined }).warnings.join();
     expect(w).toMatch(/SMTP_HOST/);
     expect(w).toMatch(/SMS_PROVIDER/);
-    expect(w).toMatch(/INVOICING_PROVIDER/);
   });
 
   it('files and several servers: S3 needs a bucket; disk storage and no Redis only warn', () => {

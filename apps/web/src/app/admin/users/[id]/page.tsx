@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, Field, Input, KeyValue, Modal, PageHeader, PageLoader, Select, StatusBadge, Textarea } from '@/components/ui-exports';
+import { Alert, Badge, Button, Card, Field, Input, KeyValue, Modal, PageHeader, PageLoader, StatusBadge, Textarea } from '@/components/ui-exports';
 import { useAuth } from '@/lib/auth';
 import { AdminShell } from '@/components/shell';
 import { api } from '@/lib/api';
@@ -71,7 +71,7 @@ function UserDetail() {
   );
 }
 
-/** Fixing a person's problem without asking engineers: sign-in help, messages, plan changes, reading a case's conversations. */
+/** Fixing a person's problem without asking engineers: sign-in help, messages, reading a case's conversations. */
 function HelpTools({ u, onDone }: { u: any; onDone: () => void }) {
   const { t, intl } = useT();
   const { me } = useAuth();
@@ -79,12 +79,11 @@ function HelpTools({ u, onDone }: { u: any; onDone: () => void }) {
   const can = (p: string) => perms.includes(p);
   const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
   const [notify, setNotify] = useState<{ title: string; body: string } | null>(null);
-  const [plan, setPlan] = useState({ code: 'standard', days: '30' });
   const [convs, setConvs] = useState<any[] | null>(null);
   const [reading, setReading] = useState<any | null>(null);
   const [reason, setReason] = useState('');
   const run = (fn: () => Promise<any>, ok: string) => { setMsg(null); return fn().then(() => { setMsg({ tone: 'green', text: ok }); onDone(); }).catch((e) => setMsg({ tone: 'red', text: e.message })); };
-  if (!can('users.manage') && !can('payments.manage') && !can('conversations.read')) return null;
+  if (!can('users.manage') && !can('conversations.read')) return null;
   return (
     <Card className="space-y-4 p-5 xl:col-span-2" data-testid="help-tools">
       <h2 className="font-semibold">{t('Help this person')}</h2>
@@ -101,13 +100,6 @@ function HelpTools({ u, onDone }: { u: any; onDone: () => void }) {
           <Field label={t('Title')}><Input value={notify.title} onChange={(e) => setNotify({ ...notify, title: e.target.value })} /></Field>
           <Field label={t('Message')}><Textarea value={notify.body} onChange={(e) => setNotify({ ...notify, body: e.target.value })} /></Field>
           <div className="flex gap-2"><Button size="sm" disabled={notify.title.length < 3 || notify.body.length < 3} onClick={() => run(() => api(`/admin/users/${u.id}/notify`, { body: notify }), t('Message sent (in the app, by push and email).')).then(() => setNotify(null))}>{t('Send')}</Button><Button size="sm" variant="ghost" onClick={() => setNotify(null)}>{t('Cancel')}</Button></div>
-        </div>
-      )}
-      {can('payments.manage') && u.professional && (
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="w-40"><Field label={t('Give a plan')}><Select value={plan.code} onChange={(e) => setPlan({ ...plan, code: e.target.value })}><option value="standard">Standard</option><option value="deluxe">Deluxe</option><option value="vip">VIP</option><option value="free">{t('Free (end paid plan now)')}</option></Select></Field></div>
-          {plan.code !== 'free' && <div className="w-28"><Field label={t('Days')}><Input type="number" min={1} max={365} value={plan.days} onChange={(e) => setPlan({ ...plan, days: e.target.value })} /></Field></div>}
-          <Button size="sm" variant="outline" onClick={() => run(() => api(`/admin/users/${u.id}/plan`, { body: { planCode: plan.code, days: Number(plan.days) || 30 } }), plan.code === 'free' ? t('Paid plan ended.') : t('Plan given for free; it ends by itself.'))}>{t('Apply')}</Button>
         </div>
       )}
       {can('conversations.read') && (

@@ -30,7 +30,7 @@ export default function Page() {
           ['Crearea contului, cereri, oferte, lucrări, mesaje, plăți, notificări despre lucrările tale', 'Executarea contractului — art. 6 alin. (1) lit. b)'],
           ['Facturare, evidență contabilă, răspuns la solicitările autorităților', 'Obligație legală — lit. c)'],
           ['Securitate, prevenirea fraudei, verificarea profesioniștilor, rezolvarea disputelor, repararea erorilor', 'Interes legitim — lit. f) (o platformă sigură și funcțională)'],
-          ['Ordinea rezultatelor la căutare', 'Executarea contractului; criteriile sunt explicate pe pagina de căutare (relevanță, distanță, disponibilitate, seriozitate, rating; profesioniștii cu abonament plătit apar mai sus și sunt marcați „Promovat”)'],
+          ['Ordinea rezultatelor la căutare', 'Executarea contractului; criteriile sunt explicate pe pagina de căutare (relevanță, distanță, disponibilitate, seriozitate, rating; nimeni nu poate plăti ca să apară mai sus)'],
           ['Emailuri de notificare', 'Contract; le poți opri din Setări (cu excepția celor esențiale, ex. plăți)'],
           ['Statistici sau marketing (în prezent nu folosim)', 'Doar cu acordul tău — lit. a)']] },
         { h: 'Cine mai vede datele', list: [
@@ -83,7 +83,7 @@ export default function Page() {
           ['Account, requests, offers, jobs, messages, payments, notifications about your jobs', 'Performance of a contract — art. 6(1)(b)'],
           ['Invoicing, accounting records, answering authorities', 'Legal obligation — (c)'],
           ['Security, fraud prevention, verifying professionals, resolving disputes, fixing errors', 'Legitimate interest — (f) (a safe, working platform)'],
-          ['Order of search results', 'Contract; the criteria are explained on the search page (relevance, distance, availability, reliability, rating; professionals with a paid plan appear higher and are marked "Promoted")'],
+          ['Order of search results', 'Contract; the criteria are explained on the search page (relevance, distance, availability, reliability, rating; nobody can pay to appear higher)'],
           ['Notification emails', 'Contract; you can switch them off in Settings (except essential ones, e.g. payments)'],
           ['Statistics or marketing (not used at present)', 'Only with your consent — (a)']] },
         { h: 'Who else sees the data', list: [

@@ -1,6 +1,6 @@
 import { Api, newCustomer, newProfessional, startApi, tag } from '../helpers';
 
-/** "Invite a colleague": both get a free month of Standard when the invited professional completes their first job. */
+/** "Invite a colleague": the inviter sees who joined and who completed a first job. There is no reward. */
 let api: Api;
 let inviter: Awaited<ReturnType<typeof newProfessional>>;
 let code: string;
@@ -32,7 +32,6 @@ async function completeJob(pro: { token: string; professionalId: string; categor
   await api.ok(`/jobs/${job.id}/confirm-completion`, { token: pro.token, body: {} });
   await api.ok(`/jobs/${job.id}/confirm-completion`, { token: customerToken, body: {} });
 }
-const plan = async (pid: string) => (await api.prisma.professionalSubscription.findFirst({ where: { professionalId: pid, status: 'ACTIVE' }, include: { plan: true } }))?.plan.code ?? 'free';
 
 it('each professional has a code and a link; the code can be checked publicly', async () => {
   const mine = await api.ok('/referrals/mine', { token: inviter.token });
@@ -50,10 +49,11 @@ it('a wrong code never blocks signing up', async () => {
   expect(await api.prisma.referral.count({ where: { refereeUserId: p.userId } })).toBe(0);
 });
 
-it('no reward for a job done for the inviter; a real customer\'s job rewards both', async () => {
+it('a job done for the inviter does not count; a real customer\'s job marks the first job, once', async () => {
   const p = await invitedPro(code);
   let mine = await api.ok('/referrals/mine', { token: inviter.token });
   expect(mine.invited[0]).toMatchObject({ firstName: 'Maria', status: 'PENDING' });
+  expect(await api.prisma.notification.count({ where: { userId: inviter.id, type: 'REFERRAL_UPDATED' } })).toBeGreaterThan(0);
   // The inviter hires the invited pro themselves: does not count.
   await completeJob(p, inviter.token);
   expect((await api.prisma.referral.findUniqueOrThrow({ where: { refereeUserId: p.userId } })).status).toBe('PENDING');
@@ -61,37 +61,12 @@ it('no reward for a job done for the inviter; a real customer\'s job rewards bot
   const c = await newCustomer(api, 'Real Customer');
   await completeJob(p, c.token);
   mine = await api.ok('/referrals/mine', { token: inviter.token });
-  expect(mine).toMatchObject({ joined: 1, rewarded: 1 });
-  expect(await plan(p.professionalId)).toBe('standard');
-  expect(await plan(inviter.professionalId)).toBe('standard');
+  expect(mine).toMatchObject({ joined: 1, working: 1 });
+  expect(mine.invited[0]).toMatchObject({ status: 'WORKING', firstJobAt: expect.any(String) });
+  expect(mine).not.toHaveProperty('rules');
+  const notes = () => api.prisma.notification.count({ where: { userId: inviter.id, type: 'REFERRAL_UPDATED', title: { contains: 'first job' } } });
+  expect(await notes()).toBe(1);
   // Only once.
   await completeJob(p, c.token);
-  expect(await api.prisma.professionalSubscription.count({ where: { professionalId: p.professionalId, provider: 'referral' } })).toBe(1);
-});
-
-it('a second reward extends a free plan; on a card plan it waits until the plan ends', async () => {
-  const before = (await api.prisma.professionalSubscription.findFirstOrThrow({ where: { professionalId: inviter.professionalId, status: 'ACTIVE' } })).currentPeriodEnd.getTime();
-  const p2 = await invitedPro(code);
-  await completeJob(p2, (await newCustomer(api)).token);
-  const after = (await api.prisma.professionalSubscription.findFirstOrThrow({ where: { professionalId: inviter.professionalId, status: 'ACTIVE' } })).currentPeriodEnd.getTime();
-  expect(Math.round((after - before) / 864e5)).toBe(30);
-  // Pretend the inviter pays by card now: the next free month is kept as a credit…
-  await api.prisma.professionalSubscription.updateMany({ where: { professionalId: inviter.professionalId, status: 'ACTIVE' }, data: { provider: 'stripe', providerRef: `sub_${tag()}` } });
-  const p3 = await invitedPro(code);
-  await completeJob(p3, (await newCustomer(api)).token);
-  expect((await api.prisma.professionalProfile.findUniqueOrThrow({ where: { id: inviter.professionalId } })).freeMonthCredits).toBe(1);
-  // …and used when the card plan ends.
-  const { ReferralsService } = await import('../../src/modules/referrals/referrals.module');
-  await api.prisma.professionalSubscription.updateMany({ where: { professionalId: inviter.professionalId, status: 'ACTIVE' }, data: { status: 'EXPIRED' } });
-  expect(await api.app.get(ReferralsService).useCredit(inviter.professionalId)).toBe(true);
-  expect(await plan(inviter.professionalId)).toBe('standard');
-  expect((await api.prisma.professionalProfile.findUniqueOrThrow({ where: { id: inviter.professionalId } })).freeMonthCredits).toBe(0);
-});
-
-it('invitations expire after 90 days without a completed job', async () => {
-  const p = await invitedPro(code);
-  await api.prisma.referral.update({ where: { refereeUserId: p.userId }, data: { createdAt: new Date(Date.now() - 91 * 864e5) } });
-  await completeJob(p, (await newCustomer(api)).token);
-  expect((await api.prisma.referral.findUniqueOrThrow({ where: { refereeUserId: p.userId } })).status).toBe('EXPIRED');
-  expect(await plan(p.professionalId)).toBe('free');
+  expect(await notes()).toBe(1);
 });

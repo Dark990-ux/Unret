@@ -11,8 +11,8 @@ export const ACCOUNT_TYPE_WORDS: Record<string, string> = { INDIVIDUAL: 'Individ
 
 export const ENTITY_WORDS: Record<string, string> = {
   User: 'User', Job: 'Job', Payment: 'Payment', Offer: 'Offer', ServiceRequest: 'Request', ProfessionalProfile: 'Professional profile', Review: 'Review',
-  Coupon: 'Coupon', Referral: 'Invitation', Conversation: 'Conversation', SupportTicket: 'Support ticket', PlanInvoice: 'Plan invoice',
-  ProfessionalSubscription: 'Plan', PayoutAccount: 'Payout account', SavedAddress: 'Saved address', OfferTemplate: 'Offer template', ErrorGroup: 'Error',
+  Coupon: 'Coupon', Referral: 'Invitation', Conversation: 'Conversation', SupportTicket: 'Support ticket',
+  PayoutAccount: 'Payout account', SavedAddress: 'Saved address', OfferTemplate: 'Offer template', ErrorGroup: 'Error',
 };
 
 const ALL: Record<string, string> = { ...ACCOUNT_TYPE_WORDS, ...VERIFICATION_TYPE_WORDS, ...PAYMENT_METHOD_WORDS };

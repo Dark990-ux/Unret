@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell, Briefcase, Calendar, ChevronDown, ClipboardList, Globe, Inbox, LayoutDashboard, LogOut, Menu, MessageSquare,
-  Search, Settings, Shield, ShieldCheck, Star, User, Users, Wallet, X, Heart, BarChart3, FolderTree, Flag, Scale, CreditCard, ScrollText, Landmark, Layers, AlertTriangle, Building2, Plus, Archive, Bug, LifeBuoy, UserCog,
+  Search, Settings, Shield, ShieldCheck, Star, User, Users, Wallet, X, Heart, BarChart3, FolderTree, Flag, Scale, CreditCard, ScrollText, Landmark, AlertTriangle, Building2, Plus, Archive, Bug, LifeBuoy, UserCog,
   FileText, Gift,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -278,7 +278,6 @@ export function ProShell({ children }: { children: React.ReactNode }) {
     { href: '/pro/reviews', label: t('Reviews'), icon: <Star className="h-4 w-4" /> },
     { href: '/pro/earnings', label: t('Earnings'), icon: <Wallet className="h-4 w-4" /> },
     ...(me?.professional?.companyId ? [{ href: '/pro/company', label: t('Company'), icon: <Building2 className="h-4 w-4" /> }] : []),
-    { href: '/pro/plans', label: t('Plans'), icon: <Layers className="h-4 w-4" /> },
     { href: '/pro/invite', label: t('Invite a colleague'), icon: <Gift className="h-4 w-4" /> },
   ];
   return (
@@ -307,7 +306,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { href: '/admin/reviews', label: t('Reviews'), icon: <Star className="h-4 w-4" />, perm: 'content.moderate' },
     { href: '/admin/verifications', label: t('Verifications'), icon: <ShieldCheck className="h-4 w-4" />, perm: 'verifications.manage' },
     { href: '/admin/payments', label: t('Payments'), icon: <CreditCard className="h-4 w-4" />, perm: 'payments.view' },
-    { href: '/admin/plans', label: t('Subscriptions'), icon: <Layers className="h-4 w-4" />, perm: 'plans.manage' },
     { href: '/admin/coupons', label: t('Discount codes'), icon: <Gift className="h-4 w-4" />, perm: 'payments.view' },
     { href: '/admin/analytics', label: t('Analytics'), icon: <BarChart3 className="h-4 w-4" />, perm: 'analytics.view' },
     { href: '/admin/fraud', label: t('Risk indicators'), icon: <AlertTriangle className="h-4 w-4" />, perm: 'fraud.view' },

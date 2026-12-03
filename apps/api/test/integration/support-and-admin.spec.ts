@@ -53,11 +53,10 @@ describe('admin roles', () => {
     const me = await api.ok('/auth/me', { token: supportToken });
     expect(me.adminRole).toBe('SUPPORT');
     expect(me.adminPermissions).toContain('tickets.manage');
-    expect(me.adminPermissions).not.toContain('plans.manage');
+    expect(me.adminPermissions).not.toContain('coupons.manage');
   });
-  it('Support cannot give plans, manage the team or change categories', async () => {
-    const user = (await api.ok('/admin/users?q=ana', { token: owner })).items[0];
-    expect((await api.call(`/admin/users/${user.id}/plan`, { token: supportToken, body: { plan: 'deluxe', days: 7 } })).status).toBe(403);
+  it('Support cannot create coupons, manage the team or change categories', async () => {
+    expect((await api.call('/admin/coupons', { token: supportToken, body: { code: 'NOPE10', percentOff: 10 } })).status).toBe(403);
     expect((await api.call('/admin/team', { token: supportToken, body: { email: 'x@example.com', role: 'OWNER' } })).status).toBe(403);
   });
   it('a normal user gets nothing from admin endpoints', async () => {

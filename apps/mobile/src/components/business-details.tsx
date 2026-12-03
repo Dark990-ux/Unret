@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Alert, Badge, Button, Card, Field, Input, Row, Section, Text } from './ui';
+import { Alert, Button, Card, Field, Input, Row, Section, Text } from './ui';
 import { api } from '@/lib/api';
-import { date, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 
 type Billing = { billingName: string | null; billingVatCode: string | null; billingAddress: string | null; billingCity: string | null; billingCounty: string | null; suggestedName: string; suggestedCity: string | null; complete: boolean };
-type Invoice = { id: string; status: string; series: string | null; number: string | null; issuedAt: string | null; createdAt: string; description: string; grossMinor: number; vatMinor: number; vatRate: number; currency: string; test: boolean };
 
-/** Plans screen: billing details (who invoices are made out to) and the list of invoices. */
-export function BillingAndInvoices() {
-  const { t, intl } = useT();
+/** Earnings screen: the business details shown on work statements and monthly reports. */
+export function BusinessDetails() {
+  const { t } = useT();
   const b = useApi<Billing>('/professionals/me/billing');
-  const list = useApi<Invoice[]>('/invoices/mine');
   const [f, setF] = useState({ billingName: '', billingVatCode: '', billingAddress: '', billingCity: '', billingCounty: '' });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,11 +24,9 @@ export function BillingAndInvoices() {
   };
   if (!b.data) return null;
   return (
-    <>
-      <Section title={`🧾 ${t('Billing details')}`}>
+      <Section title={`🧾 ${t('Business details')}`}>
         <Card>
-          <Text variant="small">{t('Your plan invoices are made out to these details. For a company or PFA, write the registered name and the CUI.')}</Text>
-          {!b.data.complete && <Alert tone="amber">{t('Please fill in your billing details so your invoices are correct.')}</Alert>}
+          <Text variant="small">{t('Shown on your work statements and monthly reports. For a company or PFA, write the registered name and the CUI.')}</Text>
           <Field label={t('Name or company')} required><Input value={f.billingName} onChangeText={(billingName) => setF({ ...f, billingName })} maxLength={200} /></Field>
           <Field label={t('CUI (companies and PFAs)')}><Input value={f.billingVatCode} onChangeText={(billingVatCode) => setF({ ...f, billingVatCode })} maxLength={20} placeholder="RO12345678" autoCapitalize="characters" /></Field>
           <Field label={t('Address')} required><Input value={f.billingAddress} onChangeText={(billingAddress) => setF({ ...f, billingAddress })} maxLength={300} /></Field>
@@ -40,23 +35,8 @@ export function BillingAndInvoices() {
             <View style={{ flex: 1 }}><Field label={t('County')} required><Input value={f.billingCounty} onChangeText={(billingCounty) => setF({ ...f, billingCounty })} maxLength={60} /></Field></View>
           </Row>
           {msg && <Alert tone={msg.ok ? 'green' : 'red'}>{msg.text}</Alert>}
-          <Button title={t('Save billing details')} onPress={save} loading={busy} disabled={!f.billingName.trim() || !f.billingAddress.trim() || !f.billingCity.trim() || !f.billingCounty.trim()} />
+          <Button title={t('Save business details')} onPress={save} loading={busy} disabled={!f.billingName.trim() || !f.billingAddress.trim() || !f.billingCity.trim() || !f.billingCounty.trim()} />
         </Card>
       </Section>
-      {!!list.data?.length && (
-        <Section title={t('Invoices')}>
-          {list.data.map((i) => (
-            <Card key={i.id}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Text variant="label">{i.series && i.number ? `${i.series} ${i.number}` : t('Being issued')}</Text>
-                <Text variant="label">{money(i.grossMinor, i.currency, intl)}</Text>
-              </Row>
-              <Text variant="small">{i.description} · {date(i.issuedAt ?? i.createdAt, intl)}</Text>
-              {i.test && <Badge>{t('test, not a fiscal invoice')}</Badge>}
-            </Card>
-          ))}
-        </Section>
-      )}
-    </>
   );
 }

@@ -195,14 +195,6 @@ enum MessageKind {
   VOICE // a recorded voice message: attachmentKey is the audio, durationSec its length
 }
 
-enum SubscriptionStatus {
-  PENDING // waiting for the first payment
-  ACTIVE
-  PAST_DUE // a renewal payment failed; still active during the provider's retries
-  CANCELLED
-  EXPIRED
-}
-
 // ─────────────────────── Configuration ───────────────────────
 
 model Country {
@@ -220,7 +212,6 @@ model Country {
   users      User[]
   categories CategoryCountry[]
   requests   ServiceRequest[]
-  plans      SubscriptionPlan[]
 }
 
 // ───────────────────────── Identity ─────────────────────────
@@ -339,8 +330,8 @@ model ProfessionalProfile {
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
 
-  user                     User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  company                  Company?                   @relation(fields: [companyId], references: [id])
+  user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company                  Company?              @relation(fields: [companyId], references: [id])
   services                 ProfessionalService[]
   portfolio                PortfolioItem[]
   availabilityRules        AvailabilityRule[]
@@ -348,31 +339,25 @@ model ProfessionalProfile {
   bookingPeriods           AvailabilityPeriod[]
   payoutAccount            PayoutAccount?
   /// Connected account at the payment provider (Stripe Connect), used to send in-app payments to the professional.
-  providerAccountId        String?                    @unique
-  providerPayoutsEnabled   Boolean                    @default(false)
-  providerDetailsSubmitted Boolean                    @default(false)
+  providerAccountId        String?               @unique
+  providerPayoutsEnabled   Boolean               @default(false)
+  providerDetailsSubmitted Boolean               @default(false)
   providerAccountUpdatedAt DateTime?
-  /// Last "daily request limit reached" notice (at most one per day)
-  planLimitNoticeAt        DateTime?
   appointments             Appointment[]
   verifications            Verification[]
   matches                  RequestMatch[]
   offers                   Offer[]
-  jobs                     Job[]                      @relation("ProfessionalJobs")
-  conversations            Conversation[]             @relation("ProfessionalConversations")
-  reviews                  Review[]                   @relation("ReviewSubject")
+  jobs                     Job[]                 @relation("ProfessionalJobs")
+  conversations            Conversation[]        @relation("ProfessionalConversations")
+  reviews                  Review[]              @relation("ReviewSubject")
   savedBy                  SavedProfessional[]
   availabilityAlerts       AvailabilityAlert[]
-  subscriptions            ProfessionalSubscription[]
-  directRequests           ServiceRequest[]           @relation("DirectRequests")
+  directRequests           ServiceRequest[]      @relation("DirectRequests")
   offerTemplates           OfferTemplate[]
-  planInvoices             PlanInvoice[]
   referralsMade            Referral[]
   /// Personal invitation code ("ION-7K3F"), made the first time it is needed
-  referralCode             String?                    @unique
-  /// Free months earned while paying by card: used when the paid plan ends
-  freeMonthCredits         Int                        @default(0)
-  /// Invoice details for the plans (buyer on the invoice). Company: legal name + CUI; individual: full name.
+  referralCode             String?               @unique
+  /// Business details shown on work statements and monthly reports. Company: legal name + CUI; individual: full name.
   billingName              String?
   billingVatCode           String?
   billingAddress           String?
@@ -675,8 +660,6 @@ model RequestMatch {
   wave            Int? // distribution wave in which this pro was notified
   distanceKm      Float?
   notifiedAt      DateTime?
-  /// Not sent because the professional reached their plan's daily limit
-  limitSkippedAt  DateTime?
   viewedAt        DateTime?
   declinedAt      DateTime?
   createdAt       DateTime  @default(now())
@@ -1027,46 +1010,6 @@ model Payment {
   @@index([status])
 }
 
-model SubscriptionPlan {
-  id               String   @id @default(uuid())
-  code             String
-  name             String
-  countryCode      String   @db.Char(2)
-  priceMinor       Int
-  currency         String   @db.Char(3)
-  /// requestsPerDay (null = unlimited), visibility (0–3), badge, highlights[]
-  features         Json     @default("{}")
-  isActive         Boolean  @default(true)
-  sortOrder        Int      @default(0)
-  /// Recurring price at the payment provider (created on first use)
-  providerPriceRef String?
-  createdAt        DateTime @default(now())
-
-  country       Country                    @relation(fields: [countryCode], references: [code])
-  subscriptions ProfessionalSubscription[]
-
-  @@unique([code, countryCode])
-}
-
-model ProfessionalSubscription {
-  id                String             @id @default(uuid())
-  professionalId    String
-  planId            String
-  status            SubscriptionStatus @default(ACTIVE)
-  currentPeriodEnd  DateTime
-  cancelAtPeriodEnd Boolean            @default(false)
-  provider          String?
-  /// Subscription id at the provider (e.g. Stripe sub_…)
-  providerRef       String?            @unique
-  createdAt         DateTime           @default(now())
-
-  professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  plan         SubscriptionPlan    @relation(fields: [planId], references: [id])
-  invoices     PlanInvoice[]
-
-  @@index([professionalId, status])
-}
-
 // ──────────────────────── Trust & Safety ────────────────────────
 
 model Verification {
@@ -1372,47 +1315,6 @@ model OfferTemplate {
   @@index([professionalId])
 }
 
-enum InvoiceStatus {
-  PENDING
-  ISSUED
-  FAILED
-  CANCELLED
-}
-
-/// One invoice per paid plan period. Amounts include VAT (when the company is a VAT payer).
-model PlanInvoice {
-  id             String        @id @default(uuid())
-  professionalId String
-  subscriptionId String
-  periodStart    DateTime
-  periodEnd      DateTime
-  description    String
-  grossMinor     Int
-  netMinor       Int
-  vatMinor       Int
-  vatRate        Int
-  currency       String        @db.Char(3)
-  /// Buyer as it was when the invoice was made (name, vatCode, address, city, county, email)
-  buyer          Json
-  status         InvoiceStatus @default(PENDING)
-  /// "test" or "smartbill"
-  provider       String
-  series         String?
-  number         String?
-  issuedAt       DateTime?
-  attempts       Int           @default(0)
-  lastError      String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-
-  professional ProfessionalProfile      @relation(fields: [professionalId], references: [id])
-  subscription ProfessionalSubscription @relation(fields: [subscriptionId], references: [id])
-
-  @@unique([subscriptionId, periodStart])
-  @@index([professionalId, createdAt])
-  @@index([status])
-}
-
 /// Photos the professional takes during a job ("before" and "after"). Seen by both parties; public only with the customer's permission.
 model JobPhoto {
   id           String   @id @default(uuid())
@@ -1429,12 +1331,10 @@ model JobPhoto {
 }
 
 enum ReferralStatus {
-  /// Signed up with the code; waiting for their first completed job as a professional
+  /// Signed up with the code; no completed job yet
   PENDING
-  /// Both got their free month
-  REWARDED
-  /// No completed job within the time limit, or not allowed (e.g. the inviter's yearly limit)
-  EXPIRED
+  /// Completed their first job (for a customer other than the inviter)
+  WORKING
 }
 
 /// "Invite a colleague": a professional invites another one; when the new one completes their first job, both get a free month.
@@ -1445,9 +1345,7 @@ model Referral {
   refereeUserId String         @unique
   code          String
   status        ReferralStatus @default(PENDING)
-  rewardedAt    DateTime?
-  /// Why it did not lead to a reward (shown to the inviter)
-  note          String?
+  firstJobAt    DateTime?
   createdAt     DateTime       @default(now())
 
   referrer ProfessionalProfile @relation(fields: [referrerId], references: [id], onDelete: Cascade)

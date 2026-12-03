@@ -30,9 +30,9 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { RebookModule } from './modules/rebook/rebook.module';
 import { AddressesModule } from './modules/addresses/addresses.module';
 import { OfferTemplatesModule } from './modules/offer-templates/offer-templates.module';
-import { InvoicingModule } from './modules/invoicing/invoicing.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { ReferralsModule } from './modules/referrals/referrals.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { PhoneModule } from './modules/phone/phone.module';
 import { CustomerRatingsModule } from './modules/customer-ratings/customer-ratings.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
@@ -46,7 +46,6 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { ReviewsModule } from './modules/reviews/reviews.controller';
 import { SchedulerModule } from './modules/scheduler/scheduler.service';
-import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { UsersModule } from './modules/users/users.module';
 import { VerificationsModule } from './modules/verifications/verifications.module';
 
@@ -90,9 +89,9 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     RebookModule,
     AddressesModule,
     OfferTemplatesModule,
-    InvoicingModule,
     DocumentsModule,
     ReferralsModule,
+    BillingModule,
     PhoneModule,
     CustomerRatingsModule,
     ContactsModule,
@@ -102,7 +101,6 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     JobsModule,
     PaymentsModule,
     ReviewsModule,
-    SubscriptionsModule,
     // Communication
     ConversationsModule,
     // Trust & safety, administration

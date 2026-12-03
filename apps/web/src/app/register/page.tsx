@@ -51,7 +51,7 @@ function Register() {
       <Card className="p-6 sm:p-8">
         <Logo />
         <h1 className="mt-6 text-2xl font-semibold text-ink dark:text-white">{t('Create your account')}</h1>
-        {ref && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-testid="ref-note">🎁 {t('Invitation code {code}: complete your first job and you both get a free month of Standard.', { code: ref })}</p>}
+        {ref && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-testid="ref-note">🤝 {t('Invitation code {code}', { code: ref })}</p>}
         <p className="mt-1 text-sm text-ink-muted">{t('One account to request services — and to offer them, if you want.')}</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           <Field label={t('Full name')} required><Input autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required minLength={2} /></Field>

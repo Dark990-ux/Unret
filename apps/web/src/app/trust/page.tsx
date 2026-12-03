@@ -26,7 +26,7 @@ export default function Trust() {
       <h2 className="mt-10 text-xl font-semibold text-ink dark:text-white">{t('Reviews you can rely on')}</h2>
       <p className="mt-2 text-sm text-ink-soft dark:text-white/70">{t('Only customers who completed a job through UNRET can leave a verified-job review, once per job. Professionals can respond publicly. Our team investigates reported reviews.')}</p>
       <h2 className="mt-8 text-xl font-semibold text-ink dark:text-white">{t('Fair ranking')}</h2>
-      <p className="mt-2 text-sm text-ink-soft dark:text-white/70">{t('Search results and request matching are based on relevance, location, availability, reliability and rating. Paid plans never override qualification requirements or push irrelevant professionals ahead.')}</p>
+      <p className="mt-2 text-sm text-ink-soft dark:text-white/70">{t('Search results and request matching are based on relevance, location, availability, reliability and rating. Nobody can pay to be shown higher.')}</p>
     </Container>
   );
 }

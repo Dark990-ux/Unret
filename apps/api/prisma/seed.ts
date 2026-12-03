@@ -191,16 +191,6 @@ async function main() {
   console.log('Seeding categories…');
   for (const [i, c] of CATEGORIES.entries()) await upsertCategory(c, null, i);
 
-  console.log('Seeding subscription plans…');
-  // Professionals pay; prices in EUR per month. requestsPerDay: null = unlimited. visibility: ranking boost 0–3.
-  for (const plan of [
-    { code: 'free', name: 'Free', priceMinor: 0, sortOrder: 1, features: { requestsPerDay: 8, visibility: 0, badge: null, highlights: ['Up to 8 new requests per day', 'Public profile and portfolio', 'Chat with the customers who contact you'] } },
-    { code: 'standard', name: 'Standard', priceMinor: 599, sortOrder: 2, features: { requestsPerDay: 50, visibility: 1, badge: 'standard', highlights: ['Up to 50 new requests per day', 'Shown higher in search and matching', 'Standard badge on your profile'] } },
-    { code: 'deluxe', name: 'Deluxe', priceMinor: 999, sortOrder: 3, features: { requestsPerDay: 100, visibility: 2, badge: 'deluxe', highlights: ['Up to 100 new requests per day', 'Shown even higher in search and matching', 'Deluxe badge on your profile'] } },
-    { code: 'vip', name: 'VIP', priceMinor: 1999, sortOrder: 4, features: { requestsPerDay: null, visibility: 3, badge: 'vip', highlights: ['Unlimited new requests', 'Top placement in search and matching', 'VIP badge on your profile'] } },
-  ])
-    await prisma.subscriptionPlan.upsert({ where: { code_countryCode: { code: plan.code, countryCode: 'RO' } }, create: { ...plan, countryCode: 'RO', currency: 'EUR' }, update: {} });
-
   // Demo accounts, requests and jobs (all with the published demo password) are for development and demo sites
   // only. In production the seed adds just the data above, plus the first administrator from settings.
   const demo = process.env.SEED_DEMO ? process.env.SEED_DEMO === 'yes' : process.env.NODE_ENV !== 'production';

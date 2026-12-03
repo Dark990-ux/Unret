@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AvailabilityCalendar } from '@/components/calendar';
 import { PriceHint, VerificationBadges } from '@/components/domain';
 import { AvailabilityAlertButton } from '@/components/notify';
-import { PlanBadge } from '@/components/plans';
 import { hero, useTheme } from '@/components/theme';
 import { Avatar, Badge, Button, Card, Empty, Loader, Row, Screen, Section, Stars, Text } from '@/components/ui';
 import { absUrl, api } from '@/lib/api';
@@ -95,7 +94,6 @@ export default function ProProfile() {
               <Avatar name={p.displayName} url={absUrl(p.avatarUrl)} size={92} />
             </View>
             <Text variant="title" style={{ textAlign: 'center' }}>{p.displayName}</Text>
-            <PlanBadge badge={p.planBadge} />
             {p.headline && <Text style={{ textAlign: 'center', color: th.soft }}>{p.headline}</Text>}
             <Pressable onPress={() => setTab('reviews')} accessibilityRole="button" accessibilityLabel={t('See reviews')}>
               {s.ratingCount ? <Row gap={4}><Stars value={s.ratingAvg} /><Text variant="label">{s.ratingAvg.toFixed(1)}</Text><Text variant="small" style={{ textDecorationLine: 'underline' }}>{t('{n} reviews', { n: s.ratingCount })}</Text></Row> : <Text variant="small">{t('No reviews yet')}</Text>}

@@ -27,7 +27,7 @@ const L = {
   ro: {
     report: 'Raport de încasări', period: 'Perioada', pro: 'Profesionist', cui: 'CUI', generated: 'Generat', date: 'Data', job: 'Lucrare', customer: 'Client', method: 'Metodă',
     kind: 'Tip', amount: 'Încasat', fee: 'Comision UNRET', cardFee: 'Comision card', refunded: 'Returnat', net: 'Net pentru tine', payout: 'Transfer UNRET',
-    total: 'Total', byMethod: 'Pe metode de plată', jobs: 'Lucrări cu încasări', expenses: 'Abonament UNRET (cheltuială)', invoice: 'Factura', description: 'Descriere', vat: 'TVA',
+    total: 'Total', byMethod: 'Pe metode de plată', jobs: 'Lucrări cu încasări',
     none: 'Nicio încasare în această lună.', note: 'Document informativ pentru evidența ta și a contabilului. Nu este factură fiscală.', print: 'Tipărește / salvează ca PDF',
     TRANSFER: 'Card / transfer', CASH: 'Numerar', PLATFORM: 'Prin UNRET', DIRECT: 'Direct', FULL: 'Integral', DEPOSIT: 'Avans', BALANCE: 'Rest de plată',
     HELD: 'păstrat de UNRET', SENT: 'trimis', NOT_APPLICABLE: '—', REFUNDED_P: 'returnat',
@@ -38,7 +38,7 @@ const L = {
   en: {
     report: 'Earnings report', period: 'Period', pro: 'Professional', cui: 'Tax ID', generated: 'Generated', date: 'Date', job: 'Job', customer: 'Customer', method: 'Method',
     kind: 'Type', amount: 'Received', fee: 'UNRET fee', cardFee: 'Card fee', refunded: 'Refunded', net: 'Net to you', payout: 'UNRET payout',
-    total: 'Total', byMethod: 'By payment method', jobs: 'Jobs with payments', expenses: 'UNRET plan (expense)', invoice: 'Invoice', description: 'Description', vat: 'VAT',
+    total: 'Total', byMethod: 'By payment method', jobs: 'Jobs with payments',
     none: 'No payments this month.', note: 'For your records and your accountant. Not a fiscal invoice.', print: 'Print / save as PDF',
     TRANSFER: 'Card / transfer', CASH: 'Cash', PLATFORM: 'Through UNRET', DIRECT: 'Direct', FULL: 'Full', DEPOSIT: 'Deposit', BALANCE: 'Balance',
     HELD: 'held by UNRET', SENT: 'sent', NOT_APPLICABLE: '—', REFUNDED_P: 'refunded',
@@ -113,13 +113,11 @@ export class DocumentsService {
     });
     const sum = (k: 'grossMinor' | 'feeMinor' | 'cardFeeMinor' | 'refundedMinor' | 'netMinor', list = rows) => list.reduce((a, r) => a + r[k], 0);
     const methods = [...new Set(rows.map((r) => r.method))].map((method) => ({ method, count: rows.filter((r) => r.method === method).length, grossMinor: sum('grossMinor', rows.filter((r) => r.method === method)), netMinor: sum('netMinor', rows.filter((r) => r.method === method)) }));
-    const invoices = await this.prisma.planInvoice.findMany({ where: { professionalId, OR: [{ issuedAt: { gte: from, lt: to } }, { issuedAt: null, createdAt: { gte: from, lt: to } }], status: { not: 'CANCELLED' } }, orderBy: { createdAt: 'asc' } });
     return {
       month, from, to, currency: rows[0]?.currency ?? 'RON',
       professional: { name: pro.billingName ?? pro.businessName ?? pro.user.name, vatCode: pro.billingVatCode, address: [pro.billingAddress, pro.billingCity, pro.billingCounty].filter(Boolean).join(', '), email: pro.user.email },
       rows, methods, jobs: new Set(rows.map((r) => r.jobId)).size,
       totals: { grossMinor: sum('grossMinor'), feeMinor: sum('feeMinor'), cardFeeMinor: sum('cardFeeMinor'), refundedMinor: sum('refundedMinor'), netMinor: sum('netMinor') },
-      expenses: invoices.map((i) => ({ date: i.issuedAt ?? i.createdAt, number: i.series && i.number ? `${i.series} ${i.number}` : '—', description: i.description, grossMinor: i.grossMinor, vatMinor: i.vatMinor, currency: i.currency })),
     };
   }
 
@@ -147,13 +145,6 @@ export class DocumentsService {
     ws.addRow([]);
     ws.addRow([t.byMethod]).font = { bold: true };
     for (const m of r.methods) ws.addRow(['', (t as any)[m.method] ?? m.method, m.count, '', '', money(m.grossMinor), '', '', '', money(m.netMinor)]);
-    if (r.expenses.length) {
-      const ex = wb.addWorksheet(t.expenses.slice(0, 31));
-      ex.addRow([t.date, t.invoice, t.description, t.amount, t.vat]).font = { bold: true };
-      for (const e of r.expenses) ex.addRow([new Date(e.date), e.number, e.description, money(e.grossMinor), money(e.vatMinor)]);
-      ex.getColumn(1).numFmt = 'dd.mm.yyyy'; ex.getColumn(4).numFmt = '#,##0.00'; ex.getColumn(5).numFmt = '#,##0.00';
-      [12, 16, 50, 12, 10].forEach((w, i) => { ex.getColumn(i + 1).width = w; });
-    }
     return Buffer.from(await wb.xlsx.writeBuffer());
   }
 
@@ -185,7 +176,7 @@ ${r.methods.map((m) => `<tr><td>${esc((t as any)[m.method] ?? m.method)}</td><td
 <h2>${esc(t.payments)}</h2><table><tr><th>${t.date}</th><th>${t.job}</th><th>${t.customer}</th><th>${t.method}</th><th class="num">${t.amount}</th><th class="num">${t.fee}</th><th class="num">${t.refunded}</th><th class="num">${t.net}</th></tr>
 ${rows || `<tr><td colspan="8" class="muted">${t.none}</td></tr>`}
 ${r.rows.length ? `<tr class="tot"><td colspan="4">${t.total}</td><td class="num">${mo(r.totals.grossMinor)}</td><td class="num">${mo(r.totals.feeMinor + r.totals.cardFeeMinor)}</td><td class="num">${mo(r.totals.refundedMinor)}</td><td class="num">${mo(r.totals.netMinor)}</td></tr>` : ''}</table>
-${r.expenses.length ? `<h2>${esc(t.expenses)}</h2><table><tr><th>${t.date}</th><th>${t.invoice}</th><th>${t.description}</th><th class="num">${t.amount}</th></tr>${r.expenses.map((e) => `<tr><td>${d(e.date)}</td><td>${esc(e.number)}</td><td>${esc(e.description)}</td><td class="num">${mo(e.grossMinor, e.currency)}</td></tr>`).join('')}</table>` : ''}
+
 <div class="note">${esc(t.note)}</div>`;
     return this.page(`${t.report} ${r.month}`, body, lang);
   }

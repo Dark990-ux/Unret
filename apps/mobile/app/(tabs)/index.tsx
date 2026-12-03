@@ -128,7 +128,6 @@ function ProHome() {
   const th = useTheme();
   const pro = useApi<any>('/professionals/me');
   const dash = useApi<any>('/professionals/me/dashboard');
-  const plan = useApi<any>('/subscriptions/summary');
   const [accepting, setAccepting] = useState<boolean | null>(null);
   const [reply, setReply] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -168,7 +167,6 @@ function ProHome() {
   if ((p.portfolio?.length ?? 0) < 3) tips.push({ icon: '📷', text: t('Profiles with at least 3 photos of real work get more requests.'), go: () => router.push('/pro/profile') });
   if (d?.performance.avgResponseMinutes > 120) tips.push({ icon: '⚡', text: t('Reply faster: customers often choose one of the first offers.'), go: () => router.push('/(tabs)/requests') });
   if (d?.offers30d.sent >= 5 && d.offers30d.winRate < 25) tips.push({ icon: '💬', text: t('Few of your offers are accepted. Add more details and a clear price to stand out.'), go: () => router.push('/(tabs)/requests') });
-  if (plan.data?.missedToday > 0) tips.push({ icon: '📈', text: t('{n} more requests matched you today, but your plan limit was reached.', { n: plan.data.missedToday }), go: () => router.push('/pro/plans') });
   if (d?.latestReview && !d.latestReview.answered) tips.push({ icon: '⭐', text: t('Reply to {name}’s review: it shows customers you care.', { name: d.latestReview.customerName }), go: () => setReply('') });
 
   const actions: [string, string, () => void][] = [
@@ -191,7 +189,7 @@ function ProHome() {
           <Text style={{ color: hero.text, fontWeight: '700', fontSize: 13 }}>{on ? t('Accepting new requests') : t('Paused — tap to resume')}</Text>
         </Pressable>
       </Header>
-      <Screen onRefresh={() => { pro.refresh(); dash.refresh(); plan.refresh(); }} refreshing={pro.refreshing || dash.refreshing}>
+      <Screen onRefresh={() => { pro.refresh(); dash.refresh(); }} refreshing={pro.refreshing || dash.refreshing}>
         <PhoneGate />
         {note && <Alert tone="blue">{note}</Alert>}
         {!d ? <Loader /> : (

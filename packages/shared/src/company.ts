@@ -31,23 +31,3 @@ export const CONSUMER_LINKS = {
   /** ANPC — the consumer protection authority (complaints) */
   anpc: 'https://anpc.ro/',
 } as const;
-
-/**
- * Invoices for the professionals' plans (issued through SmartBill, which also sends them to ANAF e-Factura).
- * vatPayer: null until the accountant confirms whether the company is VAT registered. Plan prices include VAT.
- */
-export const INVOICING = {
-  vatPayer: null as boolean | null,
-  /** Standard Romanian VAT rate, used only when vatPayer is true */
-  vatRate: 21,
-  /** Invoice series set up in SmartBill */
-  series: 'UNR',
-  pricesIncludeVat: true,
-} as const;
-
-/** VAT part of a price that already includes VAT (0 when the company is not a VAT payer). */
-export function vatOf(grossMinor: number, vatPayer: boolean | null, rate: number = INVOICING.vatRate) {
-  if (!vatPayer) return { netMinor: grossMinor, vatMinor: 0, rate: 0 };
-  const vatMinor = Math.round((grossMinor * rate) / (100 + rate));
-  return { netMinor: grossMinor - vatMinor, vatMinor, rate };
-}
