@@ -16,6 +16,9 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 // Pre-computed hash used to equalize timing when the user does not exist.
 const DUMMY_HASH = bcrypt.hashSync('unret-timing-equalizer', 12);
 
+/** How long a just-replaced session key is still accepted (several tabs refreshing at once). */
+const ROTATION_GRACE_MS = 30_000;
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -75,13 +78,21 @@ export class AuthService {
     const stored = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(refreshToken) } });
     if (!stored) throw new UnauthorizedException('Invalid refresh token');
     if (stored.revokedAt) {
+      // Two tabs (or a tab and a quick reload) can send the same key moments apart. A key replaced in the last
+      // few seconds still works, as long as the key that replaced it is still valid (not signed out or revoked).
+      if (stored.rotatedAt && Date.now() - stored.rotatedAt.getTime() < ROTATION_GRACE_MS && stored.expiresAt > new Date()) {
+        const successor = await this.prisma.refreshToken.findFirst({ where: { userId: stored.userId, userAgent: stored.userAgent, revokedAt: null, createdAt: { gte: stored.rotatedAt }, expiresAt: { gt: new Date() } } });
+        const user = successor && (await this.prisma.user.findUnique({ where: { id: stored.userId } }));
+        if (user && user.status === 'ACTIVE') return this.issueTokens(user.id, stored.userAgent?.startsWith('mfa:') ?? false, stored.userAgent ?? undefined);
+      }
       await this.prisma.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: new Date() } });
       throw new UnauthorizedException('Refresh token reuse detected; please sign in again');
     }
     if (stored.expiresAt < new Date()) throw new UnauthorizedException('Session expired');
     const user = await this.prisma.user.findUnique({ where: { id: stored.userId } });
     if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException();
-    await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
+    const now = new Date();
+    await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: now, rotatedAt: now } });
     // MFA status is not carried across refresh for admins: they must re-verify after access token expiry window
     // only if MFA is enabled AND the previous session was verified (encoded in userAgent marker).
     return this.issueTokens(user.id, stored.userAgent?.startsWith('mfa:') ?? false, stored.userAgent ?? undefined);

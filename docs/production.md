@@ -26,3 +26,10 @@ Example values from `.env.example` or `docker-compose.yml` (`change-me…`, `dem
 
 To show the app with simulated payments on a public demo server, set `ALLOW_SIMULATED_PAYMENTS=yes`.
 The API logs a warning at every start. Never use it where real customers pay.
+
+## The website
+
+- Serve the website and the API over HTTPS. The website's sign-in cookie is sent only over HTTPS in production.
+- Set `PUBLIC_API_URL` for the website too (the same address as the API's). The website's Content-Security-Policy
+  allows pictures and voice messages only from the website itself and that address.
+- `API_INTERNAL_URL` is where the website forwards `/api/v1` requests (the API's address inside your servers).

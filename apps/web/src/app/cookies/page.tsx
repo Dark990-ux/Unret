@@ -15,7 +15,8 @@ export default function Page() {
         intro: 'UNRET nu folosește cookie-uri de publicitate sau de urmărire. Păstrăm în browser (sau în aplicație) doar câteva informații strict necesare ca platforma să funcționeze. Pentru acestea nu este nevoie de acordul tău (Legea 506/2004, art. 4 alin. (5)), dar îți spunem exact ce sunt.',
         sections: [
           { h: 'Ce stocăm pe site', table: [['Nume', 'Pentru ce', 'Tip', 'Cât timp'],
-            ['unret.session', 'Te ține autentificat (cheile de sesiune).', 'Necesar · localStorage', 'Până te deconectezi (sesiunea expiră după 30 de zile)'],
+            ['unret_session', 'Te ține autentificat. Cookie protejat (HttpOnly): scripturile din pagină nu îl pot citi.', 'Necesar · cookie', 'Până te deconectezi (sesiunea expiră după 30 de zile)'],
+            ['unret.signedIn', 'Ține minte că ești autentificat în acest browser (nu conține nicio cheie).', 'Necesar · localStorage', 'Până te deconectezi'],
             ['unret.locale', 'Limba aleasă (română / engleză).', 'Necesar · localStorage', 'Până o schimbi sau ștergi datele browserului'],
             ['unret.mode', 'Modul client / profesionist.', 'Necesar · localStorage', 'Până te deconectezi'],
             ['unret.consent', 'Ține minte că ai văzut acest anunț și alegerile tale.', 'Necesar · localStorage', '12 luni'],
@@ -30,7 +31,8 @@ export default function Page() {
         intro: 'UNRET does not use advertising or tracking cookies. We keep only a few strictly necessary items in your browser (or in the app) so the platform works. These need no consent (Romanian Law 506/2004, art. 4(5); EU ePrivacy Directive), but we tell you exactly what they are.',
         sections: [
           { h: 'What we store on the website', table: [['Name', 'What for', 'Type', 'How long'],
-            ['unret.session', 'Keeps you signed in (session keys).', 'Necessary · localStorage', 'Until you sign out (the session expires after 30 days)'],
+            ['unret_session', 'Keeps you signed in. A protected cookie (HttpOnly): scripts on the page cannot read it.', 'Necessary · cookie', 'Until you sign out (the session expires after 30 days)'],
+            ['unret.signedIn', 'Remembers that you are signed in on this browser (holds no key).', 'Necessary · localStorage', 'Until you sign out'],
             ['unret.locale', 'The language you chose (Romanian / English).', 'Necessary · localStorage', 'Until you change it or clear browser data'],
             ['unret.mode', 'Customer / professional mode.', 'Necessary · localStorage', 'Until you sign out'],
             ['unret.consent', 'Remembers that you saw this notice and your choices.', 'Necessary · localStorage', '12 months'],

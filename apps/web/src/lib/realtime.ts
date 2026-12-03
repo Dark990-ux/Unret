@@ -21,6 +21,14 @@ function getSocket(): Socket | null {
   return socket;
 }
 
+// The session is resumed after the page has loaded: connect then (and drop the connection on sign-out).
+if (typeof window !== 'undefined') {
+  window.addEventListener('unret:session', () => {
+    if (getAccessToken()) getSocket();
+    else { socket?.disconnect(); socket = null; socketToken = null; }
+  });
+}
+
 /** Subscribe to a realtime event ("message", "notification", "typing", "read"). */
 export function useRealtime<T = any>(event: string, handler: (payload: T) => void, enabled = true) {
   const ref = useRef(handler);

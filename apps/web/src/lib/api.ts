@@ -11,9 +11,12 @@ function localText(en: string) {
 }
 export const OFFLINE_MESSAGE = 'No internet connection. Check that you are online, then try again.';
 export const UNREACHABLE_MESSAGE = 'UNRET can’t be reached right now. Please try again in a moment.';
-const KEY = 'unret.session';
+// The long-lived session key is in an HttpOnly cookie (page scripts can't read it); the short-lived access key
+// is kept only in memory. `unret.signedIn` only remembers that there is a session to resume (no secret).
+const MARK = 'unret.signedIn';
+const OLD_KEY = 'unret.session'; // older versions kept both keys here; moved to the cookie on first use
 
-export interface Session { accessToken: string; refreshToken: string }
+export interface Session { accessToken: string }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) {
@@ -21,43 +24,56 @@ export class ApiError extends Error {
   }
 }
 
-function readSession(): Session | null {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Session) : null;
-  } catch {
-    return null;
-  }
+let accessToken: string | null = null;
+
+function store(fn: (s: Storage) => unknown) {
+  try { return fn(localStorage); } catch { return null; /* storage unavailable */ }
 }
+const hasSession = () => !!store((s) => s.getItem(MARK) === '1' || s.getItem(OLD_KEY));
 
 export function saveSession(s: Session | null) {
-  try {
-    if (s) localStorage.setItem(KEY, JSON.stringify(s));
-    else localStorage.removeItem(KEY);
-  } catch {
-    /* storage unavailable */
-  }
-  window.dispatchEvent(new Event('unret:session'));
+  const changed = !!accessToken !== !!s;
+  accessToken = s?.accessToken ?? null;
+  store((ls) => { if (s) ls.setItem(MARK, '1'); else ls.removeItem(MARK); ls.removeItem(OLD_KEY); });
+  if (changed) window.dispatchEvent(new Event('unret:session'));
+}
+
+// Signing out in another tab signs out here too.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === MARK && e.newValue !== '1' && accessToken) { accessToken = null; window.dispatchEvent(new Event('unret:session')); }
+  });
 }
 
 export function getAccessToken() {
-  return readSession()?.accessToken ?? null;
+  return accessToken;
 }
+
+/** Whether there is (or may be) a signed-in session in this browser. */
+export function hasSavedSession() {
+  return !!accessToken || hasSession();
+}
+
+const SESSION_HEADERS = { 'content-type': 'application/json', 'x-session': 'cookie' };
+const oldKey = (): string | undefined => (store((s) => JSON.parse(s.getItem(OLD_KEY) || 'null')?.refreshToken) as string | null) ?? undefined;
 
 let refreshing: Promise<boolean> | null = null;
 
 async function refresh(): Promise<boolean> {
-  const s = readSession();
-  if (!s) return false;
+  if (!hasSession()) return false;
   refreshing ??= (async () => {
     try {
-      const res = await fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: s.refreshToken }) });
+      const old = oldKey();
+      const res = await fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: SESSION_HEADERS, body: JSON.stringify(old ? { refreshToken: old } : {}) });
       if (!res.ok) {
-        saveSession(null);
+        // The session ended (signed out, expired). A server problem keeps it, to try again later.
+        if (res.status < 500) saveSession(null);
         return false;
       }
       saveSession(await res.json());
       return true;
+    } catch {
+      return false; // no connection
     } finally {
       setTimeout(() => (refreshing = null), 0);
     }
@@ -69,9 +85,11 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   const qs = opts.query
     ? '?' + new URLSearchParams(Object.entries(opts.query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString()
     : '';
+  // Opening the site: resume the session from the cookie before the first request.
+  if (!accessToken && hasSession() && !path.startsWith('/auth/')) await refresh();
   const doFetch = () => {
     const token = getAccessToken();
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { 'x-session': 'cookie' };
     if (token) headers.authorization = `Bearer ${token}`;
     if (opts.body !== undefined) headers['content-type'] = 'application/json';
     return fetch(`${BASE}${path}${qs}`, {
@@ -89,7 +107,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     setConnection(offline ? 'offline' : 'unreachable');
     throw new ApiError(0, localText(offline ? OFFLINE_MESSAGE : UNREACHABLE_MESSAGE));
   }
-  if (res.status === 401 && readSession() && !path.startsWith('/auth/login')) {
+  if (res.status === 401 && hasSession() && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
     if (await refresh()) res = await doFetch();
   }
   const text = await res.text();
@@ -123,14 +141,15 @@ export async function upload(file: File, purpose: 'avatar' | 'portfolio' | 'requ
 }
 
 export async function logout() {
-  const s = readSession();
-  if (s) await fetch(`${BASE}/auth/logout`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: s.refreshToken }) }).catch(() => undefined);
+  const old = oldKey();
+  await fetch(`${BASE}/auth/logout`, { method: 'POST', headers: SESSION_HEADERS, body: JSON.stringify(old ? { refreshToken: old } : {}) }).catch(() => undefined);
   saveSession(null);
 }
 
 /** Downloads a file from the API (e.g. a CSV export) with the signed-in session, and saves it under `filename`. */
 export async function download(path: string, filename: string, query: Record<string, unknown> = {}) {
   const qs = '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString();
+  if (!accessToken) await refresh();
   const get = () => fetch(`${BASE}${path}${qs}`, { headers: getAccessToken() ? { authorization: `Bearer ${getAccessToken()}` } : {} });
   let res = await get();
   if (res.status === 401 && (await refresh())) res = await get();

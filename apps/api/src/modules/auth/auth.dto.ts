@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Equals, IsBoolean, IsEmail, IsOptional, IsString, Length, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 export class RegisterDto {
@@ -21,7 +21,8 @@ export class LoginDto {
 }
 
 export class RefreshDto {
-  @ApiProperty() @IsString() refreshToken: string;
+  /** Not needed by the website, which sends the key in its session cookie. */
+  @ApiPropertyOptional() @IsOptional() @IsString() refreshToken?: string;
 }
 
 export class MfaCodeDto {

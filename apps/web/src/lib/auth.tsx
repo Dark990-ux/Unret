@@ -3,7 +3,7 @@
 import { isConnectionError } from './connection';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useT } from './i18n';
-import { api, getAccessToken, logout as apiLogout, saveSession } from './api';
+import { api, hasSavedSession, logout as apiLogout, saveSession } from './api';
 
 export interface Me {
   id: string;
@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const waitingRef = useRef(false);
   const reload = useCallback(async () => {
-    if (!getAccessToken()) {
+    if (!hasSavedSession()) {
       setMe(null);
       setLoading(false);
       return;
@@ -106,9 +106,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [reload]);
 
   const login = async (identifier: string, password: string, mfaCode?: string) => {
-    const res = await api<{ accessToken?: string; refreshToken?: string; mfaRequired?: boolean }>('/auth/login', { body: { identifier, password, mfaCode } });
+    const res = await api<{ accessToken?: string; mfaRequired?: boolean }>('/auth/login', { body: { identifier, password, mfaCode } });
     if (res.mfaRequired) return { mfaRequired: true };
-    saveSession({ accessToken: res.accessToken!, refreshToken: res.refreshToken! });
+    saveSession({ accessToken: res.accessToken! });
     clearMode();
     const u = await api<Me>('/auth/me');
     setMe(u);

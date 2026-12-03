@@ -297,6 +297,8 @@ model RefreshToken {
   tokenHash String    @unique
   expiresAt DateTime
   revokedAt DateTime?
+  /// Set when the key was replaced by a newer one (on refresh), not when it was signed out or revoked.
+  rotatedAt DateTime?
   userAgent String?
   createdAt DateTime  @default(now())
 
