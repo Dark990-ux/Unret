@@ -13,11 +13,6 @@ export default function Onboard() {
   const { reload, setMode } = useAuth();
   const { tree } = useCategories();
   const toggle = (id: string) => setCats((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  // Groups and services that match the search (a group's name matches all its services).
-  const shown = tree.filter((p) => p.slug !== 'other-services')
-    .map((p) => ({ ...p, children: p.children.filter((c) => categoryMatches(q, [c.name, ...(c.otherNames ?? []), p.name, ...(p.otherNames ?? [])])) }))
-    .filter((p) => p.children.length);
-  const selected = tree.flatMap((p) => p.children).filter((c) => cats.includes(c.id));
   const [f, setF] = useState({ accountType: 'INDIVIDUAL', businessName: '', registrationNumber: '', city: '', lat: 0, lng: 0, serviceRadiusKm: '25' });
   const [cats, setCats] = useState<string[]>([]);
   const [otherOn, setOtherOn] = useState(false);
@@ -25,6 +20,11 @@ export default function Onboard() {
   const [other, setOther] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Groups and services that match the search (a group's name matches all its services).
+  const shown = tree.filter((p) => p.slug !== 'other-services')
+    .map((p) => ({ ...p, children: p.children.filter((c) => categoryMatches(q, [c.name, ...(c.otherNames ?? []), p.name, ...(p.otherNames ?? [])])) }))
+    .filter((p) => p.children.length);
+  const selected = tree.flatMap((p) => p.children).filter((c) => cats.includes(c.id));
   const submit = async () => {
     setBusy(true); setErr(null);
     try {
