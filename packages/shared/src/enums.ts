@@ -110,3 +110,14 @@ export const ESSENTIAL_NOTIFICATIONS: NotificationType[] = [
   'JOB_CHANGE_PROPOSED',
   'DISPUTE_UPDATED',
 ];
+
+/** Notifications only some people get: their settings are shown only to them. */
+export const ADMIN_NOTIFICATIONS: NotificationType[] = ['ERROR_ALERT'];
+export const PROFESSIONAL_NOTIFICATIONS: NotificationType[] = [
+  'NEW_MATCHING_REQUEST',
+  'REQUESTS_DIGEST',
+  'PROFILE_REMINDER',
+  'PLAN_LIMIT_REACHED',
+  'VERIFICATION_UPDATED',
+  'REVIEW_RECEIVED',
+];

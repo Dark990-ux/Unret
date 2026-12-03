@@ -21,12 +21,15 @@ export default function Page() {
   return <RequireAuth><Settings /></RequireAuth>;
 }
 
+const CHANNEL_NAMES: Record<string, string> = { inApp: 'In app', email: 'Email', push: 'Push', sms: 'SMS' };
+
 const NOTIF_LABELS: Record<string, string> = {
   NEW_MATCHING_REQUEST: 'New matching request', NEW_OFFER: 'New offer', OFFER_ACCEPTED: 'Offer accepted', OFFER_REJECTED: 'Offer declined',
   OFFER_MODIFICATION_REQUESTED: 'Offer changes requested', OFFER_REVISED: 'Offer revised', NEW_MESSAGE: 'New message',
   APPOINTMENT_APPROACHING: 'Appointment reminder', JOB_STATUS_CHANGED: 'Job updates', PRO_ON_THE_WAY: 'Professional on the way', REBOOK_REMINDER: 'Book again reminders', OFFERS_WAITING: 'Offers waiting for you', REVIEW_REMINDER: 'Review reminders', DRAFT_REMINDER: 'Unfinished requests', REQUESTS_DIGEST: 'Morning summary of new requests', PROFILE_REMINDER: 'Profile tips', JOB_CHANGE_PROPOSED: 'Proposed job changes',
   JOB_CANCELLED: 'Job cancelled', PAYMENT_COMPLETED: 'Payment completed', PAYMENT_TO_CONFIRM: 'Payment to confirm', PAYMENT_REMINDER: 'Payment reminders after a job', SUPPORT_UPDATED: 'Replies from UNRET support', REVIEW_RECEIVED: 'Review received',
   VERIFICATION_UPDATED: 'Verification result', DISPUTE_UPDATED: 'Dispute updates', AVAILABILITY_OPENED: 'A professional you follow is free', PLAN_LIMIT_REACHED: 'Daily request limit reached', SUBSCRIPTION_UPDATED: 'Plan and billing updates',
+  ERROR_ALERT: 'Error alerts (administrators)',
 };
 
 function Settings() {
@@ -102,7 +105,7 @@ function Settings() {
                       <td className="py-2">{t(NOTIF_LABELS[p.type] ?? p.type)}{p.essential && <span className="ml-1 text-xs text-ink-muted">({t('essential')})</span>}</td>
                       {(['inApp', 'email', 'push', 'sms'] as const).map((ch) => (
                         <td key={ch} className="py-2 text-center">
-                          <input type="checkbox" aria-label={`${p.type} ${ch}`} className="h-4 w-4 accent-brand-700" checked={ch === 'email' && !emailOn ? false : p[ch]} disabled={(p.essential && ch !== 'sms') || (ch === 'email' && !emailOn)}
+                          <input type="checkbox" aria-label={`${t(NOTIF_LABELS[p.type] ?? p.type)}: ${t(CHANNEL_NAMES[ch] ?? ch)}`} className="h-4 w-4 accent-brand-700" checked={ch === 'email' && !emailOn ? false : p[ch]} disabled={(p.essential && ch !== 'sms') || (ch === 'email' && !emailOn)}
                             onChange={(e) => { const next = [...prefs.data!]; next[i] = { ...p, [ch]: e.target.checked }; prefs.setData(next); }} />
                         </td>
                       ))}

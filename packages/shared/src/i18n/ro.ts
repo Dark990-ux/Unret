@@ -2023,4 +2023,5 @@ export const ro: Record<string, string> = {
   "Booking declined": "Rezervare refuzată",
   "Changed by the UNRET team": "Modificată de echipa UNRET",
   "Requested": "Solicitată",
+  "Error alerts (administrators)": "Alerte de erori (administratori)",
 };

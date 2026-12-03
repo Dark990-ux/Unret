@@ -4,7 +4,7 @@ import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsIn, IsString, ValidateNested } from 'class-validator';
 import { NotificationsService } from './notifications.service';
 import { EmailChannel } from './channels';
-import { ESSENTIAL_NOTIFICATIONS, NotificationType } from '@unret/shared';
+import { ADMIN_NOTIFICATIONS, ESSENTIAL_NOTIFICATIONS, NotificationType, PROFESSIONAL_NOTIFICATIONS } from '@unret/shared';
 import { AuthUser, CurrentUser, Public } from '../../common/decorators';
 import { PageQuery, pageResult, paginate } from '../../common/pagination';
 import { PrismaService } from '../../common/prisma.service';
@@ -90,7 +90,10 @@ export class NotificationsController {
   @Get('preferences')
   async prefs(@CurrentUser() user: AuthUser) {
     const stored = await this.prisma.notificationPreference.findMany({ where: { userId: user.id } });
-    return Object.values(NotificationType).map((type) => {
+    // Only the notifications this person can get (error alerts for administrators, new requests for professionals).
+    const types = Object.values(NotificationType).filter((type) =>
+      (!ADMIN_NOTIFICATIONS.includes(type) || user.role === 'ADMIN') && (!PROFESSIONAL_NOTIFICATIONS.includes(type) || !!user.professionalId));
+    return types.map((type) => {
       const p = stored.find((s) => s.type === type);
       return {
         type,
