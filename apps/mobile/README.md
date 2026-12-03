@@ -25,7 +25,15 @@ A phone reaches the API through your computer's local IP address (e.g. `http://1
 
 ## Publishing to the stores
 
-1. `npm i -g eas-cli && eas init` creates an Expo project and adds its `projectId`, which push notifications need.
-2. `eas build --platform all` produces signed iOS and Android builds. This needs an Apple Developer account and a Google Play Console account.
-3. Point `EXPO_PUBLIC_API_URL` at the production API (HTTPS) before building.
-4. On the server, connect the push channel (`apps/api/src/modules/notifications/channels.ts`) to Expo's push service.
+Build settings are in `eas.json` (profiles `development`, `preview` for testers, `production` for the stores).
+
+1. `npm i -g eas-cli && eas init` creates an Expo project. Push notifications need its `projectId`: put it in
+   `app.json` under `expo.extra.eas.projectId` (or set `EAS_PROJECT_ID` when building).
+2. Check `EXPO_PUBLIC_API_URL` in `eas.json` (`preview` and `production`): it must be the public API address over
+   HTTPS (now `https://api.unret.ro`). It is built into the app; `app.config.js` refuses to build a store app with a
+   missing, `http://` or local address.
+3. `eas build --profile production --platform all` produces signed iOS and Android builds (needs an Apple Developer
+   account and a Google Play Console account). Version numbers go up by themselves on each build.
+4. `eas submit --profile production` sends them to App Store Connect and Google Play.
+5. Push notifications already go through Expo's push service; on the server you can set `EXPO_ACCESS_TOKEN` for
+   Expo's enhanced push security.
