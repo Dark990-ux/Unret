@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useT } from './i18n';
 import { api, loadSession, logout as apiLogout, onSessionChange, saveSession } from './api';
 import { isConnectionError, onRetry } from './connection';
 import { secureStorage } from './storage';
@@ -19,9 +20,36 @@ interface AuthCtx {
 }
 const C = createContext<AuthCtx | null>(null);
 
+/**
+ * Language follows the account: after signing in (or opening the site signed in) the account's language is used,
+ * and choosing another language anywhere saves it, so emails and notifications come in that language too.
+ */
+function useAccountLanguage(me: Me | null, setMe: (m: Me) => void) {
+  const { locale, setLocale } = useT();
+  const applied = useRef<string | null>(null); // the user whose language was applied
+  const pending = useRef<string | null>(null); // language being applied (not a choice to save)
+  useEffect(() => {
+    if (!me) { applied.current = null; return; }
+    if (applied.current === me.id) return;
+    applied.current = me.id;
+    const theirs = me.preferredLanguage;
+    if ((theirs === 'ro' || theirs === 'en') && theirs !== locale) { pending.current = theirs; setLocale(theirs); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me]);
+  useEffect(() => {
+    if (pending.current) { if (pending.current === locale) pending.current = null; return; }
+    if (!me || applied.current !== me.id || locale === me.preferredLanguage) return;
+    setMe({ ...me, preferredLanguage: locale });
+    api('/users/me', { method: 'PATCH', body: { preferredLanguage: locale } }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale, me]);
+}
+
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  useAccountLanguage(me, setMe);
   const [savedMode, setModeState] = useState<Mode | null>(null);
 
   const waitingRef = useRef(false);

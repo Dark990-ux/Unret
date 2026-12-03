@@ -70,7 +70,7 @@ export default function Account() {
 
       <Card>
         <Text variant="h2">{t('Language')}</Text>
-        <Segmented value={locale} onChange={(l) => { setLocale(l); api('/users/me', { method: 'PATCH', body: { preferredLanguage: l } }).catch(() => undefined); }} items={LOCALES.map((l) => ({ value: l.code, label: l.label }))} />
+        <Segmented value={locale} onChange={(l) => setLocale(l)} items={LOCALES.map((l) => ({ value: l.code, label: l.label }))} />
       </Card>
 
       <Card>
