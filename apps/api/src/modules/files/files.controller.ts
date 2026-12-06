@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, Get, Headers, Param, Post, Query, Res, UploadedFile, UseInterceptors, Body } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { AuthUser, CurrentUser, Public } from '../../common/decorators';
 import { FilePurpose, StorageService } from './storage.service';
@@ -12,6 +13,8 @@ export class FilesController {
 
   @Post()
   @ApiBearerAuth()
+  // Uploads use disk space: at most 60 files in 10 minutes (photos, documents and voice messages together).
+  @Throttle({ default: { limit: 60, ttl: 600_000 } })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   async upload(@CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File, @Body('purpose') purpose: FilePurpose) {

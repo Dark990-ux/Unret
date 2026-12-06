@@ -69,6 +69,8 @@ export class ReviewsService {
     return this.prisma.review.findMany({
       where: { professionalId: user.professionalId },
       orderBy: { createdAt: 'desc' },
+      // The latest 200: a busy professional can have thousands.
+      take: 200,
       include: { customer: { select: { name: true } }, job: { select: { id: true, request: { select: { title: true } } } } },
     });
   }

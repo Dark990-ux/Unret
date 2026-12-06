@@ -249,6 +249,10 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 }
 
 export function PageHeader({ title, subtitle, actions, back }: { title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; back?: { href: string; label: string } }) {
+  // Each page gets its own name in the browser tab and history (and for screen readers), in the reader's language.
+  useEffect(() => {
+    if (typeof title === 'string' && title.trim()) document.title = `${title} · UNRET`;
+  }, [title]);
   return (
     <div className="mb-6">
       {back && <Link href={back.href} className="mb-2 inline-block text-sm text-ink-muted hover:text-brand-700 dark:text-white/50">← {back.label}</Link>}

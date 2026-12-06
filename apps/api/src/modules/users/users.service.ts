@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
 import { StorageService } from '../files/storage.service';
@@ -63,7 +64,9 @@ export class UsersService {
    * Anonymizes the account. Job, payment and review records are retained (with the personal
    * identifiers removed) because they are needed for the other party, legal and accounting obligations.
    */
-  async deleteAccount(userId: string) {
+  async deleteAccount(userId: string, password: string) {
+    const me = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true } });
+    if (!password || !(await bcrypt.compare(password, me.passwordHash))) throw new BadRequestException('Password is incorrect');
     const active = await this.prisma.job.count({
       where: {
         status: { in: ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'DISPUTED'] },

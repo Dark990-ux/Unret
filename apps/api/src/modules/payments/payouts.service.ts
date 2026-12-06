@@ -53,15 +53,21 @@ export class PayoutsService {
         });
         continue;
       }
+      // Several events can release the same payment at once (job completed, payout account added, a late payment):
+      // the payment is marked as sent first, and only the call that did that sends the money.
+      const claimed = await this.prisma.payment.updateMany({ where: { id: p.id, payoutStatus: 'HELD' }, data: { payoutStatus: 'SENT', payoutAt: new Date() } });
+      if (!claimed.count) continue;
       try {
         const { reference } = await this.provider.payout({ paymentReference: p.providerReference!, amountMinor: amount, currency: p.currency, jobId: p.jobId, payee: dest.payee });
-        await this.prisma.payment.update({ where: { id: p.id }, data: { payoutStatus: 'SENT', payoutReference: reference, payoutAt: new Date() } });
+        await this.prisma.payment.update({ where: { id: p.id }, data: { payoutReference: reference } });
         await this.prisma.jobEvent.create({ data: { jobId: p.jobId, type: 'PAYOUT_SENT', ...ev(jobEventNote(p.kind === 'DEPOSIT' ? 'Deposit {amount} → {destination}' : '{amount} → {destination}', { amount: { money: amount, currency: p.currency }, destination: dest.label })) } });
         await this.audit.log({ action: 'payment.payout.sent', entityType: 'Payment', entityId: p.id, metadata: { amount, reference, kind: p.kind, reason } });
         const what = p.kind === 'DEPOSIT' ? 'The deposit' : 'Your payment';
         await this.notifications.notify({ userId: p.job.professional.userId, type: 'PAYMENT_COMPLETED', title: `${what} was sent to your account`, body: `${formatMoney(amount, p.currency)} for "${p.job.request.title}" → ${dest.label}.`, data: { jobId: p.jobId, url: `/jobs/${p.jobId}` } });
         await this.notifications.notify({ userId: p.job.customerId, type: 'PAYMENT_COMPLETED', title: p.kind === 'DEPOSIT' ? 'Deposit released to the professional' : 'Payment released to the professional', body: `UNRET sent your ${p.kind === 'DEPOSIT' ? 'deposit' : 'payment'} for "${p.job.request.title}" to the professional.`, data: { jobId: p.jobId, url: `/jobs/${p.jobId}` } });
       } catch (e) {
+        // Not sent: back to waiting, so the next release tries again.
+        await this.prisma.payment.updateMany({ where: { id: p.id, payoutStatus: 'SENT', payoutReference: null }, data: { payoutStatus: 'HELD', payoutAt: null } });
         this.log.error(`Payout for payment ${p.id} failed: ${(e as Error).message}`);
       }
     }
@@ -99,8 +105,15 @@ export class PayoutsService {
   async refundHeldForJob(jobId: string, reason: string) {
     for (const p of await this.held({ jobId })) {
       const amount = p.grossMinor - p.refundedMinor;
-      await this.provider.refund(p.providerReference!, amount);
-      await this.prisma.payment.update({ where: { id: p.id }, data: { status: 'REFUNDED', refundedMinor: p.grossMinor, payoutStatus: 'REFUNDED' } });
+      // Claimed first, so a payout or a second cancellation running at the same time cannot use the same money.
+      const claimed = await this.prisma.payment.updateMany({ where: { id: p.id, payoutStatus: 'HELD', refundedMinor: p.refundedMinor }, data: { status: 'REFUNDED', refundedMinor: p.grossMinor, payoutStatus: 'REFUNDED' } });
+      if (!claimed.count) continue;
+      try {
+        await this.provider.refund(p.providerReference!, amount);
+      } catch (e) {
+        await this.prisma.payment.update({ where: { id: p.id }, data: { status: p.status, refundedMinor: p.refundedMinor, payoutStatus: 'HELD' } });
+        throw e;
+      }
       await this.prisma.couponRedemption.updateMany({ where: { paymentId: p.id, status: { in: ['USED', 'RESERVED'] } }, data: { status: 'RELEASED' } });
       await this.prisma.jobEvent.create({ data: { jobId, type: 'PAYMENT_REFUNDED', ...ev(jobEventNote('{amount} · {reason}', { amount: { money: amount, currency: p.currency }, reason: { t: reason } })) } });
       await this.audit.log({ action: 'payment.refund.auto', entityType: 'Payment', entityId: p.id, metadata: { amount, reason } });

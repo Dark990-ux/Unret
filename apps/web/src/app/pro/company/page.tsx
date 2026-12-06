@@ -20,7 +20,7 @@ function Company() {
   const [invite, setInvite] = useState({ email: '', role: 'MEMBER' });
   const [err, setErr] = useState<string | null>(null);
   if (loading) return <PageLoader />;
-  if (!c) return <Alert>{t('You are not part of a company.')}</Alert>;
+  if (!c) return <><PageHeader title={t('Company')} /><Alert>{t('You are not part of a company.')}</Alert></>;
   const manager = c.myRole !== 'MEMBER';
   const completed = stats.data?.jobsByStatus.find((x: any) => x.status === 'COMPLETED')?._count ?? 0;
   const active = stats.data?.jobsByStatus.filter((x: any) => ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'].includes(x.status)).reduce((s: number, x: any) => s + x._count, 0) ?? 0;

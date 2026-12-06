@@ -30,6 +30,10 @@ export function looksLikeAudio(b: Buffer): boolean {
   if (b.toString('ascii', 0, 3) === 'ID3') return true; // MP3 with tags
   return b[0] === 0xff && (b[1] & 0xe0) === 0xe0; // MP3 / AAC frame
 }
+/** A PDF must really be a PDF (a page renamed to .pdf could otherwise be stored and served). */
+export function looksLikePdf(b: Buffer): boolean {
+  return b.length >= 5 && b.toString('ascii', 0, 5) === '%PDF-';
+}
 const MAX_BYTES = 10 * 1024 * 1024;
 
 /**
@@ -38,6 +42,14 @@ const MAX_BYTES = 10 * 1024 * 1024;
  * Profile and portfolio photos are public, so a photo must never reveal where it was taken (often a customer's home).
  */
 async function cleanImage(buffer: Buffer, mime: string): Promise<Buffer> {
+  // SVG logos can carry scripts and links to other sites: they are turned into a plain PNG picture.
+  if (mime === 'image/svg+xml') {
+    try {
+      return await sharp(buffer, { failOn: 'error' }).resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+    } catch {
+      throw new BadRequestException('This image could not be read. Please try another file.');
+    }
+  }
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return buffer;
   try {
     const img = sharp(buffer, { failOn: 'error' }).rotate().resize({ width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true });
@@ -75,10 +87,15 @@ export class StorageService {
     if (!ALLOWED_MIME[purpose].includes(mime)) throw new BadRequestException(`File type ${mime} not allowed`);
     if (file.size > MAX_BYTES) throw new BadRequestException('File too large (max 10 MB)');
     if (purpose === 'voice' && !looksLikeAudio(file.buffer)) throw new BadRequestException('This is not an audio recording');
-    const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 6);
+    if (mime === 'application/pdf' && !looksLikePdf(file.buffer)) throw new BadRequestException('This file is not a PDF');
+    // Stored SVGs become PNGs, so the name and type follow.
+    const svg = mime === 'image/svg+xml';
+    const storedMime = svg ? 'image/png' : mime;
+    const name = svg ? file.originalname.replace(/\.svg$/i, '') + '.png' : file.originalname;
+    const ext = svg ? '.png' : path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 6);
     const key = `${purpose}/${ownerId}/${randomUUID()}${ext}`;
-    await this.blobs.write(key, await cleanImage(file.buffer, mime), { mime, name: file.originalname });
-    return { key, name: file.originalname, mime };
+    await this.blobs.write(key, await cleanImage(file.buffer, mime), { mime: storedMime, name });
+    return { key, name, mime: storedMime };
   }
 
   /** Ensures a key was uploaded by `ownerId` for the expected purpose before attaching it to a record. */

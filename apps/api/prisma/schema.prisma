@@ -365,6 +365,8 @@ model ProfessionalProfile {
   billingCounty            String?
 
   @@index([countryCode, visibility])
+  @@index([countryCode, visibility, serviceRadiusKm])
+  @@index([countryCode, visibility, baseLat, baseLng])
   @@index([companyId])
 }
 

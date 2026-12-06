@@ -1,3 +1,4 @@
+import { MAX_MONEY_MINOR } from '../../common/money';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -39,7 +40,7 @@ export class ServiceItemDto {
   @IsString() categoryId: string;
   @IsOptional() @IsString() @MaxLength(2000) description?: string;
   @IsEnum(PricingType) pricingType: PricingType;
-  @IsOptional() @IsInt() @Min(0) indicativePriceMinor?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) indicativePriceMinor?: number;
   @IsOptional() @IsBoolean() isPrimary?: boolean;
   @IsOptional() @IsString() @Length(3, 80) customName?: string;
   /** "Book now" at the fixed price (needs pricingType FIXED, a price and a duration). */
@@ -65,7 +66,7 @@ export class SearchQuery extends PageQuery {
   @IsOptional() @Type(() => Number) @IsLongitude() lng?: number;
   @IsOptional() @IsString() city?: string;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(5) minRating?: number;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(0) maxPriceMinor?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) maxPriceMinor?: number;
   @IsOptional() @IsIn(['identity', 'business', 'qualification']) verified?: 'identity' | 'business' | 'qualification';
   @IsOptional() @IsIn(['true', 'false']) remote?: string;
   @IsOptional() @IsString() availableOn?: string; // YYYY-MM-DD

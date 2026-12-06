@@ -51,6 +51,9 @@ export class SeoService {
     return this.cached(`pros:${categoryId}`, async () => {
       const rows = await this.prisma.professionalProfile.findMany({
         where: { visibility: 'PUBLIC', countryCode: COUNTRY, user: { status: 'ACTIVE' }, services: { some: { categoryId } } },
+        // Landing pages show the best few per city: the best-rated 5,000 per service are plenty for that.
+        orderBy: [{ ratingCount: 'desc' }, { id: 'asc' }],
+        take: 5000,
         include: { user: { select: { name: true, avatarKey: true } }, services: { where: { categoryId } }, verifications: { where: { status: 'APPROVED', OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, select: { type: true, categoryId: true } } },
       });
       // Regulated services (e.g. electrical work) list only professionals holding the required verified qualification.

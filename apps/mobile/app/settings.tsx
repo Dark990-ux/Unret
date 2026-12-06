@@ -4,7 +4,7 @@ import { Linking, Switch, View } from 'react-native';
 import { CitySelect } from '@/components/domain';
 import { useTheme } from '@/components/theme';
 import { Alert, Button, Card, Field, Input, Loader, Row, Screen, Section, Text } from '@/components/ui';
-import { API_ORIGIN, api } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
 import { AddressBook } from '@/components/addresses';
@@ -25,6 +25,7 @@ export default function Settings() {
   const emailQ = useApi<{ enabled: boolean; email: string | null; serviceConnected: boolean }>('/notifications/email');
   const setEmail = async (enabled: boolean) => { emailQ.setData({ ...emailQ.data!, enabled }); try { emailQ.setData(await api('/notifications/email', { method: 'PUT', body: { enabled } })); } catch (e) { setMsg({ tone: 'red', text: (e as Error).message }); emailQ.reload(); } };
   const testEmail = () => wrap(async () => { const r = await api<any>('/notifications/email/test', { method: 'POST' }); if (!r.sent) throw new Error(t('Add an email address to your account first')); }, t('Test email sent to {email}. Check your inbox (and spam folder).', { email: emailQ.data?.email ?? '' }));
+  const [delPw, setDelPw] = useState<string | null>(null);
   const [p, setP] = useState({ name: me?.name ?? '', city: me?.city ?? '', addressText: me?.addressText ?? '' });
   // Fill the form once the account has loaded (opening Settings directly).
   useEffect(() => { if (me) setP((x) => (x.name ? x : { name: me.name ?? '', city: me.city ?? '', addressText: me.addressText ?? '' })); }, [me?.id]);
@@ -89,12 +90,22 @@ export default function Settings() {
       <Section title={t('Your data')}>
         <Card>
           <Text variant="small">{t('Download a copy of your personal data, or delete your account. Records needed by the other party or required by law (completed jobs, payments) are kept in anonymised form.')}</Text>
-          <Button variant="outline" title={t('Export my data')} onPress={() => Linking.openURL(`${API_ORIGIN.replace(':4000', ':3000')}/settings`)} />
-          <Button variant="danger" title={t('Delete account')} onPress={() => wrap(async () => {
-            const ok = typeof window !== 'undefined' && (window as any).confirm ? (window as any).confirm(t('Delete your account permanently? This cannot be undone.')) : true;
-            if (!ok) return;
-            await api('/users/me', { method: 'DELETE' }); await logout(); router.replace('/login');
-          }, t('Account deleted.'))} />
+          {/* The download is made on the website (Settings → Your data), where the file can be saved. */}
+          <Button variant="outline" title={t('Export my data')} onPress={() => Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL || 'https://unret.ro'}/settings`)} />
+          {delPw === null ? (
+            <Button variant="danger" title={t('Delete account')} onPress={() => setDelPw('')} />
+          ) : (
+            <View style={{ gap: 10 }}>
+              <Text style={{ fontWeight: '600' }}>{t('Delete your account permanently? This cannot be undone.')}</Text>
+              <Field label={t('Enter your password to delete your account')}>
+                <Input value={delPw} onChangeText={setDelPw} secureTextEntry autoComplete="current-password" textContentType="password" accessibilityLabel={t('Enter your password to delete your account')} />
+              </Field>
+              <Button variant="danger" title={t('Delete account')} disabled={!delPw} onPress={() => wrap(async () => {
+                await api('/users/me', { method: 'DELETE', body: { password: delPw } }); await logout(); router.replace('/login');
+              }, t('Account deleted.'))} />
+              <Button variant="ghost" title={t('Cancel')} onPress={() => setDelPw(null)} />
+            </View>
+          )}
         </Card>
       </Section>
       <View style={{ height: 20 }} />

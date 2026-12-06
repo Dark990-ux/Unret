@@ -4,7 +4,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { SupportModule } from './modules/support/support.module';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { UserThrottlerGuard } from './common/user-throttler.guard';
 import { AuditModule } from './common/audit.service';
 import { ErrorsModule } from './modules/errors/errors.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -112,7 +113,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
   ],
   controllers: [HealthController],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: UserThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     CronLeader,

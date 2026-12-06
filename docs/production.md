@@ -21,6 +21,12 @@ Example values from `.env.example` or `docker-compose.yml` (`change-me…`, `dem
 - `SMTP_*`: without it nobody receives emails ([email.md](email.md)).
 - `SMS_PROVIDER`: without it phone numbers are not confirmed.
 
+## Administrators sign in with two-factor authentication
+
+In production every administrator page needs a code from an authenticator app (Google Authenticator, Microsoft
+Authenticator, 1Password…). After the first sign-in, open **Settings → Two-factor authentication**, scan the key,
+then sign out and sign in again with the code. `ADMIN_MFA_REQUIRED=false` turns this off (not recommended).
+
 ## A demo site without real customers
 
 To show the app with simulated payments on a public demo server, set `ALLOW_SIMULATED_PAYMENTS=yes`.

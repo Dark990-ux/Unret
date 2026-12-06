@@ -1,3 +1,4 @@
+import { MAX_MONEY_MINOR } from '../../common/money';
 import { ApiProperty } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { PaymentMethod, ServiceMode, Urgency } from '@prisma/client';
@@ -23,8 +24,8 @@ export class CreateRequestDto {
   @IsOptional() @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) availableWeekdays?: number[];
   @ApiProperty({ required: false, type: [String], description: 'Specific days, YYYY-MM-DD' })
   @IsOptional() @IsArray() @ArrayMaxSize(60) @Matches(/^\d{4}-\d{2}-\d{2}$/, { each: true }) availableDates?: string[];
-  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) budgetMinMinor?: number;
-  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) budgetMaxMinor?: number;
+  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) budgetMinMinor?: number;
+  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) budgetMaxMinor?: number;
   @ApiProperty({ enum: Urgency }) @IsOptional() @IsEnum(Urgency) urgency?: Urgency;
   @ApiProperty({ enum: ['TRANSFER', 'CASH', 'PLATFORM'], required: false, description: 'How the customer intends to pay' }) @IsOptional() @IsIn(['TRANSFER', 'CASH', 'PLATFORM']) paymentMethod?: PaymentMethod;
   @ApiProperty({ required: false, type: [String] }) @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) attachmentKeys?: string[];
@@ -49,8 +50,8 @@ export class UpdateRequestDto {
   @IsOptional() @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) availableWeekdays?: number[];
   @ApiProperty({ required: false, type: [String], description: 'Specific days, YYYY-MM-DD' })
   @IsOptional() @IsArray() @ArrayMaxSize(60) @Matches(/^\d{4}-\d{2}-\d{2}$/, { each: true }) availableDates?: string[];
-  @IsOptional() @IsInt() @Min(0) budgetMinMinor?: number;
-  @IsOptional() @IsInt() @Min(0) budgetMaxMinor?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) budgetMinMinor?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) budgetMaxMinor?: number;
   @IsOptional() @IsEnum(Urgency) urgency?: Urgency;
   @IsOptional() @IsIn(['TRANSFER', 'CASH', 'PLATFORM']) paymentMethod?: PaymentMethod;
 }

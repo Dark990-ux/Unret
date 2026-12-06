@@ -1,3 +1,4 @@
+import { MAX_MONEY_MINOR } from '../../common/money';
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { OfferPriceType, OfferTemplate } from '@prisma/client';
@@ -13,7 +14,7 @@ export const MAX_TEMPLATES = 30;
 class TemplateDto {
   @IsString() @Length(2, 60) name: string;
   @IsOptional() @IsUUID() categoryId?: string | null;
-  @IsInt() @Min(0) priceMinor: number;
+  @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) priceMinor: number;
   @IsEnum(OfferPriceType) priceType: OfferPriceType;
   @IsString() @Length(10, 5000) description: string;
   @IsBoolean() materialsIncluded: boolean;

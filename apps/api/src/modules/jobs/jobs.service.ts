@@ -357,6 +357,9 @@ export class JobsService {
     const due = await this.prisma.job.findMany({
       where: { status: 'IN_PROGRESS', professionalConfirmedAt: { lt: cutoff }, customerConfirmedAt: null },
       include: { request: { select: { title: true } } },
+      // In batches: the next run (every few minutes) takes the rest.
+      take: 500,
+      orderBy: { professionalConfirmedAt: 'asc' },
     });
     for (const j of due) {
       await this.prisma.$transaction(async (tx) => {

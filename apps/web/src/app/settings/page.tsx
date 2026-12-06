@@ -33,6 +33,7 @@ const NOTIF_LABELS: Record<string, string> = {
 };
 
 function Settings() {
+  const [delPw, setDelPw] = useState<string | null>(null);
   const [emailOn, setEmailOn] = useState(true);
   useEffect(() => { api<any>('/notifications/email').then((r) => setEmailOn(r.enabled)).catch(() => undefined); }, []);
   const { t, setLocale } = useT();
@@ -157,11 +158,22 @@ function Settings() {
           <p className="text-sm text-ink-muted">{t('Download a copy of your personal data, or delete your account. Records needed by the other party or required by law (completed jobs, payments) are kept in anonymised form.')}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={exportData}><Download className="h-4 w-4" />{t('Export my data')}</Button>
-            <Button variant="danger" onClick={() => {
-              if (!confirm(t('Delete your account permanently? This cannot be undone.'))) return;
-              wrap(async () => { await api('/users/me', { method: 'DELETE' }); await logout(); router.push('/'); }, t('Account deleted.'));
-            }}><Trash2 className="h-4 w-4" />{t('Delete account')}</Button>
+            {delPw === null && <Button variant="danger" onClick={() => setDelPw('')}><Trash2 className="h-4 w-4" />{t('Delete account')}</Button>}
           </div>
+          {delPw !== null && (
+            <form className="space-y-3 rounded-xl border border-red-200 p-4 dark:border-red-500/30" onSubmit={(e) => {
+              e.preventDefault();
+              wrap(async () => { await api('/users/me', { method: 'DELETE', body: { password: delPw } }); await logout(); router.push('/'); }, t('Account deleted.'));
+            }}>
+              <p className="text-sm font-medium text-ink dark:text-white">{t('Delete your account permanently? This cannot be undone.')}</p>
+              <label className="block text-sm" htmlFor="delete-password">{t('Enter your password to delete your account')}</label>
+              <Input id="delete-password" type="password" autoComplete="current-password" required value={delPw} onChange={(e) => setDelPw(e.target.value)} className="max-w-sm" />
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" variant="danger" disabled={!delPw}><Trash2 className="h-4 w-4" />{t('Delete account')}</Button>
+                <Button type="button" variant="ghost" onClick={() => setDelPw(null)}>{t('Cancel')}</Button>
+              </div>
+            </form>
+          )}
         </Card>
       </div>
     </Container>

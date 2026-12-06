@@ -46,6 +46,9 @@ it('addresses are private', async () => {
 it('are in "Download my data" and are deleted with the account', async () => {
   const exp = await api.ok('/users/me/export', { token: ana.token });
   expect(exp.data.savedAddresses.length).toBe(10);
-  await api.ok('/users/me', { method: 'DELETE', token: ana.token });
+  // A stolen session alone cannot delete the account: the password is asked again.
+  expect((await api.call('/users/me', { method: 'DELETE', token: ana.token, body: { password: 'not-the-password' } })).status).toBe(400);
+  expect((await api.call('/users/me', { method: 'DELETE', token: ana.token })).status).toBe(400);
+  await api.ok('/users/me', { method: 'DELETE', token: ana.token, body: { password: ana.password } });
   expect(await api.prisma.savedAddress.count({ where: { userId: ana.id } })).toBe(0);
 });

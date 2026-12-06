@@ -12,6 +12,11 @@ export class UpdateMeDto {
   @IsOptional() @IsString() avatarKey?: string | null;
 }
 
+/** Deleting an account asks for the password again: a stolen session alone must not be able to do it. */
+export class DeleteAccountDto {
+  @IsString() @MaxLength(128) password: string;
+}
+
 @ApiTags('users')
 @ApiBearerAuth()
 @Controller('users')
@@ -32,8 +37,8 @@ export class UsersController {
   /** GDPR Art. 17 — account deletion (anonymization preserving legal/transaction records). */
   @Delete('me')
   @HttpCode(200)
-  remove(@CurrentUser() user: AuthUser) {
-    return this.users.deleteAccount(user.id);
+  remove(@CurrentUser() user: AuthUser, @Body() dto: DeleteAccountDto) {
+    return this.users.deleteAccount(user.id, dto.password);
   }
 
   @Get('me/saved')

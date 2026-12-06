@@ -1,9 +1,10 @@
+import { MAX_MONEY_MINOR } from '../../common/money';
 import { PaymentChecksService } from './payment-checks.service';
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Global, Headers, HttpCode, Inject, Injectable, Module, NotFoundException, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Global, Headers, HttpCode, Inject, Injectable, Module, NotFoundException, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PaymentMethod } from '@prisma/client';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Length, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Length, MaxLength, Min, Max } from 'class-validator';
 import { checkIban, formatMoney, maskIban } from '@unret/shared';
 import { jobEventNote, paymentMethodWord } from '@unret/shared';
 import { ev } from '../../common/job-event';
@@ -38,7 +39,7 @@ class PayoutAccountDto {
 }
 class ConfirmDto {
   @IsOptional() @IsIn(['deposit', 'balance', 'full']) part?: Part;
-  @IsOptional() @IsInt() @Min(0) amountMinor?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) amountMinor?: number;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 class MarkPaidDto {
@@ -49,7 +50,7 @@ class MethodDto {
   @IsEnum(PaymentMethod) method: PaymentMethod;
 }
 class RefundDto {
-  @IsInt() @Min(1) amountMinor: number;
+  @IsInt() @Min(1) @Max(MAX_MONEY_MINOR) amountMinor: number;
   @IsString() @MaxLength(500) reason: string;
 }
 
@@ -263,8 +264,11 @@ export class PaymentsService {
     // Money that really arrived is always recorded, even for a page that was replaced in the meantime.
     const late = p.status === 'FAILED' && status === 'SUCCEEDED';
     if (p.status !== 'PENDING' && !late) return;
+    // The provider's message and the customer's return from the payment page often arrive together:
+    // only the first one to change the status goes on (no double notifications or payouts).
+    const claimed = await this.prisma.payment.updateMany({ where: { id: p.id, status: p.status }, data: { status } });
+    if (!claimed.count) return;
     if (late) await this.audit.log({ action: 'payment.late_success', entityType: 'Payment', entityId: p.id, metadata: { reference } });
-    await this.prisma.payment.update({ where: { id: p.id }, data: { status } });
     await this.coupons.onPaymentResult(p.id, status === 'SUCCEEDED');
     await this.audit.log({ action: `payment.${status.toLowerCase()}`, entityType: 'Payment', entityId: p.id, metadata: { reference } });
     if (status !== 'SUCCEEDED') return;
@@ -379,10 +383,21 @@ export class PaymentsService {
     const p = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!p || p.method !== 'PLATFORM' || !['SUCCEEDED', 'PARTIALLY_REFUNDED'].includes(p.status)) throw new BadRequestException('Payment cannot be refunded');
     if (p.refundedMinor + dto.amountMinor > p.grossMinor) throw new BadRequestException('Refund exceeds the amount paid');
-    await this.provider.refund(p.providerReference!, dto.amountMinor);
     const refunded = p.refundedMinor + dto.amountMinor;
     const full = refunded === p.grossMinor;
-    const updated = await this.prisma.payment.update({ where: { id: paymentId }, data: { refundedMinor: refunded, status: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED', ...(full && p.payoutStatus === 'HELD' ? { payoutStatus: 'REFUNDED' } : {}) } });
+    // Two refunds at the same moment (two administrators, a double click): only one may count the same money.
+    const claimed = await this.prisma.payment.updateMany({
+      where: { id: paymentId, refundedMinor: p.refundedMinor, status: p.status },
+      data: { refundedMinor: refunded, status: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED', ...(full && p.payoutStatus === 'HELD' ? { payoutStatus: 'REFUNDED' } : {}) },
+    });
+    if (!claimed.count) throw new ConflictException('This payment just changed. Reload and try again.');
+    try {
+      await this.provider.refund(p.providerReference!, dto.amountMinor);
+    } catch (e) {
+      await this.prisma.payment.update({ where: { id: paymentId }, data: { refundedMinor: p.refundedMinor, status: p.status, payoutStatus: p.payoutStatus } });
+      throw e;
+    }
+    const updated = await this.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
     if (full) await this.coupons.onRefund(paymentId);
     await this.audit.log({ actorId: admin.id, action: 'admin.payment.refund', entityType: 'Payment', entityId: paymentId, metadata: { ...dto } });
     return updated;

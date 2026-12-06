@@ -373,6 +373,12 @@ export class ProfessionalsService {
 
   // ───────── Search & discovery (PRD §13) ─────────
 
+  /** The largest service radius among public professionals of a country (one index lookup). */
+  private async maxRadiusKm(country: string): Promise<number> {
+    const agg = await this.prisma.professionalProfile.aggregate({ where: { countryCode: country, visibility: 'PUBLIC' }, _max: { serviceRadiusKm: true } });
+    return Math.max(agg._max.serviceRadiusKm ?? 0, 1);
+  }
+
   async search(q: SearchQuery, viewerCountry = 'RO') {
     const country = (q.country ?? viewerCountry).toUpperCase();
     const locale = q.locale ?? 'ro';
@@ -398,8 +404,25 @@ export class ProfessionalsService {
         : {}),
     };
 
+    // Only professionals whose service area can reach the searcher are read from the database (a box around the
+    // searcher as wide as the largest service radius in the country), plus those without a location and, when asked,
+    // those who work remotely. Without this, a country with many professionals would return an arbitrary subset.
+    if (lat !== undefined && lng !== undefined) {
+      const reachKm = await this.maxRadiusKm(country);
+      const dLat = reachKm / 111;
+      const dLng = reachKm / (111 * Math.max(Math.cos((lat * Math.PI) / 180), 0.01));
+      where.AND = [{ OR: [
+        { baseLat: null },
+        { baseLng: null },
+        { baseLat: { gte: lat - dLat, lte: lat + dLat }, baseLng: { gte: lng - dLng, lte: lng + dLng } },
+        ...(q.remote === 'true' ? [{ remoteAvailable: true }] : []),
+      ] }];
+    }
+
     const candidates = await this.prisma.professionalProfile.findMany({
       where,
+      // When there are more candidates than are read, the most reliable and best-rated come first.
+      orderBy: [{ reliabilityScore: 'desc' }, { ratingCount: 'desc' }, { id: 'asc' }],
       // Text matching happens below (word by word, without diacritics), so more candidates are read when words were typed.
       take: words.length ? 3000 : 500,
       include: {
@@ -445,10 +468,15 @@ export class ProfessionalsService {
     const date = q.availableOn ? new Date(q.availableOn + 'T12:00:00Z') : null;
     const evaluated = scored.slice(0, 120);
     const withAvail: (Scored & { availability: number; score: number })[] = [];
-    for (const s of evaluated) {
-      const availability = await this.availability.availabilityScore(s.p.id, date, false, s.p.emergencyAvailable);
-      if (date && availability < 1) continue;
-      withAvail.push({ ...s, availability: s.p.acceptingRequests ? availability : availability * 0.5, score: pre(s) + MATCH_WEIGHTS.availability * availability + (words.length ? s.relevance : 0) });
+    // A few at a time instead of one after another: a search page waits for the slowest group, not the sum.
+    for (let i = 0; i < evaluated.length; i += 10) {
+      const group = evaluated.slice(i, i + 10);
+      const scores = await Promise.all(group.map((s) => this.availability.availabilityScore(s.p.id, date, false, s.p.emergencyAvailable)));
+      group.forEach((s, k) => {
+        const availability = scores[k];
+        if (date && availability < 1) return;
+        withAvail.push({ ...s, availability: s.p.acceptingRequests ? availability : availability * 0.5, score: pre(s) + MATCH_WEIGHTS.availability * availability + (words.length ? s.relevance : 0) });
+      });
     }
     const sorters: Record<string, (a: (typeof withAvail)[number], b: (typeof withAvail)[number]) => number> = {
       relevance: (a, b) => b.score - a.score,

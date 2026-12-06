@@ -1,3 +1,4 @@
+import { MAX_MONEY_MINOR } from '../../common/money';
 import { BadRequestException, Body, Controller, Get, Global, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Coupon, Prisma } from '@prisma/client';
@@ -14,9 +15,9 @@ class CouponDto {
   @Matches(/^[A-Za-z0-9-]{3,30}$/, { message: 'Use 3–30 letters, digits or dashes' }) code: string;
   @IsString() @Length(3, 80) title: string;
   @IsOptional() @IsInt() @Min(1) @Max(100) percentOff?: number;
-  @IsOptional() @IsInt() @Min(100) amountOffMinor?: number;
-  @IsOptional() @IsInt() @Min(100) maxDiscountMinor?: number;
-  @IsOptional() @IsInt() @Min(0) minAmountMinor?: number;
+  @IsOptional() @IsInt() @Min(100) @Max(MAX_MONEY_MINOR) amountOffMinor?: number;
+  @IsOptional() @IsInt() @Min(100) @Max(MAX_MONEY_MINOR) maxDiscountMinor?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) minAmountMinor?: number;
   @IsOptional() @IsBoolean() firstJobOnly?: boolean;
   @IsOptional() @IsBoolean() autoApply?: boolean;
   @IsOptional() @IsDateString() startsAt?: string;

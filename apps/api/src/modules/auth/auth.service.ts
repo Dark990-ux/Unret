@@ -1,5 +1,5 @@
 import { ADMIN_ROLE_PERMISSIONS } from '@unret/shared';
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
@@ -18,6 +18,9 @@ const DUMMY_HASH = bcrypt.hashSync('unret-timing-equalizer', 12);
 
 /** How long a just-replaced session key is still accepted (several tabs refreshing at once). */
 const ROTATION_GRACE_MS = 30_000;
+/** Wrong passwords allowed per account before it has to wait. */
+const LOCK_AFTER_FAILURES = 10;
+const LOCK_WINDOW_MS = 15 * 60_000;
 
 @Injectable()
 export class AuthService {
@@ -58,7 +61,15 @@ export class AuthService {
   async login(dto: LoginDto, ip?: string, userAgent?: string) {
     const id = dto.identifier.trim();
     const user = await this.prisma.user.findFirst({ where: id.includes('@') ? { email: id.toLowerCase() } : { phone: id } });
+    // Guessing one account's password from many IP addresses: after 10 wrong passwords in 15 minutes
+    // (since the last successful sign-in) the account waits, whatever the address.
+    if (user) {
+      const since = new Date(Math.max(Date.now() - LOCK_WINDOW_MS, user.lastLoginAt?.getTime() ?? 0));
+      const failed = await this.prisma.auditLog.count({ where: { actorId: user.id, action: 'auth.login.failed', createdAt: { gt: since } } });
+      if (failed >= LOCK_AFTER_FAILURES) throw new HttpException({ statusCode: 429, code: 'ACCOUNT_LOCKED', message: 'Too many wrong passwords. Try again in 15 minutes, or reset your password.' }, 429);
+    }
     const ok = await bcrypt.compare(dto.password, user?.passwordHash ?? DUMMY_HASH);
+    if (user && !ok) await this.audit.log({ actorId: user.id, action: 'auth.login.failed', entityType: 'User', entityId: user.id, ip });
     if (!user || !ok) throw new UnauthorizedException('Invalid credentials');
     if (user.status !== 'ACTIVE') throw new UnauthorizedException('This account is not active');
 

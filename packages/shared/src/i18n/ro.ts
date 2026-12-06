@@ -2101,4 +2101,12 @@ export const ro: Record<string, string> = {
   "Ranked by relevance, distance, availability, reliability and rating. Nobody can pay to be shown higher.": "Ordonate după relevanță, distanță, disponibilitate, seriozitate și rating. Nimeni nu poate plăti ca să apară mai sus.",
   "Search results and request matching are based on relevance, location, availability, reliability and rating. Nobody can pay to be shown higher.": "Rezultatele căutării și repartizarea cererilor se bazează pe relevanță, locație, disponibilitate, seriozitate și rating. Nimeni nu poate plăti ca să apară mai sus.",
   "Free for professionals: no subscription and no monthly fee. UNRET keeps 10% only of payments a customer makes by card through UNRET.": "Gratuit pentru profesioniști: fără abonament și fără taxă lunară. UNRET păstrează 10% doar din plățile făcute de clienți cu cardul prin UNRET.",
+  "Too many wrong passwords. Try again in 15 minutes, or reset your password.": "Prea multe parole greșite. Încearcă din nou peste 15 minute sau resetează parola.",
+  "This file is not a PDF": "Fișierul nu este un PDF",
+  "This image could not be read. Please try another file.": "Imaginea nu a putut fi citită. Încearcă alt fișier.",
+  "This is not an audio recording": "Fișierul nu este o înregistrare audio",
+  "Enter your password to delete your account": "Scrie parola ca să îți ștergi contul",
+  "Password is incorrect": "Parola nu este corectă",
+  "Administrators need two-factor authentication. Turn it on in Settings, then sign in again.": "Administratorii au nevoie de autentificare în doi pași. Activeaz-o din Setări, apoi conectează-te din nou.",
+  "Skip to content": "Sari la conținut",
 };

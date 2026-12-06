@@ -1,9 +1,10 @@
+import { MAX_MONEY_MINOR } from '../../common/money';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min } from 'class-validator';
 import { OfferPriceType, PaymentMethod } from '@prisma/client';
 
 export class OfferTermsDto {
-  @ApiProperty({ description: 'Price in minor units (e.g. bani for RON)' }) @IsInt() @Min(0) priceMinor: number;
+  @ApiProperty({ description: 'Price in minor units (e.g. bani for RON)' }) @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) priceMinor: number;
   @ApiProperty({ enum: OfferPriceType }) @IsEnum(OfferPriceType) priceType: OfferPriceType;
   @ApiProperty({ description: 'What the price includes' }) @IsString() @Length(10, 5000) description: string;
   @ApiProperty() @IsBoolean() materialsIncluded: boolean;

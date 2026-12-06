@@ -46,6 +46,9 @@ docker compose -f docker-compose.beta.yml up -d --build
 The first build takes 5–15 minutes. Then open `https://beta.unret.ro` (your DOMAIN) and sign in with the
 administrator account. Testers create their own accounts.
 
+The administration pages ask for two-factor authentication: open **Settings → Two-factor authentication**, add
+the key to an authenticator app, then sign out and sign in again with the 6-digit code.
+
 ## Everyday commands
 
 | What | Command |

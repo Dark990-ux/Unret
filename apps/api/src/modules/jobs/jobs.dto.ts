@@ -1,3 +1,4 @@
+import { MAX_MONEY_MINOR } from '../../common/money';
 import { IsBoolean, IsDateString, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { PageQuery } from '../../common/pagination';
 
@@ -7,7 +8,7 @@ export class JobsQuery extends PageQuery {
 }
 
 export class ProposeChangeDto {
-  @IsOptional() @IsInt() @Min(0) priceMinor?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) priceMinor?: number;
   @IsOptional() @IsString() @Length(10, 5000) scope?: string;
   @IsOptional() @IsDateString() scheduledStartAt?: string;
   @IsOptional() @IsDateString() scheduledEndAt?: string;

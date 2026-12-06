@@ -51,6 +51,16 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
+/**
+ * Administrators can see every user's data: in production they must sign in with a code from an authenticator app,
+ * unless ADMIN_MFA_REQUIRED=false. Elsewhere (local demo, tests) only when ADMIN_MFA_REQUIRED=true.
+ */
+export function adminMfaRequired(setting: string | undefined, env = process.env.NODE_ENV): boolean {
+  if (setting === 'true') return true;
+  if (setting === 'false') return false;
+  return env === 'production';
+}
+
 /** Role-based access control. Admin routes additionally require an MFA-verified session. */
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -66,8 +76,8 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException('Your administrator role does not allow this action');
     }
     if (!user || !roles.includes(user.role)) throw new ForbiddenException('Insufficient permissions');
-    if (user.role === 'ADMIN' && roles.includes('ADMIN') && this.config.get('ADMIN_MFA_REQUIRED') === 'true' && !user.mfa) {
-      throw new ForbiddenException('Multi-factor authentication required for administrative actions');
+    if (user.role === 'ADMIN' && roles.includes('ADMIN') && adminMfaRequired(this.config.get('ADMIN_MFA_REQUIRED')) && !user.mfa) {
+      throw new ForbiddenException({ statusCode: 403, code: 'ADMIN_MFA_REQUIRED', message: 'Administrators need two-factor authentication. Turn it on in Settings, then sign in again.' });
     }
     return true;
   }
