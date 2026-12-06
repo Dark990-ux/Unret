@@ -11,6 +11,11 @@
       "android": { "buildType": "apk" },
       "env": { "EXPO_PUBLIC_API_URL": "https://api.unret.ro" }
     },
+    "beta": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_API_URL": "https://beta.unret.ro" }
+    },
     "production": {
       "autoIncrement": true,
       "env": { "EXPO_PUBLIC_API_URL": "https://api.unret.ro" }

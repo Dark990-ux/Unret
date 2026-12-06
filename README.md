@@ -65,6 +65,7 @@ pnpm --filter @unret/mobile dev             # Expo: iOS simulator, Android emula
 
 ## Before going live
 
+- **Beta test server:** a public site for testers with HTTPS and simulated payments, step by step in [docs/beta.md](docs/beta.md).
 - **Settings:** with `NODE_ENV=production` the API refuses to start with example secrets or simulated payments. See [docs/production.md](docs/production.md) for the full list.
 - **Payments:** Stripe Connect is built in ([docs/payments.md](docs/payments.md)); it needs a live Stripe account.
 - **Delivery channels:** email works through any SMTP service ([docs/email.md](docs/email.md)); SMS needs a provider account.

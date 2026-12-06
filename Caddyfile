@@ -1,0 +1,9 @@
+# Used by docker-compose.beta.yml: HTTPS for DOMAIN, everything goes to the website,
+# which forwards /api/v1 and /socket.io to the API.
+{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy web:3000
+}

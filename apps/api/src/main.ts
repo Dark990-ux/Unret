@@ -13,7 +13,8 @@ export async function createApp() {
   // In production, refuse to start with missing secrets or simulated payments.
   assertProductionConfig(process.env, new Logger('Settings'));
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
-  app.set('trust proxy', 1);
+  // How many proxies sit in front of the API (the website's own proxy counts as one; add one per load balancer or HTTPS proxy).
+  app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   const origins = (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',').map((s) => s.trim());
   app.enableCors({ origin: origins, credentials: true });

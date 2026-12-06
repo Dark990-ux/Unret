@@ -1,0 +1,106 @@
+# UNRET beta server: a public site for testers, with HTTPS and simulated payments.
+#   1. cp .env.beta.example .env      and fill it in (see docs/beta.md)
+#   2. docker compose -f docker-compose.beta.yml up -d --build
+# Only ports 80 and 443 are open to the internet; the database, Redis and the API stay inside.
+# Own project name, so its database never mixes with the demo's (docker-compose.yml).
+name: unret-beta
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: unret
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: unret
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unret"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+
+  # Daily database backup into ./backups, kept 30 days. Copy ./backups to another place too.
+  db-backup:
+    image: postgres:16
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGHOST: postgres
+      PGUSER: unret
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: unret
+      BACKUP_KEEP_DAYS: "30"
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup-db.sh:/backup-db.sh:ro
+    entrypoint: ["/bin/sh", "/backup-db.sh"]
+    restart: unless-stopped
+
+  api:
+    build: { context: ., target: api }
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DATABASE_URL: postgresql://unret:${POSTGRES_PASSWORD}@postgres:5432/unret?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
+      FILE_SIGNING_SECRET: ${FILE_SIGNING_SECRET:?set FILE_SIGNING_SECRET in .env}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY in .env}
+      STORAGE_DIR: /data/uploads
+      # One address for everything: the website forwards /api/v1 and /socket.io to the API.
+      PUBLIC_API_URL: https://${DOMAIN:?set DOMAIN in .env}
+      WEB_ORIGIN: https://${DOMAIN}
+      PUBLIC_WEB_URL: https://${DOMAIN}
+      # Beta: payments are simulated, nobody pays real money. Switch to Stripe test mode with PAYMENT_PROVIDER=stripe.
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      ALLOW_SIMULATED_PAYMENTS: ${ALLOW_SIMULATED_PAYMENTS:-yes}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # No demo accounts with a published password; the first administrator comes from .env.
+      SEED_DEMO: "no"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ADMIN_NAME: ${ADMIN_NAME:-UNRET Admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-UNRET <no-reply@unret.ro>}
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes: [uploads:/data/uploads]
+    restart: unless-stopped
+
+  web:
+    build: { context: ., target: web }
+    depends_on: [api]
+    environment:
+      NODE_ENV: production
+      PUBLIC_API_URL: https://${DOMAIN}
+    restart: unless-stopped
+
+  # HTTPS with a free certificate, renewed automatically. DOMAIN must already point to this server.
+  caddy:
+    image: caddy:2
+    depends_on: [web]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:
