@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthUser, ClientIp, CurrentUser, Public } from '../../common/decorators';
-import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto, LoginDto, MfaCodeDto, RefreshDto, RegisterDto } from './auth.dto';
+import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto, LoginDto, MfaCodeDto, RefreshDto, RegisterDto, VerifyEmailDto } from './auth.dto';
 import { AuthService } from './auth.service';
 import { clearCookie, cookieKey, deliver } from './session-cookie';
 
@@ -56,6 +56,24 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.id);
+  }
+
+  /** Sends (again) the link that confirms the account's email address. */
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 5, ttl: 600_000 } })
+  @HttpCode(200)
+  @Post('email/send')
+  sendEmailVerification(@CurrentUser() user: AuthUser) {
+    return this.auth.sendEmailVerification(user.id);
+  }
+
+  /** The link from the confirmation email (works without signing in). */
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('email/verify')
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.auth.verifyEmail(dto.token);
   }
 
   @ApiBearerAuth()

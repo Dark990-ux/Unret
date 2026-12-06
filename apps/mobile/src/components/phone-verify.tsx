@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useTheme } from './theme';
 import { Alert, Button, Card, Field, Input, Row, Text } from './ui';
 import { api } from '@/lib/api';
@@ -57,10 +57,52 @@ export function PhoneVerify({ onDone }: { onDone?: () => void }) {
   );
 }
 
-/** Shown where an action needs a confirmed phone, only for accounts that need it. */
-export function PhoneGate() {
-  const { me } = useAuth() as any;
-  if (!me?.needsPhone) return null;
-  return <PhoneVerify />;
+/** Confirm the email address through the link we email (once, for new accounts). */
+export function EmailVerify() {
+  const th = useTheme();
+  const { t } = useT();
+  const { me, reload } = useAuth() as any;
+  const [wait, setWait] = useState(0);
+  const [busy, setBusy] = useState<'send' | 'check' | null>(null);
+  const [devLink, setDevLink] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (wait <= 0) return; const i = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(i); }, [wait]);
+  const send = async () => {
+    setBusy('send'); setErr(null); setNote(null);
+    try {
+      const r = await api<{ sent: boolean; verified?: boolean; resendInSeconds?: number; devLink?: string }>('/auth/email/send', { body: {} });
+      if (r.verified) { await reload?.(); return; }
+      setWait(r.resendInSeconds ?? 60); setDevLink(r.devLink ?? null); setNote(t('We sent you a new link.'));
+    } catch (e) { setErr(t((e as Error).message)); } finally { setBusy(null); }
+  };
+  const check = async () => {
+    setBusy('check'); setErr(null); setNote(null);
+    try { await reload?.(); setNote(t('Not confirmed yet. Open the link in the email, then try again.')); } finally { setBusy(null); }
+  };
+  return (
+    <Card style={{ borderColor: th.sun }}>
+      <Text variant="h2">✉️ {t('Confirm your email address')}</Text>
+      <Text variant="small">{t('We sent a link to {email}. Open it to confirm the address. Check the spam folder too.', { email: me?.email ?? '' })}</Text>
+      {devLink && <Alert tone="amber">{t('Test mode (no email server yet): open this link to confirm.')} <Text variant="small" style={{ color: th.brand }} onPress={() => Linking.openURL(devLink)}>{devLink}</Text></Alert>}
+      <Row style={{ alignItems: 'center' }}>
+        <View style={{ flex: 1 }}><Button title={t('I opened the link')} onPress={check} loading={busy === 'check'} /></View>
+        <Text variant="small" style={{ color: wait > 0 ? th.muted : th.brand }} onPress={wait > 0 || busy ? undefined : send}>{wait > 0 ? t('Send again in {n} s', { n: wait }) : t('Send the link again')}</Text>
+      </Row>
+      {note && <Text variant="small">{note}</Text>}
+      {err && <Alert>{err}</Alert>}
+    </Card>
+  );
 }
 
+/** Shown where an action needs a confirmed email and phone, only for accounts that need it. */
+export function PhoneGate() {
+  const { me } = useAuth() as any;
+  if (!me?.needsPhone && !me?.needsEmail) return null;
+  return (
+    <>
+      {me.needsEmail && <EmailVerify />}
+      {me.needsPhone && <PhoneVerify />}
+    </>
+  );
+}

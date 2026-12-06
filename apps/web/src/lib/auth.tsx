@@ -20,6 +20,9 @@ export interface Me {
   /** Must confirm a phone number before posting requests or offering services. */
   needsPhone?: boolean;
   phoneVerifiedAt?: string | null;
+  /** Must confirm the email address (link sent by email) before posting requests or offering services. */
+  needsEmail?: boolean;
+  emailVerified?: boolean;
   country: { currency: string; defaultTimezone: string };
   professional: { id: string; visibility: 'HIDDEN' | 'LIMITED' | 'PUBLIC'; businessName: string | null; accountType: string; companyId: string | null } | null;
 }

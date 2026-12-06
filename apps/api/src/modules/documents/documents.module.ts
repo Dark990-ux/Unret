@@ -1,3 +1,4 @@
+import { emailUsable } from '../auth/email-rules';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { createHmac, timingSafeEqual } from 'crypto';
@@ -190,8 +191,10 @@ ${r.rows.length ? `<tr class="tot"><td colspan="4">${t.total}</td><td class="num
     const pid = requirePro(user);
     const lang = await this.lang(user.id);
     const r = await this.report(pid, dto.month);
-    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true } });
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true, emailVerifiedAt: true } });
     if (!u.email) throw new BadRequestException('Add an email address to your account first');
+    // Earnings are private: they only go to an address the professional has confirmed.
+    if (!emailUsable(u)) throw new BadRequestException('Please confirm your email address first. We sent you a link.');
     const t = L[lang];
     await this.email.send({
       to: u.email, locale: lang, subject: `${t.report} ${dto.month} · UNRET`,

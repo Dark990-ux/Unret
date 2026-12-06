@@ -19,6 +19,8 @@ export interface EmailMessage extends OutboundMessage {
   locale?: string;
   /** Absolute link for the main button ("Open in UNRET"). */
   actionUrl?: string | null;
+  /** The button's words, already in the reader's language (default "Open in UNRET"). */
+  actionLabel?: string;
   /** One-click unsubscribe page (shown in the footer) and its RFC 8058 POST endpoint. */
   unsubscribePageUrl?: string;
   unsubscribePostUrl?: string;
@@ -33,7 +35,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function renderNotificationEmail(m: EmailMessage) {
   const tr = (s: string) => translate((m.locale as Locale) ?? 'ro', s);
   const button = m.actionUrl
-    ? `<tr><td style="padding:8px 32px 28px"><a href="${esc(m.actionUrl)}" style="display:inline-block;background:#ffc83d;color:#1b1a3a;font-weight:700;font-size:15px;text-decoration:none;padding:12px 22px;border-radius:12px">${esc(tr('Open in UNRET'))} →</a></td></tr>`
+    ? `<tr><td style="padding:8px 32px 28px"><a href="${esc(m.actionUrl)}" style="display:inline-block;background:#ffc83d;color:#1b1a3a;font-weight:700;font-size:15px;text-decoration:none;padding:12px 22px;border-radius:12px">${esc(m.actionLabel ?? tr('Open in UNRET'))} →</a></td></tr>`
     : '';
   const footer = [
     m.manageUrl ? `<a href="${esc(m.manageUrl)}" style="color:#5b5e8c">${esc(tr('Notification settings'))}</a>` : '',
@@ -49,7 +51,7 @@ export function renderNotificationEmail(m: EmailMessage) {
 ${button}
 <tr><td style="padding:16px 32px 24px;border-top:1px solid #eeeef7;font-size:12px;line-height:1.5;color:#7a7c9e">${esc(tr('You get this email because you have an UNRET account.'))}<br>${footer}</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [m.subject, '', m.body, ...(m.actionUrl ? ['', `${tr('Open in UNRET')}: ${m.actionUrl}`] : []), '', '—', tr('You get this email because you have an UNRET account.'), ...(m.unsubscribePageUrl ? [`${tr('Turn off email notifications')}: ${m.unsubscribePageUrl}`] : [])].join('\n');
+  const text = [m.subject, '', m.body, ...(m.actionUrl ? ['', `${m.actionLabel ?? tr('Open in UNRET')}: ${m.actionUrl}`] : []), '', '—', tr('You get this email because you have an UNRET account.'), ...(m.unsubscribePageUrl ? [`${tr('Turn off email notifications')}: ${m.unsubscribePageUrl}`] : [])].join('\n');
   return { html, text };
 }
 

@@ -1,5 +1,5 @@
 import { ADMIN_ROLE_PERMISSIONS } from '@unret/shared';
-import { BadRequestException, ConflictException, HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
@@ -10,6 +10,7 @@ import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
 import { ReferralsService } from '../referrals/referrals.module';
 import { phoneMissing } from '../phone/phone-rules';
+import { emailMissing } from './email-rules';
 import { LoginDto, RegisterDto } from './auth.dto';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -21,9 +22,14 @@ const ROTATION_GRACE_MS = 30_000;
 /** Wrong passwords allowed per account before it has to wait. */
 const LOCK_AFTER_FAILURES = 10;
 const LOCK_WINDOW_MS = 15 * 60_000;
+/** Email confirmation links: valid 48 hours; at most one a minute and 5 a day per person. */
+const VERIFY_HOURS = 48;
+const VERIFY_RESEND_SECONDS = 60;
+const VERIFY_PER_DAY = 5;
 
 @Injectable()
 export class AuthService {
+  private log = new Logger('Auth');
   constructor(
     private prisma: PrismaService,
     private jwt: JwtService,
@@ -55,6 +61,8 @@ export class AuthService {
     });
     await this.audit.log({ actorId: user.id, action: 'auth.register', entityType: 'User', entityId: user.id, ip, metadata: dto.referralCode ? { referralCode: dto.referralCode } : undefined });
     await this.referrals.attach(user.id, dto.referralCode).catch(() => undefined);
+    // The confirmation link goes out right away; a problem sending it must not stop the sign-up.
+    if (email) await this.sendEmailVerification(user.id).catch((e) => this.log.warn(`Confirmation email for ${user.id} not sent: ${(e as Error).message}`));
     return this.issueTokens(user.id, false);
   }
 
@@ -154,7 +162,8 @@ export class AuthService {
     const row = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash: createHash('sha256').update(token).digest('hex') } });
     if (!row || row.usedAt || row.expiresAt < new Date()) throw new BadRequestException('This link is no longer valid. Ask for a new one.');
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash: await bcrypt.hash(password, 12) } }),
+      // The link arrived in their inbox, so the address is theirs: it counts as confirmed too.
+      this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash: await bcrypt.hash(password, 12), ...(await this.confirmsEmail(row.userId)) } }),
       this.prisma.passwordResetToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
       // Sign out everywhere: whoever had the old password loses access.
       this.prisma.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
@@ -168,7 +177,7 @@ export class AuthService {
       where: { id: userId },
       select: {
         id: true, name: true, email: true, phone: true, role: true, adminRole: true, countryCode: true, preferredLanguage: true,
-        avatarKey: true, city: true, addressText: true, mfaEnabled: true, createdAt: true, phoneVerifiedAt: true, phoneRequired: true,
+        avatarKey: true, city: true, addressText: true, mfaEnabled: true, createdAt: true, phoneVerifiedAt: true, phoneRequired: true, emailVerifiedAt: true,
         country: { select: { currency: true, defaultTimezone: true } },
         professional: { select: { id: true, visibility: true, businessName: true, accountType: true, companyId: true } },
       },
@@ -176,7 +185,60 @@ export class AuthService {
     // Administrators: their role and what it allows (the website shows only the admin pages they can use).
     const adminRole = u.role === 'ADMIN' ? u.adminRole ?? 'OWNER' : null;
     // needsPhone: the apps ask to confirm a phone number before posting requests or offering services.
-    return { ...u, adminRole, adminPermissions: adminRole ? ADMIN_ROLE_PERMISSIONS[adminRole] : [], needsPhone: phoneMissing(u) };
+    return { ...u, adminRole, adminPermissions: adminRole ? ADMIN_ROLE_PERMISSIONS[adminRole] : [], needsPhone: phoneMissing(u), emailVerified: !!u.emailVerifiedAt, needsEmail: emailMissing(u) };
+  }
+
+  // ── Confirming the email address ──
+
+  /** Sends a one-time confirmation link to the account's email address. */
+  async sendEmailVerification(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, name: true, emailVerifiedAt: true, preferredLanguage: true, status: true } });
+    if (!user.email || user.status !== 'ACTIVE') throw new BadRequestException('Add an email address to your account first');
+    if (user.emailVerifiedAt) return { sent: false, verified: true, email: user.email };
+    const now = Date.now();
+    const last = await this.prisma.emailVerification.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } });
+    if (last && now - last.createdAt.getTime() < VERIFY_RESEND_SECONDS * 1000) throw new HttpException({ statusCode: 429, message: 'Please wait a minute before asking for another email' }, 429);
+    if ((await this.prisma.emailVerification.count({ where: { userId, createdAt: { gt: new Date(now - 864e5) } } })) >= VERIFY_PER_DAY)
+      throw new HttpException({ statusCode: 429, message: 'Too many emails today. Please try again tomorrow or contact UNRET support.' }, 429);
+    const token = randomBytes(32).toString('base64url');
+    await this.prisma.emailVerification.create({ data: { userId, email: user.email, tokenHash: sha256(token), expiresAt: new Date(now + VERIFY_HOURS * 3600e3) } });
+    const link = `${this.webBase()}/verify-email?token=${token}`;
+    const ro = user.preferredLanguage !== 'en';
+    await this.email.send({
+      to: user.email, locale: user.preferredLanguage,
+      subject: ro ? 'Confirmă adresa de email pentru UNRET' : 'Confirm your email address for UNRET',
+      body: ro
+        ? `Salut ${user.name},\n\nApasă butonul de mai jos ca să confirmi că această adresă îți aparține. Linkul este valabil ${VERIFY_HOURS} de ore. Dacă nu ți-ai făcut cont pe UNRET, ignoră acest email.`
+        : `Hi ${user.name},\n\nPress the button below to confirm that this address is yours. The link works for ${VERIFY_HOURS} hours. If you did not create a UNRET account, you can ignore this email.`,
+      actionUrl: link,
+      actionLabel: ro ? 'Confirmă adresa' : 'Confirm my address',
+    });
+    await this.audit.log({ actorId: userId, action: 'auth.email.verification_sent', entityType: 'User', entityId: userId });
+    // Without email delivery (development) the link is shown so the flow can be tried. Never in production.
+    const showLink = !this.email.configured && process.env.NODE_ENV !== 'production';
+    return { sent: true, email: user.email, resendInSeconds: VERIFY_RESEND_SECONDS, ...(showLink ? { devLink: link } : {}) };
+  }
+
+  /** The link from the email was opened: works without signing in (often opened on another device). */
+  async verifyEmail(token: string) {
+    const rec = await this.prisma.emailVerification.findUnique({ where: { tokenHash: sha256(token) }, include: { user: { select: { email: true, emailVerifiedAt: true, status: true } } } });
+    if (!rec || rec.expiresAt < new Date() || rec.user.status !== 'ACTIVE') throw new BadRequestException('This link is no longer valid. Ask for a new one.');
+    // A link for an address the account no longer uses does nothing.
+    if (rec.user.email?.toLowerCase() !== rec.email.toLowerCase()) throw new BadRequestException('This link is no longer valid. Ask for a new one.');
+    if (rec.usedAt || rec.user.emailVerifiedAt) return { ok: true, email: rec.email, already: true };
+    const now = new Date();
+    const used = await this.prisma.emailVerification.updateMany({ where: { id: rec.id, usedAt: null }, data: { usedAt: now } });
+    if (used.count) {
+      await this.prisma.user.updateMany({ where: { id: rec.userId, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
+      await this.audit.log({ actorId: rec.userId, action: 'auth.email.verified', entityType: 'User', entityId: rec.userId });
+    }
+    return { ok: true, email: rec.email, already: false };
+  }
+
+  /** A password-reset link sent after the address was set proves the person reads that inbox. */
+  private async confirmsEmail(userId: string) {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerifiedAt: true } });
+    return u?.email && !u.emailVerifiedAt ? { emailVerifiedAt: new Date() } : {};
   }
 
   async mfaSetup(userId: string) {

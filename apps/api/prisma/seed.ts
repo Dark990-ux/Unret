@@ -133,7 +133,7 @@ const PASSWORD = 'Unret-demo-2026!';
 async function user(email: string, name: string, extra: Partial<{ role: 'ADMIN' | 'USER'; city: string }> = {}) {
   return prisma.user.upsert({
     where: { email },
-    create: { email, name, passwordHash: await bcrypt.hash(PASSWORD, 12), countryCode: 'RO', preferredLanguage: 'ro', termsAcceptedAt: new Date(), role: extra.role ?? 'USER', city: extra.city },
+    create: { email, emailVerifiedAt: new Date(), name, passwordHash: await bcrypt.hash(PASSWORD, 12), countryCode: 'RO', preferredLanguage: 'ro', termsAcceptedAt: new Date(), role: extra.role ?? 'USER', city: extra.city },
     update: {},
   });
 }
@@ -348,7 +348,8 @@ async function firstAdmin() {
   if (password.length < 12) throw new Error('ADMIN_PASSWORD must have at least 12 characters.');
   if (await prisma.user.findUnique({ where: { email } })) { console.log(`Administrator ${email} already exists: left unchanged.`); return; }
   await prisma.user.create({ data: {
-    email, name: process.env.ADMIN_NAME?.trim() || 'UNRET Admin', passwordHash: await bcrypt.hash(password, 12), countryCode: 'RO',
+    // The owner chose this address themselves when setting up the server.
+    email, emailVerifiedAt: new Date(), name: process.env.ADMIN_NAME?.trim() || 'UNRET Admin', passwordHash: await bcrypt.hash(password, 12), countryCode: 'RO',
     preferredLanguage: 'ro', termsAcceptedAt: new Date(), role: 'ADMIN', adminRole: 'OWNER',
   } });
   console.log(`Administrator ${email} created. Sign in, then turn on two-factor login in Settings. Remove ADMIN_PASSWORD from the settings afterwards.`);

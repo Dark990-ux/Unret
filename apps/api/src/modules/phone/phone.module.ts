@@ -20,6 +20,7 @@ class VerifyDto { @Matches(/^\d{6}$/, { message: 'The code has 6 digits' }) code
 
 export { phoneCheckOn, phoneMissing } from './phone-rules';
 import { phoneMissing } from './phone-rules';
+import { emailMissing } from '../auth/email-rules';
 import { signingSecret } from '../../common/production-check';
 
 /** "07xx xxx xxx" or "+40 7xx…" → "+407xxxxxxxx". */
@@ -45,9 +46,11 @@ export class PhoneService {
     return createHmac('sha256', signingSecret()).update(`phone:${userId}:${phone}:${code}`).digest('base64url');
   }
 
-  /** Used before posting a request, booking, sending an offer. */
+  /** Used before posting a request, booking, sending an offer: a confirmed email address and, when needed, phone. */
   async assertConfirmed(userId: string) {
-    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneRequired: true, phoneVerifiedAt: true } });
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneRequired: true, phoneVerifiedAt: true, email: true, emailVerifiedAt: true } });
+    // The email address comes first: it is where receipts, offers and password resets arrive.
+    if (emailMissing(u)) throw new ForbiddenException({ statusCode: 403, code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Please confirm your email address first. We sent you a link.' });
     if (phoneMissing(u)) throw new ForbiddenException({ statusCode: 403, code: 'PHONE_VERIFICATION_REQUIRED', message: 'Please confirm your phone number first' });
   }
 

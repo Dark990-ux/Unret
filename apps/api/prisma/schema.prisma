@@ -224,6 +224,8 @@ model User {
   phoneVerifiedAt    DateTime?
   /// New accounts must confirm a phone before posting requests or offering services (older accounts are exempt)
   phoneRequired      Boolean       @default(true)
+  /// When the email address was confirmed through the link we sent to it (null: not confirmed yet)
+  emailVerifiedAt    DateTime?
   passwordHash       String
   name               String
   role               Role          @default(USER)
@@ -262,6 +264,7 @@ model User {
   savedAddresses        SavedAddress[]
   referredBy            Referral?
   phoneVerifications    PhoneVerification[]
+  emailVerifications    EmailVerification[]
   availabilityAlerts    AvailabilityAlert[]
   supportTickets        SupportTicket[]          @relation("TicketRequester")
   assignedTickets       SupportTicket[]          @relation("TicketAssignee")
@@ -1464,4 +1467,20 @@ model EngagementSent {
 
   @@unique([kind, refId])
   @@index([userId, sentAt])
+}
+
+/// A link sent to confirm an email address. Only a hash of the link's secret is stored; it works once, for 48 hours,
+/// and only for the address it was sent to (changing the address makes it useless).
+model EmailVerification {
+  id        String    @id @default(uuid())
+  userId    String
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

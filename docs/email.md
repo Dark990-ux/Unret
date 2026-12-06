@@ -9,6 +9,14 @@ UNRET emails people about new requests, offers, messages, payments and other upd
 - **No inbox flooding:** several chat messages in a row send one email, not one per message.
 - **Language:** emails use the person's language (Romanian or English).
 
+## Email confirmation
+
+Every new account gets a **Confirm your email address** link (valid 48 hours). Until it is opened, the person can look around but cannot post a request, book, or send offers; a card on those screens lets them send the link again (at most once a minute, 5 times a day). Notification emails only go to confirmed addresses. Resetting the password from an emailed link also counts as confirming.
+
+- Accounts that existed before this feature are treated as confirmed.
+- In production the check only switches on once `SMTP_HOST` is set, so nobody waits for an email that can never arrive.
+- Set `EMAIL_VERIFICATION=off` to turn it off. Without an email server (development only) the link is shown on screen.
+
 ## Try it locally (no account needed)
 
 With Docker, all emails go to **Mailpit**, a local inbox. Open http://localhost:8025 to read them.

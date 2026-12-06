@@ -1,3 +1,4 @@
+import { emailUsable } from '../auth/email-rules';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { Prisma } from '@prisma/client';
@@ -123,8 +124,9 @@ export class NotificationsService implements OnModuleInit {
 
   /** Sends one sample email so people can check that emails reach them (and how they look). */
   async sendTestEmail(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, preferredLanguage: true } });
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, emailVerifiedAt: true, preferredLanguage: true } });
     if (!user.email) return { sent: false, reason: 'no_email' };
+    if (!emailUsable(user)) return { sent: false, reason: 'not_confirmed' };
     const ro = user.preferredLanguage === 'ro';
     await this.email.send({
       to: user.email, locale: user.preferredLanguage,
@@ -138,12 +140,13 @@ export class NotificationsService implements OnModuleInit {
   private async deliver(d: NotifyInput & { email: boolean; push: boolean; sms: boolean }) {
     const user = await this.prisma.user.findUnique({
       where: { id: d.userId },
-      select: { email: true, phone: true, status: true, emailNotifications: true, preferredLanguage: true, pushDevices: { select: { token: true } } },
+      select: { email: true, emailVerifiedAt: true, phone: true, status: true, emailNotifications: true, preferredLanguage: true, pushDevices: { select: { token: true } } },
     });
     if (!user || user.status !== 'ACTIVE') return;
     const msg = { subject: d.title, body: d.body, data: d.data };
     // Email: the person's master switch, then their choice for this type of notification.
-    if (d.email && user.email && user.emailNotifications) {
+    // Only to a confirmed address: someone who signed up with another person's email must not fill their inbox.
+    if (d.email && user.email && user.emailNotifications && emailUsable(user)) {
       await this.email
         .send({ to: user.email, ...msg, locale: user.preferredLanguage, ...this.emailLinks(d.userId, d.data?.url) })
         .catch((e) => this.log.warn(`Email to user ${d.userId} failed: ${(e as Error).message}`));
