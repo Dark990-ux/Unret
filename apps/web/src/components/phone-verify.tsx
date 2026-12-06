@@ -102,7 +102,7 @@ export function EmailVerify({ compact }: { compact?: boolean }) {
         <Button onClick={check} loading={busy === 'check'} variant="secondary">{t('I opened the link')}</Button>
         <button type="button" disabled={wait > 0 || !!busy} onClick={send} className="text-sm text-brand-700 disabled:text-ink-muted dark:text-brand-300">{wait > 0 ? t('Send again in {n} s', { n: wait }) : t('Send the link again')}</button>
       </div>
-      <p className="text-xs text-ink-muted">{t('Wrong address?')} <a className="underline" href="/help">{t('Contact UNRET support')}</a></p>
+      <p className="text-xs text-ink-muted">{t('Wrong address?')} <a className="underline" href="/settings#email">{t('Change it in Settings')}</a></p>
       {note && <p className="text-sm text-ink-soft dark:text-white/70" role="status">{note}</p>}
       {err && <Alert>{err}</Alert>}
     </Card>

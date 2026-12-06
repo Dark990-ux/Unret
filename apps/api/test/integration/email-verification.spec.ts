@@ -98,3 +98,63 @@ it('switched off with EMAIL_VERIFICATION=off, and in production while emails can
     process.env.EMAIL_VERIFICATION = 'on';
   }
 });
+
+describe('changing the email address', () => {
+  const wait = (userId: string) => api.prisma.emailVerification.updateMany({ where: { userId }, data: { createdAt: new Date(Date.now() - 120_000) } });
+
+  it('needs the password, and the new address only takes over once its link is opened', async () => {
+    const c = await newCustomer(api, 'Moving Customer');
+    await wait(c.id);
+    const fresh = `moved.${run}@test.unret.ro`;
+    expect((await api.call('/auth/email/change', { token: c.token, body: { email: fresh, password: 'wrong-password-1' } })).status).toBe(400);
+    expect((await api.call('/auth/email/change', { token: c.token, body: { email: c.email, password: c.password } })).status).toBe(400);
+    const other = await newCustomer(api, 'Other Customer');
+    expect((await api.call('/auth/email/change', { token: c.token, body: { email: other.email.toUpperCase(), password: c.password } })).status).toBe(409);
+
+    const r = await api.ok('/auth/email/change', { token: c.token, body: { email: fresh.toUpperCase(), password: c.password } });
+    expect(r).toMatchObject({ sent: true, email: fresh });
+    // Still the old address until the link is opened.
+    expect(await api.ok('/auth/me', { token: c.token })).toMatchObject({ email: c.email, pendingEmail: fresh });
+
+    const link = new URL(r.devLink).searchParams.get('token')!;
+    expect(await api.ok('/auth/email/verify', { body: { token: link } })).toMatchObject({ ok: true, changed: true, already: false });
+    expect(await api.ok('/auth/me', { token: c.token })).toMatchObject({ email: fresh, emailVerified: true, needsEmail: false, pendingEmail: null });
+    // Sign in with the new address; the old one no longer works.
+    expect(await api.login(fresh, c.password)).toBeTruthy();
+    expect((await api.call('/auth/login', { body: { identifier: c.email, password: c.password } })).status).toBe(401);
+    expect(await api.ok('/auth/email/verify', { body: { token: link } })).toMatchObject({ already: true });
+    expect(await api.prisma.auditLog.count({ where: { entityId: c.id, action: 'auth.email.changed' } })).toBe(1);
+  });
+
+  it('a newer request or a cancel stops the older link, and a taken address is refused when the link is opened', async () => {
+    const c = await newCustomer(api, 'Undecided Customer');
+    await wait(c.id);
+    const a = await api.ok('/auth/email/change', { token: c.token, body: { email: `first.${run}@test.unret.ro`, password: c.password } });
+    expect((await api.call('/auth/email/change', { token: c.token, body: { email: `second.${run}@test.unret.ro`, password: c.password } })).status).toBe(429);
+    await wait(c.id);
+    const b = await api.ok('/auth/email/change', { token: c.token, body: { email: `second.${run}@test.unret.ro`, password: c.password } });
+    expect((await api.call('/auth/email/verify', { body: { token: new URL(a.devLink).searchParams.get('token') } })).status).toBe(400);
+
+    await api.ok('/auth/email/change', { token: c.token, method: 'DELETE' });
+    expect((await api.ok('/auth/me', { token: c.token })).pendingEmail).toBeNull();
+    expect((await api.call('/auth/email/verify', { body: { token: new URL(b.devLink).searchParams.get('token') } })).status).toBe(400);
+
+    // Someone else signs up with the address before the link is opened.
+    await wait(c.id);
+    const target = `race.${run}@test.unret.ro`;
+    const d = await api.ok('/auth/email/change', { token: c.token, body: { email: target, password: c.password } });
+    await api.ok('/auth/register', { body: { name: 'Quick Person', email: target, password: 'Strong-password-123', countryCode: 'RO', acceptTerms: true } });
+    expect((await api.call('/auth/email/verify', { body: { token: new URL(d.devLink).searchParams.get('token') } })).status).toBe(409);
+    expect((await api.ok('/auth/me', { token: c.token })).email).toBe(c.email);
+  });
+
+  it('with email confirmation switched off, the address changes right away', async () => {
+    const c = await newCustomer(api, 'Instant Customer');
+    process.env.EMAIL_VERIFICATION = 'off';
+    try {
+      const fresh = `instant.${run}@test.unret.ro`;
+      expect(await api.ok('/auth/email/change', { token: c.token, body: { email: fresh, password: c.password } })).toMatchObject({ changed: true, email: fresh });
+      expect((await api.ok('/auth/me', { token: c.token })).email).toBe(fresh);
+    } finally { process.env.EMAIL_VERIFICATION = 'on'; }
+  });
+});

@@ -16,6 +16,7 @@ import { DesktopNotificationsToggle } from '@/components/notify';
 import { PhoneGate } from '@/components/phone-verify';
 import { ThemeSwitch } from '@/components/theme';
 import { EmailNotificationsSwitch } from '@/components/email-settings';
+import { EmailAddressCard } from '@/components/email-change';
 
 export default function Page() {
   return <RequireAuth><Settings /></RequireAuth>;
@@ -124,6 +125,8 @@ function Settings() {
         <AddressBookCard />
 
         <AvailabilityAlertsCard />
+
+        <EmailAddressCard />
 
         <Card className="space-y-4 p-5 sm:p-6">
           <h2 className="flex items-center gap-2 font-semibold text-ink dark:text-white"><KeyRound className="h-4 w-4" />{t('Password')}</h2>

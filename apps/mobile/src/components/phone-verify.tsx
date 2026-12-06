@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
 import { Linking, View } from 'react-native';
 import { useTheme } from './theme';
 import { Alert, Button, Card, Field, Input, Row, Text } from './ui';
@@ -89,6 +90,7 @@ export function EmailVerify() {
         <View style={{ flex: 1 }}><Button title={t('I opened the link')} onPress={check} loading={busy === 'check'} /></View>
         <Text variant="small" style={{ color: wait > 0 ? th.muted : th.brand }} onPress={wait > 0 || busy ? undefined : send}>{wait > 0 ? t('Send again in {n} s', { n: wait }) : t('Send the link again')}</Text>
       </Row>
+      <Text variant="small">{t('Wrong address?')} <Text variant="small" style={{ color: th.brand }} onPress={() => router.push('/settings')}>{t('Change it in Settings')}</Text></Text>
       {note && <Text variant="small">{note}</Text>}
       {err && <Alert>{err}</Alert>}
     </Card>

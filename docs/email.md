@@ -13,6 +13,7 @@ UNRET emails people about new requests, offers, messages, payments and other upd
 
 Every new account gets a **Confirm your email address** link (valid 48 hours). Until it is opened, the person can look around but cannot post a request, book, or send offers; a card on those screens lets them send the link again (at most once a minute, 5 times a day). Notification emails only go to confirmed addresses. Resetting the password from an emailed link also counts as confirming.
 
+- **Changing the address:** Settings → Email address. The password is asked again, a link goes to the new address, and the account keeps the old address until that link is opened. The old address then gets a "your email was changed" notice. A pending change can be cancelled.
 - Accounts that existed before this feature are treated as confirmed.
 - In production the check only switches on once `SMTP_HOST` is set, so nobody waits for an email that can never arrive.
 - Set `EMAIL_VERIFICATION=off` to turn it off. Without an email server (development only) the link is shown on screen.

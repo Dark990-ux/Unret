@@ -43,3 +43,8 @@ export class ChangePasswordDto {
 export class VerifyEmailDto {
   @IsString() @MaxLength(200) token: string;
 }
+
+export class ChangeEmailDto {
+  @IsEmail() @MaxLength(254) email: string;
+  @IsString() @MaxLength(200) password: string;
+}

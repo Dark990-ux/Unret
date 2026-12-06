@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthUser, ClientIp, CurrentUser, Public } from '../../common/decorators';
-import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto, LoginDto, MfaCodeDto, RefreshDto, RegisterDto, VerifyEmailDto } from './auth.dto';
+import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto, LoginDto, MfaCodeDto, RefreshDto, RegisterDto, VerifyEmailDto, ChangeEmailDto } from './auth.dto';
 import { AuthService } from './auth.service';
 import { clearCookie, cookieKey, deliver } from './session-cookie';
 
@@ -65,6 +65,21 @@ export class AuthController {
   @Post('email/send')
   sendEmailVerification(@CurrentUser() user: AuthUser) {
     return this.auth.sendEmailVerification(user.id);
+  }
+
+  /** Change (or add) the email address: a link goes to the new address, which replaces the old one once opened. */
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 5, ttl: 600_000 } })
+  @HttpCode(200)
+  @Post('email/change')
+  changeEmail(@CurrentUser() user: AuthUser, @Body() dto: ChangeEmailDto) {
+    return this.auth.changeEmail(user.id, dto.email, dto.password);
+  }
+
+  @ApiBearerAuth()
+  @Delete('email/change')
+  cancelEmailChange(@CurrentUser() user: AuthUser) {
+    return this.auth.cancelEmailChange(user.id);
   }
 
   /** The link from the confirmation email (works without signing in). */

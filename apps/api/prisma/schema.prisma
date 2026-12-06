@@ -1476,6 +1476,8 @@ model EmailVerification {
   userId    String
   email     String
   tokenHash String    @unique
+  /// true: a link to a NEW address; opening it moves the account to that address.
+  change    Boolean   @default(false)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

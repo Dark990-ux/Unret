@@ -12,6 +12,7 @@ export default function VerifyEmail() {
   const { me, reload } = useAuth();
   const [state, setState] = useState<'working' | 'done' | 'failed'>('working');
   const [email, setEmail] = useState('');
+  const [changed, setChanged] = useState(false);
   const [err, setErr] = useState('');
   const ran = useRef(false);
   useEffect(() => {
@@ -19,8 +20,8 @@ export default function VerifyEmail() {
     ran.current = true;
     const token = new URLSearchParams(window.location.search).get('token') ?? '';
     if (!token) { setErr(t('This link is no longer valid. Ask for a new one.')); setState('failed'); return; }
-    api<{ ok: boolean; email: string }>('/auth/email/verify', { body: { token } })
-      .then(async (r) => { setEmail(r.email); setState('done'); await reload().catch(() => undefined); })
+    api<{ ok: boolean; email: string; changed?: boolean }>('/auth/email/verify', { body: { token } })
+      .then(async (r) => { setEmail(r.email); setChanged(!!r.changed); setState('done'); await reload().catch(() => undefined); })
       .catch((e) => { setErr(t((e as Error).message)); setState('failed'); });
   }, [reload, t]);
 
@@ -31,7 +32,7 @@ export default function VerifyEmail() {
         {state === 'working' && <p className="text-sm text-ink-muted" role="status">{t('Checking the link…')}</p>}
         {state === 'done' && (
           <>
-            <Alert tone="green">{t('Email confirmed: {email}. Thank you!', { email })}</Alert>
+            <Alert tone="green">{changed ? t('Done! Your account now uses {email}. Use it next time you sign in.', { email }) : t('Email confirmed: {email}. Thank you!', { email })}</Alert>
             <Button href={me ? '/dashboard' : '/login'} className="w-full">{me ? t('Continue') : t('Sign in')}</Button>
           </>
         )}

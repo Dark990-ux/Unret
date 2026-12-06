@@ -10,7 +10,7 @@ import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
 import { ReferralsService } from '../referrals/referrals.module';
 import { phoneMissing } from '../phone/phone-rules';
-import { emailMissing } from './email-rules';
+import { emailCheckOn, emailMissing } from './email-rules';
 import { LoginDto, RegisterDto } from './auth.dto';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -185,7 +185,9 @@ export class AuthService {
     // Administrators: their role and what it allows (the website shows only the admin pages they can use).
     const adminRole = u.role === 'ADMIN' ? u.adminRole ?? 'OWNER' : null;
     // needsPhone: the apps ask to confirm a phone number before posting requests or offering services.
-    return { ...u, adminRole, adminPermissions: adminRole ? ADMIN_ROLE_PERMISSIONS[adminRole] : [], needsPhone: phoneMissing(u), emailVerified: !!u.emailVerifiedAt, needsEmail: emailMissing(u) };
+    // pendingEmail: a new address waiting for its link to be opened.
+    const pending = await this.prisma.emailVerification.findFirst({ where: { userId, change: true, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' }, select: { email: true } });
+    return { ...u, adminRole, adminPermissions: adminRole ? ADMIN_ROLE_PERMISSIONS[adminRole] : [], needsPhone: phoneMissing(u), emailVerified: !!u.emailVerifiedAt, needsEmail: emailMissing(u), pendingEmail: pending?.email ?? null };
   }
 
   // ── Confirming the email address ──
@@ -195,44 +197,124 @@ export class AuthService {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, name: true, emailVerifiedAt: true, preferredLanguage: true, status: true } });
     if (!user.email || user.status !== 'ACTIVE') throw new BadRequestException('Add an email address to your account first');
     if (user.emailVerifiedAt) return { sent: false, verified: true, email: user.email };
+    return this.sendLink(user, user.email, false);
+  }
+
+  /** At most one email a minute and VERIFY_PER_DAY a day per account (confirmations and address changes together). */
+  private async checkEmailLimits(userId: string) {
     const now = Date.now();
     const last = await this.prisma.emailVerification.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } });
     if (last && now - last.createdAt.getTime() < VERIFY_RESEND_SECONDS * 1000) throw new HttpException({ statusCode: 429, message: 'Please wait a minute before asking for another email' }, 429);
     if ((await this.prisma.emailVerification.count({ where: { userId, createdAt: { gt: new Date(now - 864e5) } } })) >= VERIFY_PER_DAY)
       throw new HttpException({ statusCode: 429, message: 'Too many emails today. Please try again tomorrow or contact UNRET support.' }, 429);
+  }
+
+  private async sendLink(user: { id: string; name: string; preferredLanguage: string }, to: string, change: boolean) {
+    await this.checkEmailLimits(user.id);
     const token = randomBytes(32).toString('base64url');
-    await this.prisma.emailVerification.create({ data: { userId, email: user.email, tokenHash: sha256(token), expiresAt: new Date(now + VERIFY_HOURS * 3600e3) } });
+    await this.prisma.emailVerification.create({ data: { userId: user.id, email: to, change, tokenHash: sha256(token), expiresAt: new Date(Date.now() + VERIFY_HOURS * 3600e3) } });
     const link = `${this.webBase()}/verify-email?token=${token}`;
     const ro = user.preferredLanguage !== 'en';
     await this.email.send({
-      to: user.email, locale: user.preferredLanguage,
-      subject: ro ? 'Confirmă adresa de email pentru UNRET' : 'Confirm your email address for UNRET',
-      body: ro
-        ? `Salut ${user.name},\n\nApasă butonul de mai jos ca să confirmi că această adresă îți aparține. Linkul este valabil ${VERIFY_HOURS} de ore. Dacă nu ți-ai făcut cont pe UNRET, ignoră acest email.`
-        : `Hi ${user.name},\n\nPress the button below to confirm that this address is yours. The link works for ${VERIFY_HOURS} hours. If you did not create a UNRET account, you can ignore this email.`,
+      to, locale: user.preferredLanguage,
+      subject: change ? (ro ? 'Confirmă noua adresă de email pentru UNRET' : 'Confirm your new email address for UNRET') : (ro ? 'Confirmă adresa de email pentru UNRET' : 'Confirm your email address for UNRET'),
+      body: change
+        ? (ro
+          ? `Salut ${user.name},\n\nAi cerut ca această adresă să devină adresa contului tău UNRET. Apasă butonul de mai jos ca să confirmi. Linkul este valabil ${VERIFY_HOURS} de ore. Până atunci, contul folosește adresa veche. Dacă nu ai cerut tu schimbarea, ignoră acest email.`
+          : `Hi ${user.name},\n\nYou asked to use this address for your UNRET account. Press the button below to confirm. The link works for ${VERIFY_HOURS} hours; until then the account keeps the old address. If you did not ask for this, you can ignore this email.`)
+        : (ro
+          ? `Salut ${user.name},\n\nApasă butonul de mai jos ca să confirmi că această adresă îți aparține. Linkul este valabil ${VERIFY_HOURS} de ore. Dacă nu ți-ai făcut cont pe UNRET, ignoră acest email.`
+          : `Hi ${user.name},\n\nPress the button below to confirm that this address is yours. The link works for ${VERIFY_HOURS} hours. If you did not create a UNRET account, you can ignore this email.`),
       actionUrl: link,
       actionLabel: ro ? 'Confirmă adresa' : 'Confirm my address',
     });
-    await this.audit.log({ actorId: userId, action: 'auth.email.verification_sent', entityType: 'User', entityId: userId });
+    await this.audit.log({ actorId: user.id, action: change ? 'auth.email.change_requested' : 'auth.email.verification_sent', entityType: 'User', entityId: user.id });
     // Without email delivery (development) the link is shown so the flow can be tried. Never in production.
     const showLink = !this.email.configured && process.env.NODE_ENV !== 'production';
-    return { sent: true, email: user.email, resendInSeconds: VERIFY_RESEND_SECONDS, ...(showLink ? { devLink: link } : {}) };
+    return { sent: true, email: to, resendInSeconds: VERIFY_RESEND_SECONDS, ...(showLink ? { devLink: link } : {}) };
+  }
+
+  /**
+   * Change (or add) the account's email address. The password is asked again; the new address only replaces the
+   * old one once the link sent to it is opened. Without email confirmation (switched off) it changes right away.
+   */
+  async changeEmail(userId: string, newEmail: string, password: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, name: true, preferredLanguage: true, status: true, passwordHash: true } });
+    if (!(await bcrypt.compare(password, user.passwordHash))) throw new BadRequestException('Password is incorrect');
+    const email = newEmail.trim().toLowerCase();
+    if (email === user.email?.toLowerCase()) throw new BadRequestException('This is already your email address');
+    if (email.endsWith('@unret.invalid')) throw new BadRequestException('Enter a valid email address');
+    await this.assertEmailFree(email, userId);
+    if (!emailCheckOn()) {
+      await this.applyEmailChange(userId, user.email, email, null);
+      return { changed: true, email };
+    }
+    // A newer request replaces older pending ones.
+    await this.prisma.emailVerification.updateMany({ where: { userId, change: true, usedAt: null }, data: { expiresAt: new Date() } });
+    return this.sendLink(user, email, true);
+  }
+
+  /** Stop a pending address change (the link already sent stops working). */
+  async cancelEmailChange(userId: string) {
+    await this.prisma.emailVerification.updateMany({ where: { userId, change: true, usedAt: null, expiresAt: { gt: new Date() } }, data: { expiresAt: new Date() } });
+    return { ok: true };
+  }
+
+  private async assertEmailFree(email: string, userId: string) {
+    const taken = await this.prisma.user.findFirst({ where: { email, NOT: { id: userId } }, select: { id: true } });
+    if (taken) throw new ConflictException('An account with this email already exists');
+  }
+
+  private async applyEmailChange(userId: string, oldEmail: string | null, email: string, verifiedAt: Date | null) {
+    try {
+      await this.prisma.user.update({ where: { id: userId }, data: { email, emailVerifiedAt: verifiedAt } });
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002') throw new ConflictException('An account with this email already exists');
+      throw e;
+    }
+    await this.audit.log({ actorId: userId, action: 'auth.email.changed', entityType: 'User', entityId: userId });
+    // Tell the old address, so a change the owner did not make is noticed.
+    if (oldEmail && !oldEmail.endsWith('@unret.invalid')) {
+      const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { name: true, preferredLanguage: true } });
+      const ro = u?.preferredLanguage !== 'en';
+      const masked = email.replace(/^(.{1,2})[^@]*(@.*)$/, '$1***$2');
+      await this.email.send({
+        to: oldEmail, locale: u?.preferredLanguage,
+        subject: ro ? 'Adresa de email a contului UNRET a fost schimbată' : 'Your UNRET email address was changed',
+        body: ro
+          ? `Salut ${u?.name ?? ''},\n\nAdresa de email a contului tău UNRET este acum ${masked}. Dacă nu ai făcut tu această schimbare, schimbă-ți parola și scrie-ne imediat la asistența UNRET.`
+          : `Hi ${u?.name ?? ''},\n\nYour UNRET account now uses ${masked}. If you did not make this change, change your password and contact UNRET support right away.`,
+      }).catch((e) => this.log.warn(`Change notice for ${userId} not sent: ${(e as Error).message}`));
+    }
   }
 
   /** The link from the email was opened: works without signing in (often opened on another device). */
   async verifyEmail(token: string) {
     const rec = await this.prisma.emailVerification.findUnique({ where: { tokenHash: sha256(token) }, include: { user: { select: { email: true, emailVerifiedAt: true, status: true } } } });
-    if (!rec || rec.expiresAt < new Date() || rec.user.status !== 'ACTIVE') throw new BadRequestException('This link is no longer valid. Ask for a new one.');
-    // A link for an address the account no longer uses does nothing.
-    if (rec.user.email?.toLowerCase() !== rec.email.toLowerCase()) throw new BadRequestException('This link is no longer valid. Ask for a new one.');
-    if (rec.usedAt || rec.user.emailVerifiedAt) return { ok: true, email: rec.email, already: true };
+    if (!rec || rec.user.status !== 'ACTIVE') throw new BadRequestException('This link is no longer valid. Ask for a new one.');
+    const sameAddress = rec.user.email?.toLowerCase() === rec.email.toLowerCase();
+    // Opening a link again after it worked is harmless.
+    if (rec.usedAt && sameAddress) return { ok: true, email: rec.email, already: true, changed: rec.change };
+    if (rec.usedAt || rec.expiresAt < new Date()) throw new BadRequestException('This link is no longer valid. Ask for a new one.');
     const now = new Date();
+
+    if (rec.change) {
+      await this.assertEmailFree(rec.email, rec.userId);
+      const used = await this.prisma.emailVerification.updateMany({ where: { id: rec.id, usedAt: null }, data: { usedAt: now } });
+      if (!used.count) return { ok: true, email: rec.email, already: true, changed: true };
+      await this.applyEmailChange(rec.userId, rec.user.email, rec.email, now);
+      return { ok: true, email: rec.email, already: false, changed: true };
+    }
+
+    // A confirmation link for an address the account no longer uses does nothing.
+    if (!sameAddress) throw new BadRequestException('This link is no longer valid. Ask for a new one.');
+    if (rec.user.emailVerifiedAt) return { ok: true, email: rec.email, already: true, changed: false };
     const used = await this.prisma.emailVerification.updateMany({ where: { id: rec.id, usedAt: null }, data: { usedAt: now } });
     if (used.count) {
       await this.prisma.user.updateMany({ where: { id: rec.userId, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
       await this.audit.log({ actorId: rec.userId, action: 'auth.email.verified', entityType: 'User', entityId: rec.userId });
     }
-    return { ok: true, email: rec.email, already: false };
+    return { ok: true, email: rec.email, already: false, changed: false };
   }
 
   /** A password-reset link sent after the address was set proves the person reads that inbox. */

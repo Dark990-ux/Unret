@@ -7,7 +7,7 @@ import { registerForPush, unregisterPush } from './push';
 
 export interface Me {
   id: string; name: string; email: string | null; phone: string | null; role: 'USER' | 'ADMIN'; countryCode: string; preferredLanguage: string;
-  city: string | null; addressText: string | null; mfaEnabled: boolean; needsPhone?: boolean; phoneVerifiedAt?: string | null; needsEmail?: boolean; emailVerified?: boolean; country: { currency: string; defaultTimezone: string };
+  city: string | null; addressText: string | null; mfaEnabled: boolean; needsPhone?: boolean; phoneVerifiedAt?: string | null; needsEmail?: boolean; emailVerified?: boolean; pendingEmail?: string | null; country: { currency: string; defaultTimezone: string };
   professional: { id: string; visibility: 'HIDDEN' | 'LIMITED' | 'PUBLIC'; businessName: string | null; accountType: string; companyId: string | null } | null;
 }
 type Mode = 'customer' | 'professional';
