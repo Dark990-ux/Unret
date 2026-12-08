@@ -1,16 +1,18 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Headers, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthUser, ClientIp, CurrentUser, Public } from '../../common/decorators';
-import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto, LoginDto, MfaCodeDto, RefreshDto, RegisterDto, VerifyEmailDto, ChangeEmailDto } from './auth.dto';
+import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto, LoginDto, MfaCodeDto, RefreshDto, RegisterDto, VerifyEmailDto, ChangeEmailDto, MfaDisableDto, PasskeyLoginDto, PasskeyOptionsDto, PasskeyRegisterDto, PasskeyRenameDto } from './auth.dto';
 import { AuthService } from './auth.service';
+import { MfaService } from './mfa.service';
+import { PasskeysService } from './passkeys.service';
 import { clearCookie, cookieKey, deliver } from './session-cookie';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private auth: AuthService) {}
+  constructor(private auth: AuthService, private mfa: MfaService, private passkeyService: PasskeysService) {}
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -91,16 +93,94 @@ export class AuthController {
     return this.auth.verifyEmail(dto.token);
   }
 
+  // ── Two-step sign-in (authenticator app) ──
+
   @ApiBearerAuth()
-  @Post('mfa/setup')
-  mfaSetup(@CurrentUser() user: AuthUser) {
-    return this.auth.mfaSetup(user.id);
+  @Get('mfa')
+  mfaStatus(@CurrentUser() user: AuthUser) {
+    return this.mfa.status(user.id);
   }
 
   @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 600_000 } })
+  @Post('mfa/setup')
+  mfaSetup(@CurrentUser() user: AuthUser) {
+    return this.mfa.setup(user.id);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 600_000 } })
   @Post('mfa/enable')
   mfaEnable(@CurrentUser() user: AuthUser, @Body() dto: MfaCodeDto) {
-    return this.auth.mfaEnable(user.id, dto.code);
+    return this.mfa.enable(user.id, dto.code);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 600_000 } })
+  @HttpCode(200)
+  @Post('mfa/disable')
+  mfaDisable(@CurrentUser() user: AuthUser, @Body() dto: MfaDisableDto) {
+    return this.mfa.disable(user.id, dto.password, dto.code);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 600_000 } })
+  @HttpCode(200)
+  @Post('mfa/recovery-codes')
+  mfaRecoveryCodes(@CurrentUser() user: AuthUser, @Body() dto: MfaCodeDto) {
+    return this.mfa.regenerate(user.id, dto.code);
+  }
+
+  // ── Passkeys ──
+
+  @ApiBearerAuth()
+  @Get('passkeys')
+  listPasskeys(@CurrentUser() user: AuthUser) {
+    return this.passkeyService.list(user.id);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 600_000 } })
+  @HttpCode(200)
+  @Post('passkeys/options')
+  passkeyOptions(@CurrentUser() user: AuthUser, @Body() dto: PasskeyOptionsDto) {
+    return this.passkeyService.registrationOptions(user.id, dto.password, dto.code);
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 600_000 } })
+  @Post('passkeys')
+  passkeyRegister(@CurrentUser() user: AuthUser, @Body() dto: PasskeyRegisterDto) {
+    return this.passkeyService.register(user.id, dto.ticket, dto.response as any, dto.name);
+  }
+
+  @ApiBearerAuth()
+  @Patch('passkeys/:id')
+  passkeyRename(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PasskeyRenameDto) {
+    return this.passkeyService.rename(user.id, id, dto.name);
+  }
+
+  @ApiBearerAuth()
+  @Delete('passkeys/:id')
+  passkeyRemove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.passkeyService.remove(user.id, id);
+  }
+
+  /** Signing in with a passkey: step 1 (no account name needed). */
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('passkeys/login/options')
+  passkeyLoginOptions() {
+    return this.passkeyService.loginOptions();
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('passkeys/login')
+  async passkeyLogin(@Body() dto: PasskeyLoginDto, @ClientIp() ip: string, @Headers('user-agent') ua: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return deliver(req, res, await this.auth.loginWithPasskey(dto.ticket, dto.response, ip, ua));
   }
 
   /** "Forgot password?": emails a one-time link (same answer whether or not the email has an account). */

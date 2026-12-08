@@ -10,6 +10,7 @@ import { useApi } from '@/lib/hooks';
 import { AddressBook } from '@/components/addresses';
 import { PhoneGate } from '@/components/phone-verify';
 import { EmailAddressSection } from '@/components/email-change';
+import { SecuritySection } from '@/components/security';
 import { useT } from '@/lib/i18n';
 
 const LABELS: Record<string, string> = {
@@ -75,6 +76,7 @@ export default function Settings() {
       </Section>
       <PhoneGate />
       <EmailAddressSection />
+      <SecuritySection />
       <Section title={`📍 ${t('My addresses')}`}>
         <AddressBook />
       </Section>

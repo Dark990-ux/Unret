@@ -239,7 +239,10 @@ model User {
   addressText        String?
   city               String?
   mfaEnabled         Boolean       @default(false)
+  /// Authenticator-app secret, encrypted (see common/crypto.ts).
   mfaSecret          String?
+  /// The last 30-second step whose code was accepted: a code works only once.
+  mfaLastStep        Int?
   termsAcceptedAt    DateTime
   lastLoginAt        DateTime?
   suspendedReason    String?
@@ -265,6 +268,8 @@ model User {
   referredBy            Referral?
   phoneVerifications    PhoneVerification[]
   emailVerifications    EmailVerification[]
+  mfaRecoveryCodes      MfaRecoveryCode[]
+  passkeys              Passkey[]
   availabilityAlerts    AvailabilityAlert[]
   supportTickets        SupportTicket[]          @relation("TicketRequester")
   assignedTickets       SupportTicket[]          @relation("TicketAssignee")
@@ -1485,4 +1490,43 @@ model EmailVerification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+/// One-time backup codes for two-factor login (when the phone with the authenticator app is lost). Stored hashed.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+}
+
+/// A passkey (WebAuthn credential): sign in with the fingerprint, face or screen lock of a device.
+model Passkey {
+  id           String    @id @default(uuid())
+  userId       String
+  /// The credential id the device sends back (base64url).
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  deviceType   String
+  backedUp     Boolean   @default(false)
+  name         String
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Passkey challenges already answered, so a signed answer cannot be sent twice. Rows expire after minutes.
+model UsedChallenge {
+  hash      String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

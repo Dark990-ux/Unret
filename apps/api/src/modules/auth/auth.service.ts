@@ -5,7 +5,8 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { EmailChannel } from '../notifications/channels';
 import { createHash, randomBytes } from 'crypto';
-import { authenticator } from 'otplib';
+import { MfaService } from './mfa.service';
+import { PasskeysService } from './passkeys.service';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
 import { ReferralsService } from '../referrals/referrals.module';
@@ -37,6 +38,8 @@ export class AuthService {
     private audit: AuditService,
     private email: EmailChannel,
     private referrals: ReferralsService,
+    private mfa: MfaService,
+    private passkeys: PasskeysService,
   ) {}
 
   async register(dto: RegisterDto, ip?: string) {
@@ -84,12 +87,24 @@ export class AuthService {
     let mfa = false;
     if (user.mfaEnabled) {
       if (!dto.mfaCode) return { mfaRequired: true };
-      if (!authenticator.check(dto.mfaCode, user.mfaSecret!)) throw new UnauthorizedException('Invalid verification code');
+      // A wrong code counts towards the same lock as a wrong password.
+      if (!(await this.mfa.verify(user.id, dto.mfaCode))) {
+        await this.audit.log({ actorId: user.id, action: 'auth.login.failed', entityType: 'User', entityId: user.id, ip, metadata: { mfa: true } });
+        throw new UnauthorizedException('Invalid verification code');
+      }
       mfa = true;
     }
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ actorId: user.id, action: 'auth.login', entityType: 'User', entityId: user.id, ip, metadata: { mfa } });
     return this.issueTokens(user.id, mfa, userAgent);
+  }
+
+  /** Signing in with a passkey counts as two-step sign-in (the device and its fingerprint, face or screen lock). */
+  async loginWithPasskey(ticket: string, response: any, ip?: string, userAgent?: string) {
+    const userId = await this.passkeys.verifyLogin(ticket, response);
+    await this.prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+    await this.audit.log({ actorId: userId, action: 'auth.login', entityType: 'User', entityId: userId, ip, metadata: { mfa: true, passkey: true } });
+    return this.issueTokens(userId, true, userAgent);
   }
 
   /** Refresh-token rotation: each refresh token is single-use; reuse revokes the whole family. */
@@ -321,22 +336,6 @@ export class AuthService {
   private async confirmsEmail(userId: string) {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerifiedAt: true } });
     return u?.email && !u.emailVerifiedAt ? { emailVerifiedAt: new Date() } : {};
-  }
-
-  async mfaSetup(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    if (user.mfaEnabled) throw new BadRequestException('MFA already enabled');
-    const secret = authenticator.generateSecret();
-    await this.prisma.user.update({ where: { id: userId }, data: { mfaSecret: secret } });
-    return { secret, otpauthUrl: authenticator.keyuri(user.email ?? user.phone ?? user.id, 'UNRET', secret) };
-  }
-
-  async mfaEnable(userId: string, code: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    if (!user.mfaSecret || !authenticator.check(code, user.mfaSecret)) throw new BadRequestException('Invalid code');
-    await this.prisma.user.update({ where: { id: userId }, data: { mfaEnabled: true } });
-    await this.audit.log({ actorId: userId, action: 'auth.mfa.enable', entityType: 'User', entityId: userId });
-    return { ok: true };
   }
 
   async changePassword(userId: string, current: string, next: string) {

@@ -80,11 +80,13 @@ export class UsersService {
         where: { id: userId },
         data: {
           status: 'DELETED', name: 'Deleted user', email: `deleted+${userId}@unret.invalid`, phone: null,
-          addressText: null, city: null, avatarKey: null, mfaSecret: null, mfaEnabled: false, passwordHash: '!',
+          addressText: null, city: null, avatarKey: null, mfaSecret: null, mfaEnabled: false, mfaLastStep: null, passwordHash: '!',
         },
       });
       await tx.refreshToken.updateMany({ where: { userId }, data: { revokedAt: new Date() } });
       await tx.pushDevice.deleteMany({ where: { userId } });
+      await tx.passkey.deleteMany({ where: { userId } });
+      await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
       await tx.savedAddress.deleteMany({ where: { userId } });
       await tx.serviceRequest.updateMany({ where: { customerId: userId, status: { in: ['DRAFT', 'PUBLISHED', 'OFFERS_RECEIVED'] } }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
       await tx.professionalProfile.updateMany({

@@ -34,6 +34,8 @@ interface AuthCtx {
   loading: boolean;
   reload: () => Promise<void>;
   login: (identifier: string, password: string, mfaCode?: string) => Promise<{ mfaRequired?: boolean; professional?: boolean }>;
+  /** Sign in with a passkey. `autofill`: offered in the email field's suggestions instead of a pop-up. */
+  loginWithPasskey: (opts?: { autofill?: boolean }) => Promise<{ professional?: boolean }>;
   logout: () => Promise<void>;
   mode: 'customer' | 'professional';
   setMode: (m: 'customer' | 'professional') => void;
@@ -113,11 +115,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (identifier: string, password: string, mfaCode?: string) => {
     const res = await api<{ accessToken?: string; mfaRequired?: boolean }>('/auth/login', { body: { identifier, password, mfaCode } });
     if (res.mfaRequired) return { mfaRequired: true };
-    saveSession({ accessToken: res.accessToken! });
+    return signedIn(res.accessToken!);
+  };
+
+  const signedIn = async (accessToken: string) => {
+    saveSession({ accessToken });
     clearMode();
     const u = await api<Me>('/auth/me');
     setMe(u);
     return { professional: !!u.professional };
+  };
+
+  const loginWithPasskey = async (opts: { autofill?: boolean } = {}) => {
+    const { startAuthentication } = await import('@simplewebauthn/browser');
+    const { ticket, options } = await api<{ ticket: string; options: any }>('/auth/passkeys/login/options', { body: {} });
+    const response = await startAuthentication({ optionsJSON: options, useBrowserAutofill: !!opts.autofill });
+    const res = await api<{ accessToken: string }>('/auth/passkeys/login', { body: { ticket, response } });
+    return signedIn(res.accessToken);
   };
 
   const logout = async () => {
@@ -145,7 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  return <Ctx.Provider value={{ me, loading, reload, login, logout, mode: me?.professional ? savedMode ?? 'professional' : 'customer', setMode }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ me, loading, reload, login, loginWithPasskey, logout, mode: me?.professional ? savedMode ?? 'professional' : 'customer', setMode }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

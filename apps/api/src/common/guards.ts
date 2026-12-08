@@ -52,7 +52,7 @@ export class JwtAuthGuard implements CanActivate {
 }
 
 /**
- * Administrators can see every user's data: in production they must sign in with a code from an authenticator app,
+ * Administrators can see every user's data: in production they must sign in with a code from an authenticator app (or a passkey),
  * unless ADMIN_MFA_REQUIRED=false. Elsewhere (local demo, tests) only when ADMIN_MFA_REQUIRED=true.
  */
 export function adminMfaRequired(setting: string | undefined, env = process.env.NODE_ENV): boolean {
@@ -77,7 +77,7 @@ export class RolesGuard implements CanActivate {
     }
     if (!user || !roles.includes(user.role)) throw new ForbiddenException('Insufficient permissions');
     if (user.role === 'ADMIN' && roles.includes('ADMIN') && adminMfaRequired(this.config.get('ADMIN_MFA_REQUIRED')) && !user.mfa) {
-      throw new ForbiddenException({ statusCode: 403, code: 'ADMIN_MFA_REQUIRED', message: 'Administrators need two-factor authentication. Turn it on in Settings, then sign in again.' });
+      throw new ForbiddenException({ statusCode: 403, code: 'ADMIN_MFA_REQUIRED', message: 'Administrators need two-step sign-in. Turn it on in Settings or add a passkey, then sign in again.' });
     }
     return true;
   }

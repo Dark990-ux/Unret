@@ -154,7 +154,10 @@ export class AdminService {
   // ── Helping users ──
 
   async resetMfa(admin: AuthUser, id: string, ip?: string) {
-    await this.prisma.user.update({ where: { id }, data: { mfaEnabled: false, mfaSecret: null } });
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id }, data: { mfaEnabled: false, mfaSecret: null, mfaLastStep: null } }),
+      this.prisma.mfaRecoveryCode.deleteMany({ where: { userId: id } }),
+    ]);
     await this.audit.log({ actorId: admin.id, action: 'admin.user.reset_mfa', entityType: 'User', entityId: id, ip });
     await this.notifications.notify({ userId: id, type: 'SUPPORT_UPDATED', title: 'Two-factor login was turned off', body: 'UNRET support turned off two-factor login on your account. You can turn it on again in Settings.', data: { url: '/settings' } });
     return { ok: true };

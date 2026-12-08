@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Download, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { Download, KeyRound, Trash2 } from 'lucide-react';
 import { CitySelect } from '@/components/domain';
 import { Alert, Avatar, Button, Card, Container, Field, FileUpload, Input, PageHeader, PageLoader, Select } from '@/components/ui-exports';
 import { RequireAuth } from '@/components/shell';
@@ -17,6 +17,7 @@ import { PhoneGate } from '@/components/phone-verify';
 import { ThemeSwitch } from '@/components/theme';
 import { EmailNotificationsSwitch } from '@/components/email-settings';
 import { EmailAddressCard } from '@/components/email-change';
+import { PasskeysCard, TwoFactorCard } from '@/components/security';
 
 export default function Page() {
   return <RequireAuth><Settings /></RequireAuth>;
@@ -45,8 +46,6 @@ function Settings() {
   const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
   const prefs = useApi<any[]>('/notifications/preferences');
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
-  const [mfa, setMfa] = useState<{ secret: string; otpauthUrl: string } | null>(null);
-  const [mfaCode, setMfaCode] = useState('');
 
   useEffect(() => { if (location.hash) document.querySelector(location.hash)?.scrollIntoView(); }, [prefs.data]);
   const flash = (tone: 'green' | 'red', text: string) => { setMsg({ tone, text }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -137,24 +136,9 @@ function Settings() {
           <Button variant="outline" disabled={!pw.currentPassword || pw.newPassword.length < 10} onClick={() => wrap(async () => { await api('/auth/password', { body: pw }); setPw({ currentPassword: '', newPassword: '' }); }, t('Password changed. Other sessions were signed out.'))}>{t('Change password')}</Button>
         </Card>
 
-        <Card className="space-y-4 p-5 sm:p-6">
-          <h2 className="flex items-center gap-2 font-semibold text-ink dark:text-white"><ShieldCheck className="h-4 w-4" />{t('Two-factor authentication')}</h2>
-          {me!.mfaEnabled ? <Alert tone="green">{t('Two-factor authentication is enabled.')}</Alert> : !mfa ? (
-            <>
-              <p className="text-sm text-ink-muted">{t('Add an extra layer of security with an authenticator app. Required for administrators.')}</p>
-              <Button variant="outline" onClick={async () => setMfa(await api('/auth/mfa/setup', { method: 'POST' }))}>{t('Set up')}</Button>
-            </>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-sm">{t('Add this key to your authenticator app, then enter the 6-digit code:')}</p>
-              <code className="block break-all rounded-lg bg-surface-sunk p-3 text-sm dark:bg-white/5">{mfa.secret}</code>
-              <div className="flex gap-2">
-                <Input inputMode="numeric" maxLength={6} value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))} className="max-w-[160px]" aria-label={t('Verification code')} />
-                <Button onClick={() => wrap(async () => { await api('/auth/mfa/enable', { body: { code: mfaCode } }); await reload(); setMfa(null); }, t('Two-factor authentication enabled.'))}>{t('Enable')}</Button>
-              </div>
-            </div>
-          )}
-        </Card>
+        <TwoFactorCard />
+
+        <PasskeysCard />
 
         <Card className="space-y-4 p-5 sm:p-6">
           <h2 className="font-semibold text-ink dark:text-white">{t('Your data')}</h2>

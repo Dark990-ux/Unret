@@ -24,8 +24,25 @@ Example values from `.env.example` or `docker-compose.yml` (`change-me…`, `dem
 ## Administrators sign in with two-factor authentication
 
 In production every administrator page needs a code from an authenticator app (Google Authenticator, Microsoft
-Authenticator, 1Password…). After the first sign-in, open **Settings → Two-factor authentication**, scan the key,
+Authenticator, 1Password…). After the first sign-in, open **Settings → Two-step sign-in**, scan the QR code (or add a passkey),
 then sign out and sign in again with the code. `ADMIN_MFA_REQUIRED=false` turns this off (not recommended).
+
+## Two-step sign-in and passkeys
+
+Anyone can turn on **two-step sign-in** in Settings: after the password, a 6-digit code from an authenticator app
+(Google Authenticator, Microsoft Authenticator, 1Password...). Ten one-time backup codes are shown when it is turned on.
+The app secret is stored encrypted with `DATA_ENCRYPTION_KEY` (keep that key stable), and each code works only once.
+If someone loses both their phone and their backup codes, an administrator can turn it off from the user's admin page
+after checking who they are.
+
+**Passkeys** (Settings → Passkeys) let people sign in with their fingerprint, face or screen lock. A passkey sign-in counts
+as two-step sign-in, also for administrators. Passkeys belong to the website's domain, taken from `PUBLIC_WEB_URL`:
+
+- `PASSKEY_RP_ID=unret.ro` makes one passkey work on `unret.ro` and every sub-domain (`www.`, `beta.`). Set it before people
+  start adding passkeys: changing it later makes existing passkeys stop working.
+- `PASSKEY_EXTRA_ORIGINS` lists other addresses allowed to use them (comma-separated), for the phone apps later.
+
+Everyone gets an email when two-step sign-in is turned on or off, backup codes are renewed, or a passkey is added or removed.
 
 ## A demo site without real customers
 
