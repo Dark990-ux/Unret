@@ -2216,4 +2216,10 @@ export const ro: Record<string, string> = {
   "On a shared computer: you are signed out when you close the browser.": "Pe un calculator folosit și de alții: ești deconectat când închizi browserul.",
   "You stay signed in on this phone and keep getting notifications.": "Rămâi conectat pe acest telefon și primești notificările în continuare.",
   "You are signed out after 12 hours.": "Ești deconectat după 12 ore.",
+  "This action is irreversible. Please think carefully before deleting your account.": "Această acțiune este ireversibilă. Te rugăm să te gândești bine înainte de a-ți șterge contul.",
+  "Your profile, saved addresses, passkeys and open requests are removed and cannot be recovered. You will be signed out on all devices.": "Profilul, adresele salvate, cheile de acces și cererile deschise sunt șterse și nu mai pot fi recuperate. Vei fi deconectat de pe toate dispozitivele.",
+  "I understand that my account cannot be restored after it is deleted.": "Înțeleg că contul meu nu mai poate fi restabilit după ștergere.",
+  "Last step: are you sure you want to delete your account forever?": "Ultimul pas: sigur vrei să îți ștergi contul definitiv?",
+  "Yes, delete my account forever": "Da, șterge-mi contul definitiv",
+  "No, keep my account": "Nu, păstrează-mi contul",
 };

@@ -28,6 +28,9 @@ export default function Settings() {
   const setEmail = async (enabled: boolean) => { emailQ.setData({ ...emailQ.data!, enabled }); try { emailQ.setData(await api('/notifications/email', { method: 'PUT', body: { enabled } })); } catch (e) { setMsg({ tone: 'red', text: (e as Error).message }); emailQ.reload(); } };
   const testEmail = () => wrap(async () => { const r = await api<any>('/notifications/email/test', { method: 'POST' }); if (!r.sent) throw new Error(t('Add an email address to your account first')); }, t('Test email sent to {email}. Check your inbox (and spam folder).', { email: emailQ.data?.email ?? '' }));
   const [delPw, setDelPw] = useState<string | null>(null);
+  const [delAck, setDelAck] = useState(false);
+  const [delFinal, setDelFinal] = useState(false);
+  const cancelDelete = () => { setDelPw(null); setDelAck(false); setDelFinal(false); };
   const [p, setP] = useState({ name: me?.name ?? '', city: me?.city ?? '', addressText: me?.addressText ?? '' });
   // Fill the form once the account has loaded (opening Settings directly).
   useEffect(() => { if (me) setP((x) => (x.name ? x : { name: me.name ?? '', city: me.city ?? '', addressText: me.addressText ?? '' })); }, [me?.id]);
@@ -100,14 +103,29 @@ export default function Settings() {
             <Button variant="danger" title={t('Delete account')} onPress={() => setDelPw('')} />
           ) : (
             <View style={{ gap: 10 }}>
-              <Text style={{ fontWeight: '600' }}>{t('Delete your account permanently? This cannot be undone.')}</Text>
-              <Field label={t('Enter your password to delete your account')}>
-                <Input value={delPw} onChangeText={setDelPw} secureTextEntry autoComplete="current-password" textContentType="password" accessibilityLabel={t('Enter your password to delete your account')} />
-              </Field>
-              <Button variant="danger" title={t('Delete account')} disabled={!delPw} onPress={() => wrap(async () => {
-                await api('/users/me', { method: 'DELETE', body: { password: delPw } }); await logout(); router.replace('/login');
-              }, t('Account deleted.'))} />
-              <Button variant="ghost" title={t('Cancel')} onPress={() => setDelPw(null)} />
+              <Alert tone="red">{t('This action is irreversible. Please think carefully before deleting your account.')}{'\n\n'}{t('Your profile, saved addresses, passkeys and open requests are removed and cannot be recovered. You will be signed out on all devices.')}</Alert>
+              {!delFinal ? (
+                <>
+                  <Field label={t('Enter your password to delete your account')}>
+                    <Input value={delPw} onChangeText={setDelPw} secureTextEntry autoComplete="current-password" textContentType="password" accessibilityLabel={t('Enter your password to delete your account')} />
+                  </Field>
+                  <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap', gap: 12 }}>
+                    <Text variant="small" style={{ flex: 1 }}>{t('I understand that my account cannot be restored after it is deleted.')}</Text>
+                    <Switch value={delAck} onValueChange={setDelAck} trackColor={{ true: th.brand }} accessibilityLabel={t('I understand that my account cannot be restored after it is deleted.')} />
+                  </Row>
+                  <Button variant="danger" title={t('Continue')} disabled={!delPw || !delAck} onPress={() => setDelFinal(true)} />
+                  <Button variant="ghost" title={t('Cancel')} onPress={cancelDelete} />
+                </>
+              ) : (
+                <>
+                  <Text style={{ fontWeight: '600' }}>{t('Last step: are you sure you want to delete your account forever?')}</Text>
+                  <Button variant="danger" title={t('Yes, delete my account forever')} onPress={() => wrap(async () => {
+                    try { await api('/users/me', { method: 'DELETE', body: { password: delPw } }); } catch (err) { setDelFinal(false); throw err; }
+                    await logout(); router.replace('/login');
+                  }, t('Account deleted.'))} />
+                  <Button variant="outline" title={t('No, keep my account')} onPress={cancelDelete} />
+                </>
+              )}
             </View>
           )}
         </Card>

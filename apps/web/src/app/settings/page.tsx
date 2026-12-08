@@ -1,10 +1,9 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Download, KeyRound, Trash2 } from 'lucide-react';
 import { CitySelect } from '@/components/domain';
-import { Alert, Avatar, Button, Card, Container, Field, FileUpload, Input, PageHeader, PageLoader, Select } from '@/components/ui-exports';
+import { Alert, Avatar, Button, Card, Checkbox, Container, Field, FileUpload, Input, PageHeader, PageLoader, Select } from '@/components/ui-exports';
 import { RequireAuth } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -36,11 +35,13 @@ const NOTIF_LABELS: Record<string, string> = {
 
 function Settings() {
   const [delPw, setDelPw] = useState<string | null>(null);
+  const [delAck, setDelAck] = useState(false);
+  const [delFinal, setDelFinal] = useState(false);
+  const cancelDelete = () => { setDelPw(null); setDelAck(false); setDelFinal(false); };
   const [emailOn, setEmailOn] = useState(true);
   useEffect(() => { api<any>('/notifications/email').then((r) => setEmailOn(r.enabled)).catch(() => undefined); }, []);
   const { t, setLocale } = useT();
   const { me, reload, logout } = useAuth();
-  const router = useRouter();
   const [profile, setProfile] = useState({ name: me!.name, preferredLanguage: me!.preferredLanguage, city: me!.city ?? '', addressText: me!.addressText ?? '' });
   const [avatar, setAvatar] = useState<{ key: string; url: string } | null>(null);
   const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
@@ -150,15 +151,35 @@ function Settings() {
           {delPw !== null && (
             <form className="space-y-3 rounded-xl border border-red-200 p-4 dark:border-red-500/30" onSubmit={(e) => {
               e.preventDefault();
-              wrap(async () => { await api('/users/me', { method: 'DELETE', body: { password: delPw } }); await logout(); router.push('/'); }, t('Account deleted.'));
+              if (!delFinal) { setDelFinal(true); return; }
+              wrap(async () => {
+                try { await api('/users/me', { method: 'DELETE', body: { password: delPw } }); } catch (err) { setDelFinal(false); throw err; }
+                await logout(); window.location.replace('/');
+              }, t('Account deleted.'));
             }}>
-              <p className="text-sm font-medium text-ink dark:text-white">{t('Delete your account permanently? This cannot be undone.')}</p>
-              <label className="block text-sm" htmlFor="delete-password">{t('Enter your password to delete your account')}</label>
-              <Input id="delete-password" type="password" autoComplete="current-password" required value={delPw} onChange={(e) => setDelPw(e.target.value)} className="max-w-sm" />
-              <div className="flex flex-wrap gap-2">
-                <Button type="submit" variant="danger" disabled={!delPw}><Trash2 className="h-4 w-4" />{t('Delete account')}</Button>
-                <Button type="button" variant="ghost" onClick={() => setDelPw(null)}>{t('Cancel')}</Button>
+              <div role="note" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-200">
+                <p className="font-semibold">{t('This action is irreversible. Please think carefully before deleting your account.')}</p>
+                <p className="mt-1">{t('Your profile, saved addresses, passkeys and open requests are removed and cannot be recovered. You will be signed out on all devices.')}</p>
               </div>
+              {!delFinal ? (
+                <>
+                  <label className="block text-sm" htmlFor="delete-password">{t('Enter your password to delete your account')}</label>
+                  <Input id="delete-password" type="password" autoComplete="current-password" required value={delPw} onChange={(e) => setDelPw(e.target.value)} className="max-w-sm" />
+                  <Checkbox label={t('I understand that my account cannot be restored after it is deleted.')} checked={delAck} onChange={(e) => setDelAck(e.target.checked)} />
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" variant="danger" disabled={!delPw || !delAck}>{t('Continue')}</Button>
+                    <Button type="button" variant="ghost" onClick={cancelDelete}>{t('Cancel')}</Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-ink dark:text-white">{t('Last step: are you sure you want to delete your account forever?')}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" variant="danger"><Trash2 className="h-4 w-4" />{t('Yes, delete my account forever')}</Button>
+                    <Button type="button" variant="outline" onClick={cancelDelete} autoFocus>{t('No, keep my account')}</Button>
+                  </div>
+                </>
+              )}
             </form>
           )}
         </Card>
