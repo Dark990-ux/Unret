@@ -23,13 +23,19 @@ export function cookieKey(req: Request): string | undefined {
   return undefined;
 }
 
-/** For the website: puts the session key in the cookie and leaves it out of the answer. */
-export function deliver<T extends object>(req: Request, res: Response, tokens: T): T | Omit<T, 'refreshToken'> {
-  if (!wantsCookie(req) || !('refreshToken' in tokens) || typeof tokens.refreshToken !== 'string') return tokens;
-  const days = Number(process.env.JWT_REFRESH_TTL_DAYS ?? 30);
-  res.cookie(SESSION_COOKIE, tokens.refreshToken, { httpOnly: true, secure: isProduction(), sameSite: 'strict', path: PATH, maxAge: days * 864e5 });
-  const { refreshToken: _, ...rest } = tokens;
-  return rest as Omit<T, 'refreshToken'>;
+/**
+ * For the website: puts the session key in the cookie and leaves it out of the answer.
+ * "Keep me signed in" keeps the cookie for JWT_REFRESH_TTL_DAYS days (renewed on every use); without it the cookie
+ * ends when the browser is closed.
+ */
+export function deliver<T extends object>(req: Request, res: Response, tokens: T): Omit<T, 'sessionId'> | Omit<T, 'refreshToken' | 'sessionId'> {
+  const { sessionId: _id, ...out } = tokens as T & { sessionId?: string };
+  if (!wantsCookie(req) || !('refreshToken' in out) || typeof out.refreshToken !== 'string') return out as Omit<T, 'sessionId'>;
+  const remember = (out as { remember?: boolean }).remember !== false;
+  const days = Number(process.env.JWT_REFRESH_TTL_DAYS ?? 90);
+  res.cookie(SESSION_COOKIE, out.refreshToken, { httpOnly: true, secure: isProduction(), sameSite: 'strict', path: PATH, ...(remember ? { maxAge: days * 864e5 } : {}) });
+  const { refreshToken: _, ...rest } = out;
+  return rest as Omit<T, 'refreshToken' | 'sessionId'>;
 }
 
 export function clearCookie(res: Response) {

@@ -44,6 +44,14 @@ export default function Thread() {
     setData((d) => (d && !d.hasNewer && !d.messages.some((x) => x.id === m.id) ? { ...d, messages: [...d.messages, m] } : d));
     if (!m.mine) { setTyping(false); api(`/conversations/${id}/read`, { method: 'POST' }).then(() => signal('unread')).catch(() => undefined); }
   });
+  // Back online or back from the background: load the messages that arrived meanwhile.
+  useRealtime('resync', () => {
+    const last = data?.messages[data.messages.length - 1];
+    if (!data || data.hasNewer) return;
+    api<any>(`/conversations/${id}/messages`, last ? { query: { after: last.createdAt } } : {})
+      .then((r) => setData((d) => (d ? { ...d, messages: [...d.messages, ...r.messages.filter((m: any) => !d.messages.some((x) => x.id === m.id))] } : d)))
+      .catch(() => undefined);
+  });
   useRealtime<any>('read', (e) => { if (e.conversationId === id) setData((d) => (d ? { ...d, otherLastReadAt: e.readAt } : d)); });
   useRealtime<any>('typing', (e) => {
     if (e.conversationId !== id) return;

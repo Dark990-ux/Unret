@@ -15,6 +15,7 @@ export default function Page() {
   const { t, intl } = useT();
   const { data, loading, reload } = useApi<{ items: any[]; unread: number }>('/notifications', { pageSize: 50 });
   useRealtime('notification', () => reload());
+  useRealtime('resync', () => reload());
   return (
     <RequireAuth>
       <Container className="max-w-3xl">

@@ -16,6 +16,7 @@ export function ConversationList({ activeId }: { activeId?: string }) {
   const [q, setQ] = useState('');
   const search = useChatSearch(q);
   useRealtime('message', () => reload());
+  useRealtime('resync', () => reload());
   if (loading) return <PageLoader />;
   if (!data?.length) return <Empty icon={<MessagesSquare className="h-8 w-8" />} title={t('No conversations yet')} text={t('Conversations with professionals and customers appear here.')} />;
   const searching = q.trim().length >= 2;

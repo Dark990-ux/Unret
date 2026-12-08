@@ -22,6 +22,7 @@ export default function Messages() {
   const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const shown = searching ? (data ?? []).filter((c) => fold(`${c.counterpart.name} ${c.request?.title ?? ''}`).includes(fold(q.trim()))) : data ?? [];
   useRealtime('message', () => reload());
+  useRealtime('resync', () => reload());
   // Fresh unread counts when coming back from a chat, and the right list after switching accounts.
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -18,6 +18,8 @@ export class LoginDto {
   @ApiProperty({ description: 'Email or phone number' }) @IsString() identifier: string;
   @ApiProperty() @IsString() password: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @Length(6, 20) mfaCode?: string;
+  /** "Keep me signed in" (default): a long session. false: ends when the browser closes, or after 12 hours. */
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() remember?: boolean;
 }
 
 export class RefreshDto {
@@ -49,6 +51,7 @@ export class PasskeyRegisterDto {
 export class PasskeyLoginDto {
   @IsString() @MaxLength(2000) ticket: string;
   @IsObject() response: Record<string, unknown>;
+  @IsOptional() @IsBoolean() remember?: boolean;
 }
 
 export class PasskeyRenameDto {

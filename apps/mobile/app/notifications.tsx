@@ -15,6 +15,7 @@ export default function Notifications() {
   const th = useTheme();
   const { data, loading, reload, refresh, refreshing } = useApi<{ items: any[]; unread: number }>('/notifications', { pageSize: 50 });
   useRealtime('notification', () => reload());
+  useRealtime('resync', () => reload());
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
       {!!data?.unread && <Button small variant="outline" title={t('Mark all as read')} onPress={async () => { await api('/notifications/read-all', { method: 'POST' }); reload(); }} />}

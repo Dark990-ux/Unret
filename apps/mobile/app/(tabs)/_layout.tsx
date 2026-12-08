@@ -37,6 +37,8 @@ export default function TabsLayout() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(loadBadges, [me?.id, mode]);
   useRealtime('notification', loadBadges, !!me);
+  // Back online or back from the background: recount what arrived meanwhile.
+  useRealtime('resync', () => { loadBadges(); loadUnread(); }, !!me);
 
   if (loading) return <Loader />;
   if (!me) return <Redirect href="/login" />;

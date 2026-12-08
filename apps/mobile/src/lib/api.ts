@@ -59,7 +59,8 @@ async function refresh(): Promise<boolean> {
   refreshing ??= (async () => {
     try {
       const res = await fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
-      if (!res.ok) { await saveSession(null); return false; }
+      // Only "signed out / expired" ends the session. A busy or broken server (429, 5xx) keeps it, to try again later.
+      if (!res.ok) { if (res.status === 401 || res.status === 403) await saveSession(null); return false; }
       await saveSession(await res.json());
       return true;
     } catch {
@@ -69,6 +70,23 @@ async function refresh(): Promise<boolean> {
     }
   })();
   return refreshing;
+}
+
+/** Seconds left on the short-lived access key (0 if none or unreadable). */
+function secondsLeft(token: string | undefined) {
+  if (!token || typeof atob !== 'function') return 0;
+  try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp - Date.now() / 1000; } catch { return 0; }
+}
+
+/**
+ * Makes sure the access key is valid for at least another minute, renewing it if not. Used when the app comes back
+ * from the background and before reconnecting the live connection, so messages keep arriving.
+ */
+export async function ensureFreshSession(): Promise<boolean> {
+  await loadSession();
+  if (!session) return false;
+  if (secondsLeft(session.accessToken) > 60) return true;
+  return refresh();
 }
 
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData; query?: Record<string, unknown> } = {}): Promise<T> {

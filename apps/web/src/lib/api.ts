@@ -66,8 +66,8 @@ async function refresh(): Promise<boolean> {
       const old = oldKey();
       const res = await fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: SESSION_HEADERS, body: JSON.stringify(old ? { refreshToken: old } : {}) });
       if (!res.ok) {
-        // The session ended (signed out, expired). A server problem keeps it, to try again later.
-        if (res.status < 500) saveSession(null);
+        // Only "signed out / expired" ends the session. A busy or broken server (429, 5xx) keeps it, to try again later.
+        if (res.status === 401 || res.status === 403) saveSession(null);
         return false;
       }
       saveSession(await res.json());
@@ -79,6 +79,22 @@ async function refresh(): Promise<boolean> {
     }
   })();
   return refreshing;
+}
+
+/** Seconds left on the short-lived access key (0 if none or unreadable). */
+function secondsLeft(token: string | null) {
+  if (!token) return 0;
+  try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp - Date.now() / 1000; } catch { return 0; }
+}
+
+/**
+ * Makes sure the access key is valid for at least another minute (renewing it with the session cookie if not).
+ * Used before reconnecting the live connection and when the tab comes back into view.
+ */
+export async function ensureFreshSession(): Promise<boolean> {
+  if (!hasSession()) return false;
+  if (secondsLeft(accessToken) > 60) return true;
+  return refresh();
 }
 
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData; query?: Record<string, unknown> } = {}): Promise<T> {

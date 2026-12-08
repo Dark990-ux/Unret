@@ -40,7 +40,8 @@ export class AuthController {
     try {
       return deliver(req, res, await this.auth.refresh(key));
     } catch (e) {
-      clearCookie(res);
+      // Only an ended session removes the cookie; a server problem keeps it, to try again.
+      if (e instanceof UnauthorizedException) clearCookie(res);
       throw e;
     }
   }
@@ -180,7 +181,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('passkeys/login')
   async passkeyLogin(@Body() dto: PasskeyLoginDto, @ClientIp() ip: string, @Headers('user-agent') ua: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return deliver(req, res, await this.auth.loginWithPasskey(dto.ticket, dto.response, ip, ua));
+    return deliver(req, res, await this.auth.loginWithPasskey(dto.ticket, dto.response, ip, ua, dto.remember ?? true));
   }
 
   /** "Forgot password?": emails a one-time link (same answer whether or not the email has an account). */

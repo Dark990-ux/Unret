@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { JwtService } from '@nestjs/jwt';
+import { createHash } from 'crypto';
+import { SESSION_COOKIE } from '../modules/auth/session-cookie';
 
 const tokens = new JwtService({});
 
@@ -22,6 +24,19 @@ export class UserThrottlerGuard extends ThrottlerGuard {
         // Not a valid token: counted by IP address like any visitor.
       }
     }
+    // Renewing a session: counted per session, so phones sharing a mobile network's address are not limited together.
+    if (String(req.originalUrl ?? req.url ?? '').includes('/auth/refresh')) {
+      const key = (typeof req.body?.refreshToken === 'string' && req.body.refreshToken) || sessionCookie(req.headers?.cookie);
+      if (key) return `r:${createHash('sha256').update(key).digest('hex').slice(0, 32)}`;
+    }
     return req.ip;
   }
+}
+
+function sessionCookie(header: string | undefined): string | undefined {
+  for (const part of (header ?? '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === SESSION_COOKIE) return decodeURIComponent(part.slice(i + 1).trim()) || undefined;
+  }
+  return undefined;
 }

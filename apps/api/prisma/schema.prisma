@@ -298,6 +298,11 @@ model RefreshToken {
   revokedAt DateTime?
   /// Set when the key was replaced by a newer one (on refresh), not when it was signed out or revoked.
   rotatedAt DateTime?
+  /// The key that replaced this one: if the answer with it never reached the device (app closed, signal lost),
+  /// the device can still use this one once, as long as the replacement was never used.
+  replacedById String?
+  /// "Keep me signed in": a long session renewed on every use. Off: ends when the browser closes, or after 12 hours.
+  remember  Boolean   @default(true)
   userAgent String?
   createdAt DateTime  @default(now())
 

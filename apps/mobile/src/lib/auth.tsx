@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useT } from './i18n';
 import { api, loadSession, logout as apiLogout, onSessionChange, saveSession } from './api';
-import { isConnectionError, onRetry } from './connection';
+import { isConnectionError, onRetry, setConnection } from './connection';
 import { secureStorage } from './storage';
 import { registerForPush, unregisterPush } from './push';
 
@@ -13,7 +13,7 @@ export interface Me {
 type Mode = 'customer' | 'professional';
 interface AuthCtx {
   me: Me | null; loading: boolean; reload: () => Promise<void>;
-  login: (id: string, pw: string, mfa?: string) => Promise<{ mfaRequired?: boolean }>;
+  login: (id: string, pw: string, mfa?: string, remember?: boolean) => Promise<{ mfaRequired?: boolean }>;
   register: (body: Record<string, unknown>) => Promise<void>;
   logout: () => Promise<void>;
   mode: Mode; setMode: (m: Mode) => void;
@@ -61,6 +61,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       // No connection: stay signed in and wait (screens show the offline screen) instead of going to sign-in.
       if (isConnectionError(e)) { waitingRef.current = true; return; }
+      // A server problem is not a reason to sign out: if the session is still there, wait and try again.
+      const status = (e as { status?: number }).status ?? 0;
+      if ((await loadSession()) && (status >= 500 || status === 429)) { setConnection('unreachable'); waitingRef.current = true; return; }
       setMe(null);
     }
     waitingRef.current = false;
@@ -78,8 +81,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Register this device for push notifications once signed in.
   useEffect(() => { if (me) registerForPush().catch(() => undefined); }, [me?.id]);
 
-  const login = async (identifier: string, password: string, mfaCode?: string) => {
-    const r = await api('/auth/login', { body: { identifier, password, mfaCode } });
+  const login = async (identifier: string, password: string, mfaCode?: string, remember = true) => {
+    const r = await api('/auth/login', { body: { identifier, password, mfaCode, remember } });
     if (r.mfaRequired) return { mfaRequired: true };
     setModeState(null); await secureStorage.set('unret.mode', null);
     await saveSession(r);

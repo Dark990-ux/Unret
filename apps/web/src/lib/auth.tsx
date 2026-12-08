@@ -1,6 +1,6 @@
 'use client';
 
-import { isConnectionError } from './connection';
+import { isConnectionError, setConnection } from './connection';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useT } from './i18n';
 import { api, hasSavedSession, logout as apiLogout, saveSession } from './api';
@@ -33,9 +33,9 @@ interface AuthCtx {
   me: Me | null;
   loading: boolean;
   reload: () => Promise<void>;
-  login: (identifier: string, password: string, mfaCode?: string) => Promise<{ mfaRequired?: boolean; professional?: boolean }>;
+  login: (identifier: string, password: string, mfaCode?: string, remember?: boolean) => Promise<{ mfaRequired?: boolean; professional?: boolean }>;
   /** Sign in with a passkey. `autofill`: offered in the email field's suggestions instead of a pop-up. */
-  loginWithPasskey: (opts?: { autofill?: boolean }) => Promise<{ professional?: boolean }>;
+  loginWithPasskey: (opts?: { autofill?: boolean; remember?: boolean }) => Promise<{ professional?: boolean }>;
   logout: () => Promise<void>;
   mode: 'customer' | 'professional';
   setMode: (m: 'customer' | 'professional') => void;
@@ -88,6 +88,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // No connection: stay signed in and keep waiting (pages show the offline screen), instead of sending the
       // person to the login page. It loads again when the connection is back.
       if (isConnectionError(e)) { waitingRef.current = true; return; }
+      // A server problem is not a reason to sign out: if the session is still there, wait and try again.
+      const status = (e as { status?: number }).status ?? 0;
+      if (hasSavedSession() && (status >= 500 || status === 429)) { setConnection('unreachable'); waitingRef.current = true; return; }
       setMe(null);
     }
     waitingRef.current = false;
@@ -112,8 +115,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('unret:session', onSession);
   }, [reload]);
 
-  const login = async (identifier: string, password: string, mfaCode?: string) => {
-    const res = await api<{ accessToken?: string; mfaRequired?: boolean }>('/auth/login', { body: { identifier, password, mfaCode } });
+  const login = async (identifier: string, password: string, mfaCode?: string, remember = true) => {
+    const res = await api<{ accessToken?: string; mfaRequired?: boolean }>('/auth/login', { body: { identifier, password, mfaCode, remember } });
     if (res.mfaRequired) return { mfaRequired: true };
     return signedIn(res.accessToken!);
   };
@@ -126,11 +129,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { professional: !!u.professional };
   };
 
-  const loginWithPasskey = async (opts: { autofill?: boolean } = {}) => {
+  const loginWithPasskey = async (opts: { autofill?: boolean; remember?: boolean } = {}) => {
     const { startAuthentication } = await import('@simplewebauthn/browser');
     const { ticket, options } = await api<{ ticket: string; options: any }>('/auth/passkeys/login/options', { body: {} });
     const response = await startAuthentication({ optionsJSON: options, useBrowserAutofill: !!opts.autofill });
-    const res = await api<{ accessToken: string }>('/auth/passkeys/login', { body: { ticket, response } });
+    const res = await api<{ accessToken: string }>('/auth/passkeys/login', { body: { ticket, response, remember: opts.remember ?? true } });
     return signedIn(res.accessToken);
   };
 

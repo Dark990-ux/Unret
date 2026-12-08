@@ -2212,4 +2212,8 @@ export const ro: Record<string, string> = {
   "Invalid verification code": "Cod de verificare greșit",
   "Invalid credentials": "Email, telefon sau parolă greșite",
   "Rename {name}": "Redenumește {name}",
+  "Keep me signed in": "Ține-mă conectat",
+  "On a shared computer: you are signed out when you close the browser.": "Pe un calculator folosit și de alții: ești deconectat când închizi browserul.",
+  "You stay signed in on this phone and keep getting notifications.": "Rămâi conectat pe acest telefon și primești notificările în continuare.",
+  "You are signed out after 12 hours.": "Ești deconectat după 12 ore.",
 };

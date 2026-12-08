@@ -23,6 +23,7 @@ function Login() {
   const [mfaCode, setMfaCode] = useState('');
   const [mfa, setMfa] = useState(false);
   const [backup, setBackup] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [passkeys, setPasskeys] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<'password' | 'passkey' | null>(null);
@@ -49,7 +50,7 @@ function Login() {
     setBusy('password');
     setErr(null);
     try {
-      const r = await login(identifier, password, mfa ? mfaCode : undefined);
+      const r = await login(identifier, password, mfa ? mfaCode : undefined, remember);
       if (r.mfaRequired) setMfa(true);
       else go(r);
     } catch (x) {
@@ -62,7 +63,7 @@ function Login() {
   const withPasskey = async () => {
     setBusy('passkey');
     setErr(null);
-    try { go(await loginWithPasskey()); }
+    try { go(await loginWithPasskey({ remember })); }
     catch (x) { if (!cancelled(x)) setErr(t((x as Error).message)); }
     finally { setBusy(null); }
   };
@@ -77,7 +78,14 @@ function Login() {
             <>
               <Field label={t('Email or phone')}><Input autoComplete="username webauthn" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required /></Field>
               <Field label={t('Password')}><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
-              <div className="-mt-2 text-right text-sm"><Link href="/forgot-password" className="text-brand-700 hover:underline">{t('Forgot password?')}</Link></div>
+              <div className="-mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <label className="flex cursor-pointer items-center gap-2 text-ink-soft dark:text-white/80">
+                  <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  {t('Keep me signed in')}
+                </label>
+                <Link href="/forgot-password" className="text-brand-700 hover:underline">{t('Forgot password?')}</Link>
+              </div>
+              {!remember && <p className="-mt-2 text-xs text-ink-muted">{t('On a shared computer: you are signed out when you close the browser.')}</p>}
             </>
           ) : backup ? (
             <Field label={t('Backup code')} hint={t('One of the 10 codes you saved when you turned on two-step sign-in. Each code works once.')}>

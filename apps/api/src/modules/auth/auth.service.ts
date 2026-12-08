@@ -14,6 +14,9 @@ import { phoneMissing } from '../phone/phone-rules';
 import { emailCheckOn, emailMissing } from './email-rules';
 import { LoginDto, RegisterDto } from './auth.dto';
 
+/** `sessionId` stays on the server (removed before answering). */
+export interface SessionTokens { accessToken: string; refreshToken: string; remember: boolean; sessionId: string }
+
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 // Pre-computed hash used to equalize timing when the user does not exist.
 const DUMMY_HASH = bcrypt.hashSync('unret-timing-equalizer', 12);
@@ -96,40 +99,65 @@ export class AuthService {
     }
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ actorId: user.id, action: 'auth.login', entityType: 'User', entityId: user.id, ip, metadata: { mfa } });
-    return this.issueTokens(user.id, mfa, userAgent);
+    return this.issueTokens(user.id, mfa, userAgent, dto.remember ?? true);
   }
 
   /** Signing in with a passkey counts as two-step sign-in (the device and its fingerprint, face or screen lock). */
-  async loginWithPasskey(ticket: string, response: any, ip?: string, userAgent?: string) {
+  async loginWithPasskey(ticket: string, response: any, ip?: string, userAgent?: string, remember = true) {
     const userId = await this.passkeys.verifyLogin(ticket, response);
     await this.prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ actorId: userId, action: 'auth.login', entityType: 'User', entityId: userId, ip, metadata: { mfa: true, passkey: true } });
-    return this.issueTokens(userId, true, userAgent);
+    return this.issueTokens(userId, true, userAgent, remember);
   }
 
-  /** Refresh-token rotation: each refresh token is single-use; reuse revokes the whole family. */
-  async refresh(refreshToken: string) {
+  /**
+   * Renewing the session. Each key works once and is replaced by a new one (with a new expiry date, so a session
+   * used at least every JWT_REFRESH_TTL_DAYS days never ends). A key used again means it may have been copied:
+   * every session of the account is then ended, except in two harmless cases:
+   * - two tabs (or a tab and a reload) sending the same key moments apart;
+   * - the answer with the new key never reached the device (app closed, signal lost), and the new key was never used.
+   */
+  async refresh(refreshToken: string, retried = false): Promise<SessionTokens> {
     const stored = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(refreshToken) } });
     if (!stored) throw new UnauthorizedException('Invalid refresh token');
+    const now = new Date();
+    const mfa = stored.userAgent?.startsWith('mfa:') ?? false;
+    const active = async () => (await this.prisma.user.findUnique({ where: { id: stored.userId }, select: { status: true } }))?.status === 'ACTIVE';
+
     if (stored.revokedAt) {
-      // Two tabs (or a tab and a quick reload) can send the same key moments apart. A key replaced in the last
-      // few seconds still works, as long as the key that replaced it is still valid (not signed out or revoked).
-      if (stored.rotatedAt && Date.now() - stored.rotatedAt.getTime() < ROTATION_GRACE_MS && stored.expiresAt > new Date()) {
-        const successor = await this.prisma.refreshToken.findFirst({ where: { userId: stored.userId, userAgent: stored.userAgent, revokedAt: null, createdAt: { gte: stored.rotatedAt }, expiresAt: { gt: new Date() } } });
-        const user = successor && (await this.prisma.user.findUnique({ where: { id: stored.userId } }));
-        if (user && user.status === 'ACTIVE') return this.issueTokens(user.id, stored.userAgent?.startsWith('mfa:') ?? false, stored.userAgent ?? undefined);
+      if (stored.rotatedAt && stored.expiresAt > now) {
+        const successor = stored.replacedById
+          ? await this.prisma.refreshToken.findUnique({ where: { id: stored.replacedById } })
+          : await this.prisma.refreshToken.findFirst({ where: { userId: stored.userId, userAgent: stored.userAgent, createdAt: { gte: stored.rotatedAt } }, orderBy: { createdAt: 'asc' } });
+        const unused = successor && !successor.revokedAt && successor.expiresAt > now;
+        if (unused && Date.now() - stored.rotatedAt.getTime() < ROTATION_GRACE_MS && (await active())) {
+          return this.issueTokens(stored.userId, mfa, stored.userAgent ?? undefined, stored.remember);
+        }
+        if (unused && (await active())) {
+          // The device never received the new key: it replaces that (unused) key.
+          const claimed = await this.prisma.refreshToken.updateMany({ where: { id: successor.id, revokedAt: null }, data: { revokedAt: now } });
+          if (claimed.count) {
+            const next = await this.issueTokens(stored.userId, mfa, stored.userAgent ?? undefined, stored.remember);
+            await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { replacedById: next.sessionId } });
+            return next;
+          }
+        }
       }
-      await this.prisma.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await this.prisma.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: now } });
+      await this.audit.log({ actorId: stored.userId, action: 'auth.session.reuse', entityType: 'User', entityId: stored.userId });
       throw new UnauthorizedException('Refresh token reuse detected; please sign in again');
     }
-    if (stored.expiresAt < new Date()) throw new UnauthorizedException('Session expired');
-    const user = await this.prisma.user.findUnique({ where: { id: stored.userId } });
-    if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException();
-    const now = new Date();
-    await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: now, rotatedAt: now } });
-    // MFA status is not carried across refresh for admins: they must re-verify after access token expiry window
-    // only if MFA is enabled AND the previous session was verified (encoded in userAgent marker).
-    return this.issueTokens(user.id, stored.userAgent?.startsWith('mfa:') ?? false, stored.userAgent ?? undefined);
+    if (stored.expiresAt < now) throw new UnauthorizedException('Session expired');
+    if (!(await active())) throw new UnauthorizedException();
+    // Two requests with the same key at once: only one replaces it, the other takes the "two tabs" path above.
+    const claimed = await this.prisma.refreshToken.updateMany({ where: { id: stored.id, revokedAt: null }, data: { revokedAt: now, rotatedAt: now } });
+    if (!claimed.count) {
+      if (retried) throw new UnauthorizedException('Invalid refresh token');
+      return this.refresh(refreshToken, true);
+    }
+    const next = await this.issueTokens(stored.userId, mfa, stored.userAgent ?? undefined, stored.remember);
+    await this.prisma.refreshToken.update({ where: { id: stored.id }, data: { replacedById: next.sessionId } });
+    return next;
   }
 
   async logout(refreshToken: string) {
@@ -349,17 +377,19 @@ export class AuthService {
     return { ok: true };
   }
 
-  private async issueTokens(userId: string, mfa: boolean, userAgent?: string) {
+  /** "Keep me signed in": JWT_REFRESH_TTL_DAYS (90) days from the last use. Otherwise SHORT_SESSION_HOURS (12) hours. */
+  private async issueTokens(userId: string, mfa: boolean, userAgent?: string, remember = true): Promise<SessionTokens> {
     const accessToken = await this.jwt.signAsync(
       { sub: userId, mfa },
       { secret: this.config.getOrThrow('JWT_ACCESS_SECRET'), expiresIn: this.config.get('JWT_ACCESS_TTL') ?? '15m' },
     );
     const refreshToken = randomBytes(48).toString('base64url');
-    const days = Number(this.config.get('JWT_REFRESH_TTL_DAYS') ?? 30);
+    const ms = remember ? Number(this.config.get('JWT_REFRESH_TTL_DAYS') ?? 90) * 864e5 : Number(this.config.get('SHORT_SESSION_HOURS') ?? 12) * 3600e3;
     const ua = (mfa ? 'mfa:' : '') + (userAgent?.replace(/^mfa:/, '') ?? '').slice(0, 200);
-    await this.prisma.refreshToken.create({
-      data: { userId, tokenHash: sha256(refreshToken), expiresAt: new Date(Date.now() + days * 864e5), userAgent: ua },
+    const row = await this.prisma.refreshToken.create({
+      data: { userId, tokenHash: sha256(refreshToken), expiresAt: new Date(Date.now() + ms), userAgent: ua, remember },
+      select: { id: true },
     });
-    return { accessToken, refreshToken };
+    return { accessToken, refreshToken, remember, sessionId: row.id };
   }
 }

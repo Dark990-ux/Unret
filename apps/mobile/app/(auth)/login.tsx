@@ -1,6 +1,6 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { hero, useTheme } from '@/components/theme';
 import { Alert, Button, Field, Input, Row, Screen, Text } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -15,11 +15,12 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [mfa, setMfa] = useState(false);
   const [backup, setBackup] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     setBusy(true); setErr(null);
-    try { const r = await login(id.trim(), pw, mfa ? code : undefined); if (r.mfaRequired) setMfa(true); }
+    try { const r = await login(id.trim(), pw, mfa ? code : undefined, remember); if (r.mfaRequired) setMfa(true); }
     catch (e) { setErr(t((e as Error).message)); } finally { setBusy(false); }
   };
   return (
@@ -33,6 +34,13 @@ export default function Login() {
         <>
           <Field label={t('Email or phone')}><Input value={id} onChangeText={setId} autoCapitalize="none" autoComplete="username" keyboardType="email-address" accessibilityLabel={t('Email or phone')} /></Field>
           <Field label={t('Password')}><Input value={pw} onChangeText={setPw} secureTextEntry autoComplete="current-password" accessibilityLabel={t('Password')} onSubmitEditing={submit} /></Field>
+          <Row style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+            <View style={{ flex: 1 }}>
+              <Text>{t('Keep me signed in')}</Text>
+              <Text variant="small">{remember ? t('You stay signed in on this phone and keep getting notifications.') : t('You are signed out after 12 hours.')}</Text>
+            </View>
+            <Switch value={remember} onValueChange={setRemember} trackColor={{ true: th.brand }} accessibilityLabel={t('Keep me signed in')} />
+          </Row>
         </>
       ) : (
         <>

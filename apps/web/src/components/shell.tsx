@@ -41,6 +41,8 @@ function useUnread() {
   useEffect(load, [me?.id]);
   useRealtime('notification', () => setN((x) => x + 1), !!me);
   useRealtime<{ mine: boolean }>('message', (p) => !p.mine && setM((x) => x + 1), !!me);
+  // Back online after a break: recount what arrived meanwhile.
+  useRealtime('resync', load, !!me);
   return { notifications: n, messages: m, reload: load };
 }
 
