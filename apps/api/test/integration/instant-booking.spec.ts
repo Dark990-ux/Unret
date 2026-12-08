@@ -42,12 +42,15 @@ it('the professional switches on "Book now"; free slots appear on the profile', 
   expect(new Date(slots[0].endsAt).getTime() - new Date(slots[0].startsAt).getTime()).toBe(90 * 60e3);
 });
 
+// A slot whose neighbour starts 30 minutes later (so an overlapping slot exists), whatever the time of day.
+const pick = () => slots.findIndex((x, i) => i >= 5 && slots[i + 1] && new Date(slots[i + 1].startsAt).getTime() - new Date(x.startsAt).getTime() === 30 * 60e3);
+
 let jobId: string;
 it('the customer books a slot: the job is scheduled right away at the listed price', async () => {
-  const job = await api.ok('/bookings', { token: customer.token, body: { professionalId: pro.professionalId, categoryId: pro.categoryId, startsAt: slots[5].startsAt, ...where, note: 'TV 55 inch, concrete wall', paymentMethod: 'CASH' } });
+  const job = await api.ok('/bookings', { token: customer.token, body: { professionalId: pro.professionalId, categoryId: pro.categoryId, startsAt: slots[pick()].startsAt, ...where, note: 'TV 55 inch, concrete wall', paymentMethod: 'CASH' } });
   jobId = job.id;
   expect(job).toMatchObject({ status: 'SCHEDULED', agreedPriceMinor: 15000, priceType: 'FIXED', paymentMethod: 'CASH' });
-  expect(new Date(job.scheduledStartAt).toISOString()).toBe(slots[5].startsAt);
+  expect(new Date(job.scheduledStartAt).toISOString()).toBe(slots[pick()].startsAt);
   const detail = await api.ok(`/jobs/${jobId}`, { token: pro.token });
   expect(detail.status).toBe('SCHEDULED');
   const req = await api.prisma.serviceRequest.findUniqueOrThrow({ where: { id: job.requestId } });
@@ -57,13 +60,14 @@ it('the customer books a slot: the job is scheduled right away at the listed pri
 });
 
 it('the same slot cannot be booked twice, and it disappears from the free slots', async () => {
-  const r = await api.call('/bookings', { token: other.token, body: { professionalId: pro.professionalId, categoryId: pro.categoryId, startsAt: slots[5].startsAt, ...where, paymentMethod: 'CASH' } });
+  const r = await api.call('/bookings', { token: other.token, body: { professionalId: pro.professionalId, categoryId: pro.categoryId, startsAt: slots[pick()].startsAt, ...where, paymentMethod: 'CASH' } });
   expect(r.status).toBe(400);
   // An overlapping slot (30 minutes later) is also gone.
   const s = await api.ok(`/bookings/slots?professionalId=${pro.professionalId}&categoryId=${pro.categoryId}`);
   const starts = s.days.flatMap((d: any) => d.slots.map((x: any) => x.startsAt));
-  expect(starts).not.toContain(slots[5].startsAt);
-  expect(starts).not.toContain(slots[6].startsAt);
+  expect(starts).not.toContain(slots[pick()].startsAt);
+  const overlapping = new Date(new Date(slots[pick()].startsAt).getTime() + 30 * 60e3).toISOString();
+  expect(starts).not.toContain(overlapping);
 });
 
 it('refuses times that are not free slots, too soon, or too far away', async () => {
@@ -85,7 +89,7 @@ it('a professional cannot book themselves', async () => {
 it('cancelling frees the slot again', async () => {
   await api.ok(`/jobs/${jobId}/cancel`, { token: customer.token, body: { reason: 'Plans changed' } });
   const s = await api.ok(`/bookings/slots?professionalId=${pro.professionalId}&categoryId=${pro.categoryId}`);
-  expect(s.days.flatMap((d: any) => d.slots.map((x: any) => x.startsAt))).toContain(slots[5].startsAt);
+  expect(s.days.flatMap((d: any) => d.slots.map((x: any) => x.startsAt))).toContain(slots[pick()].startsAt);
 });
 
 it('the professional can decline a new booking for free within 2 hours', async () => {
