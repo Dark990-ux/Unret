@@ -108,15 +108,18 @@ export function SiteHeader() {
                 onKeyDown={(e) => { if (e.key === 'Escape' && menu) { setMenu(false); menuButton.current?.focus(); } }}
                 onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null) && e.relatedTarget) setMenu(false); }}>
                 <button ref={menuButton} onClick={() => setMenu((x) => !x)} className="ml-1 flex items-center gap-1.5 rounded-full p-0.5 pr-2 hover:bg-surface-sunk dark:hover:bg-white/5" aria-expanded={menu} aria-controls="account-menu" aria-label={t('Account menu')}>
-                  <Avatar name={me.name} size={32} />
+                  <Avatar name={me.name} url={me.avatarUrl} size={32} />
                   <ChevronDown className="hidden h-4 w-4 text-ink-muted sm:block" />
                 </button>
                 {menu && (
                   <div id="account-menu" className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-surface-line bg-white py-1.5 shadow-lg dark:border-white/10 dark:bg-[#14152b]">
-                    <div className="border-b border-surface-line px-4 py-2.5 dark:border-white/10">
-                      <div className="truncate text-sm font-medium text-ink dark:text-white">{me.name}</div>
-                      <div className="truncate text-xs text-ink-muted">{me.email ?? me.phone}</div>
-                    </div>
+                    <Link href="/account" className="flex items-center gap-3 border-b border-surface-line px-4 py-3 hover:bg-surface-sunk dark:border-white/10 dark:hover:bg-white/5">
+                      <Avatar name={me.name} url={me.avatarUrl} size={40} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-ink dark:text-white">{me.name}</span>
+                        <span className="block truncate text-xs font-medium text-brand-700 dark:text-brand-300">{t('View my account')}</span>
+                      </span>
+                    </Link>
                     <MenuItem onClick={switchMode} icon={<Briefcase className="h-4 w-4" />}>
                       {proMode ? t('Switch to customer mode') : isPro ? t('Switch to professional mode') : t('Offer your services')}
                     </MenuItem>
@@ -157,6 +160,7 @@ export function SiteHeader() {
       {open && (
         <nav className="border-t border-surface-line px-4 py-3 md:hidden dark:border-white/10" aria-label={t('Main')}>
           {links.map((l) => <Link key={l.href} href={l.href} className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink dark:text-white">{l.label}</Link>)}
+          {me && <Link href="/account" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink dark:text-white">{t('My account')}</Link>}
           {me && !proMode && <Link href="/requests/new" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-brand-700">{t('Post a request')}</Link>}
           {!me && <Link href="/register" className="block rounded-lg px-3 py-2.5 text-sm font-medium text-brand-700">{t('Create account')}</Link>}
         </nav>

@@ -14,6 +14,8 @@ export interface Me {
   countryCode: string;
   preferredLanguage: string;
   avatarKey: string | null;
+  avatarUrl?: string | null;
+  createdAt?: string;
   city: string | null;
   addressText: string | null;
   mfaEnabled: boolean;

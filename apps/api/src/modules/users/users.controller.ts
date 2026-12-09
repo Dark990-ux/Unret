@@ -28,6 +28,12 @@ export class UsersController {
     return this.users.update(user.id, dto);
   }
 
+  /** Numbers and checklist for the "My account" page. */
+  @Get('me/summary')
+  summary(@CurrentUser() user: AuthUser) {
+    return this.users.summary(user.id);
+  }
+
   /** GDPR Art. 15/20 — machine-readable export of the user's personal data. */
   @Get('me/export')
   export(@CurrentUser() user: AuthUser) {

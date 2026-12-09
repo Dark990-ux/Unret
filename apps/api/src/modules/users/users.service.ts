@@ -20,6 +20,41 @@ export class UsersService {
   }
 
   /**
+   * The numbers on the "My account" page: requests, jobs, professionals, money paid through UNRET and how
+   * complete and protected the account is. Counts only, nothing that is not already visible to the person.
+   */
+  async summary(userId: string) {
+    const paidStatuses = ['SUCCEEDED', 'CONFIRMED', 'RECORDED', 'PARTIALLY_REFUNDED'] as const;
+    const [u, open, drafts, active, completed, hired, saved, written, toReview, paid, addresses, alerts, passkeys] = await Promise.all([
+      this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { createdAt: true, mfaEnabled: true, phoneVerifiedAt: true, emailVerifiedAt: true, email: true, avatarKey: true, city: true, country: { select: { currency: true } } } }),
+      this.prisma.serviceRequest.count({ where: { customerId: userId, status: { in: ['PUBLISHED', 'OFFERS_RECEIVED'] } } }),
+      this.prisma.serviceRequest.count({ where: { customerId: userId, status: 'DRAFT' } }),
+      this.prisma.job.count({ where: { customerId: userId, status: { in: ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'DISPUTED'] } } }),
+      this.prisma.job.count({ where: { customerId: userId, status: 'COMPLETED' } }),
+      this.prisma.job.groupBy({ by: ['professionalId'], where: { customerId: userId, status: 'COMPLETED' } }),
+      this.prisma.savedProfessional.count({ where: { userId } }),
+      this.prisma.review.count({ where: { customerId: userId } }),
+      this.prisma.job.count({ where: { customerId: userId, status: 'COMPLETED', review: null } }),
+      this.prisma.payment.aggregate({ where: { job: { customerId: userId }, status: { in: [...paidStatuses] } }, _sum: { grossMinor: true, refundedMinor: true } }),
+      this.prisma.savedAddress.count({ where: { userId } }),
+      this.prisma.availabilityAlert.count({ where: { userId } }),
+      this.prisma.passkey.count({ where: { userId } }),
+    ]);
+    return {
+      memberSince: u.createdAt,
+      requests: { open, drafts },
+      jobs: { active, completed },
+      professionals: { hired: hired.length, saved },
+      reviews: { written, toWrite: toReview },
+      paid: { amountMinor: (paid._sum.grossMinor ?? 0) - (paid._sum.refundedMinor ?? 0), currency: u.country?.currency ?? 'RON' },
+      addresses,
+      alerts,
+      security: { twoFactor: u.mfaEnabled, passkeys, phoneVerified: !!u.phoneVerifiedAt, emailVerified: !u.email || !!u.emailVerifiedAt },
+      profile: { photo: !!u.avatarKey, city: !!u.city },
+    };
+  }
+
+  /**
    * GDPR right of access (Art. 15) and portability (Art. 20): everything UNRET keeps about the person,
    * in one JSON file. Secrets (password, two-factor key, full IBAN) and staff-only notes are left out.
    */

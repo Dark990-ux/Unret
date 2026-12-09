@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Switch, View } from 'react-native';
-import { CitySelect } from '@/components/domain';
+import { CitySelect, useUploader } from '@/components/domain';
 import { useTheme } from '@/components/theme';
-import { Alert, Button, Card, Field, Input, Loader, Row, Screen, Section, Text } from '@/components/ui';
+import { Alert, Avatar, Button, Card, Field, Input, Loader, Row, Screen, Section, Text } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
@@ -12,14 +12,22 @@ import { PhoneGate } from '@/components/phone-verify';
 import { EmailAddressSection } from '@/components/email-change';
 import { SecuritySection } from '@/components/security';
 import { useT } from '@/lib/i18n';
+import type { SettingsSection } from '@/lib/account';
 
 const LABELS: Record<string, string> = {
   NEW_MATCHING_REQUEST: 'New matching request', NEW_OFFER: 'New offer', NEW_MESSAGE: 'New message', APPOINTMENT_APPROACHING: 'Appointment reminder',
   JOB_STATUS_CHANGED: 'Job updates', PRO_ON_THE_WAY: 'Professional on the way', REBOOK_REMINDER: 'Book again reminders', OFFERS_WAITING: 'Offers waiting for you', REVIEW_REMINDER: 'Review reminders', DRAFT_REMINDER: 'Unfinished requests', REQUESTS_DIGEST: 'Morning summary of new requests', PROFILE_REMINDER: 'Profile tips', REVIEW_RECEIVED: 'Review received', PAYMENT_TO_CONFIRM: 'Payment to confirm', PAYMENT_REMINDER: 'Payment reminders after a job', SUPPORT_UPDATED: 'Replies from UNRET support', OFFER_REVISED: 'Offer revised', OFFER_REJECTED: 'Offer declined', AVAILABILITY_OPENED: 'A professional you follow is free', REFERRAL_UPDATED: 'Colleagues you invited',
 };
 
+const TITLES: Record<SettingsSection, string> = { profile: 'Personal details', addresses: 'Addresses', notifications: 'Notification settings', security: 'Security & sign-in', privacy: 'Privacy & data' };
+
 export default function Settings() {
   const { t } = useT();
+  // Opened from a row on the Account tab: only that part. Without a section: everything, as before.
+  const { section } = useLocalSearchParams<{ section?: SettingsSection }>();
+  const only = section && section in TITLES ? section : null;
+  const show = (x: SettingsSection) => !only || only === x;
+  const photo = useUploader('avatar');
   const th = useTheme();
   const { me, reload, logout } = useAuth();
   const prefs = useApi<any[]>('/notifications/preferences');
@@ -43,15 +51,27 @@ export default function Settings() {
   };
   return (
     <Screen>
+      {only && <Stack.Screen options={{ title: t(TITLES[only]) }} />}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      <Section title={t('Profile')}>
+      {show('profile') && (
+      <Section title={t('Personal details')}>
         <Card style={{ gap: 12 }}>
+          <Row gap={12}>
+            <Avatar name={p.name || me?.name || ''} url={me?.avatarUrl} size={64} />
+            <Button small variant="outline" loading={photo.busy} title={`📷 ${t('Change photo')}`} onPress={async () => {
+              const f = await photo.pickImage();
+              if (f) await wrap(async () => { await api('/users/me', { method: 'PATCH', body: { avatarKey: f.key } }); await reload(); }, t('Profile saved.'));
+            }} />
+          </Row>
+          {photo.error && <Text variant="small" color={th.danger}>{t(photo.error)}</Text>}
           <Field label={t('Full name')}><Input value={p.name} onChangeText={(name) => setP({ ...p, name })} /></Field>
           <Field label={t('City')}><CitySelect value={p.city} onChange={(city) => setP({ ...p, city })} allowEmpty /></Field>
           <Field label={t('Address')} hint={t('Pre-filled when you post requests. Never shown publicly.')}><Input value={p.addressText} onChangeText={(addressText) => setP({ ...p, addressText })} /></Field>
           <Button title={t('Save profile')} onPress={() => wrap(async () => { await api('/users/me', { method: 'PATCH', body: { ...p, city: p.city || undefined } }); await reload(); }, t('Profile saved.'))} />
         </Card>
       </Section>
+      )}
+      {show('notifications') && (<>
       <Section title={`✉️ ${t('Email notifications')}`}>
         <Card>
           {!emailQ.data ? <Loader /> : (
@@ -77,12 +97,6 @@ export default function Settings() {
           ))}
         </Card>
       </Section>
-      <PhoneGate />
-      <EmailAddressSection />
-      <SecuritySection />
-      <Section title={`📍 ${t('My addresses')}`}>
-        <AddressBook />
-      </Section>
       <Section title={`🔔 ${t('Notify me when free')}`}>
         <Card>
           <Text variant="small">{t('Busy professionals you follow. We notify you once as soon as they have free days, then the alert switches off.')}</Text>
@@ -94,6 +108,18 @@ export default function Settings() {
           ))}
         </Card>
       </Section>
+      </>)}
+      {show('security') && (<>
+      <PhoneGate />
+      <EmailAddressSection />
+      <SecuritySection />
+      </>)}
+      {show('addresses') && (
+      <Section title={`📍 ${t('My addresses')}`}>
+        <AddressBook />
+      </Section>
+      )}
+      {show('privacy') && (
       <Section title={t('Your data')}>
         <Card>
           <Text variant="small">{t('Download a copy of your personal data, or delete your account. Records needed by the other party or required by law (completed jobs, payments) are kept in anonymised form.')}</Text>
@@ -130,6 +156,7 @@ export default function Settings() {
           )}
         </Card>
       </Section>
+      )}
       <View style={{ height: 20 }} />
     </Screen>
   );

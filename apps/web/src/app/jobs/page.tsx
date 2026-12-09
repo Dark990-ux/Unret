@@ -18,7 +18,7 @@ function JobsList() {
   const { t, intl } = useT();
   const sp = useSearchParams();
   const as = (sp.get('as') as 'customer' | 'professional' | 'company') ?? 'customer';
-  const [filter, setFilter] = useState<Filter>('active');
+  const [filter, setFilter] = useState<Filter>(() => (['active', 'upcoming', 'completed', 'cancelled', 'disputed', 'all'].includes(sp.get('filter') ?? '') ? sp.get('filter') as Filter : 'active'));
   const { data, loading } = useApi<{ items: any[] }>('/jobs', { as, filter, pageSize: 50 });
   return (
     <>

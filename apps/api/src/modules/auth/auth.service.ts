@@ -7,6 +7,7 @@ import { EmailChannel } from '../notifications/channels';
 import { createHash, randomBytes } from 'crypto';
 import { MfaService } from './mfa.service';
 import { PasskeysService } from './passkeys.service';
+import { StorageService } from '../files/storage.service';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../../common/prisma.service';
 import { ReferralsService } from '../referrals/referrals.module';
@@ -43,6 +44,7 @@ export class AuthService {
     private referrals: ReferralsService,
     private mfa: MfaService,
     private passkeys: PasskeysService,
+    private storage: StorageService,
   ) {}
 
   async register(dto: RegisterDto, ip?: string) {
@@ -230,7 +232,7 @@ export class AuthService {
     // needsPhone: the apps ask to confirm a phone number before posting requests or offering services.
     // pendingEmail: a new address waiting for its link to be opened.
     const pending = await this.prisma.emailVerification.findFirst({ where: { userId, change: true, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' }, select: { email: true } });
-    return { ...u, adminRole, adminPermissions: adminRole ? ADMIN_ROLE_PERMISSIONS[adminRole] : [], needsPhone: phoneMissing(u), emailVerified: !!u.emailVerifiedAt, needsEmail: emailMissing(u), pendingEmail: pending?.email ?? null };
+    return { ...u, avatarUrl: this.storage.signedUrl(u.avatarKey), adminRole, adminPermissions: adminRole ? ADMIN_ROLE_PERMISSIONS[adminRole] : [], needsPhone: phoneMissing(u), emailVerified: !!u.emailVerifiedAt, needsEmail: emailMissing(u), pendingEmail: pending?.email ?? null };
   }
 
   // ── Confirming the email address ──
