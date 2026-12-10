@@ -104,7 +104,8 @@ function CustomerHome() {
         )}
 
         <Section title={t('Browse services')}>
-          {tree.map((c) => (
+          <OtherServiceSearch />
+          {tree.filter((c) => !(c.slug === 'other-services' && c.children.every((s) => s.slug === 'other'))).map((c) => (
             <Card key={c.id}>
               <Text variant="h2">{c.icon} {c.name}</Text>
               <Row gap={6}>
@@ -321,6 +322,26 @@ function Shortcut({ icon, label, value, alert, alertLabel, onPress }: { icon: st
       <Text variant="title">{value ?? '—'}</Text>
       <Text variant="small" numberOfLines={2}>{label}</Text>
       {!!alert && <Badge tone="violet">{alertLabel ? `${alert} ${alertLabel}` : t('{n} need your action', { n: alert })}</Badge>}
+    </Card>
+  );
+}
+
+/** "Other service" as a search box at the top of the list: type any service, even one not listed. */
+function OtherServiceSearch() {
+  const { t } = useT();
+  const th = useTheme();
+  const [q, setQ] = useState('');
+  const go = () => router.push({ pathname: '/search', params: { category: 'other', ...(q.trim() ? { q: q.trim() } : {}) } });
+  return (
+    <Card style={{ borderColor: th.brand, borderWidth: 1.5 }}>
+      <Text variant="h2">🔎 {t('Other service')}</Text>
+      <Text variant="small">{t('Can’t find it in the list? Type what you need.')}</Text>
+      <Row style={{ flexWrap: 'nowrap' }}>
+        <View style={{ flex: 1 }}>
+          <Input value={q} onChangeText={setQ} placeholder={t('e.g. piano tuning, bike repair, chimney sweep')} returnKeyType="search" onSubmitEditing={go} accessibilityLabel={t('Other service')} />
+        </View>
+        <Button title={t('Search')} onPress={go} />
+      </Row>
     </Card>
   );
 }

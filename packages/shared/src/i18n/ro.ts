@@ -2267,4 +2267,5 @@ export const ro: Record<string, string> = {
   "{n} saved": "{n} salvate",
   "{n} unfinished requests (drafts)": "{n} cereri neterminate (ciorne)",
   "Everything that happened lately": "Tot ce s-a întâmplat recent",
+  "Can’t find it in the list? Type what you need.": "Nu găsești în listă? Scrie ce ai nevoie.",
 };

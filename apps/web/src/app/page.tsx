@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowRight, BadgeCheck, ClipboardList, MessagesSquare, Scale, Search, ShieldCheck, Star } from 'lucide-react';
 import { CategorySelect, CitySelect, useCategories } from '@/components/domain';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, Input } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 
@@ -16,6 +16,7 @@ export default function Home() {
   const { tree } = useCategories();
   const [category, setCategory] = useState('');
   const [city, setCity] = useState('');
+  const [other, setOther] = useState('');
 
   const search = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +61,17 @@ export default function Home() {
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
         <h2 className="text-2xl font-semibold tracking-tight text-ink dark:text-white">{t('Browse services')}</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {tree.map((c) => (
+          <Card className="p-5 ring-2 ring-brand-600/70 dark:ring-brand-400/60">
+            <form onSubmit={(e) => { e.preventDefault(); const q = new URLSearchParams({ category: 'other' }); if (other.trim()) q.set('q', other.trim()); router.push(`/search?${q}`); }}>
+              <label htmlFor="other-service" className="flex items-center gap-3 font-semibold text-ink dark:text-white"><span className="text-2xl" aria-hidden>🔎</span>{t('Other service')}</label>
+              <p className="mt-1 text-sm text-ink-muted">{t('Can’t find it in the list? Type what you need.')}</p>
+              <div className="mt-3 flex gap-2">
+                <Input id="other-service" type="search" value={other} onChange={(e) => setOther(e.target.value)} placeholder={t('e.g. piano tuning, bike repair, chimney sweep')} />
+                <Button type="submit" aria-label={t('Search')}><Search className="h-4 w-4" /></Button>
+              </div>
+            </form>
+          </Card>
+          {tree.filter((c) => !(c.slug === 'other-services' && c.children.every((s) => s.slug === 'other'))).map((c) => (
             <Card key={c.id} className="p-5">
               <Link href={`/search?category=${c.slug}`} className="flex items-center gap-3 font-semibold text-ink hover:text-brand-700 dark:text-white">
                 <span className="text-2xl" aria-hidden>{c.icon}</span>{c.name}
