@@ -1,5 +1,6 @@
 'use client';
 
+import { SecurityNotice } from '@/components/security-notice';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fingerprint } from 'lucide-react';
@@ -38,7 +39,8 @@ function Login() {
       if (!alive || !browserSupportsWebAuthn()) return;
       setPasskeys(true);
       if (await browserSupportsWebAuthnAutofill()) {
-        loginWithPasskey({ autofill: true }).then((r) => alive && go(r)).catch((e) => { if (alive && !cancelled(e)) setErr(t((e as Error).message)); });
+        // Offered quietly in the email field: if the browser can't do it, say nothing (the passkey button still reports problems).
+        loginWithPasskey({ autofill: true }).then((r) => alive && go(r)).catch(() => { /* not supported here, or nothing chosen */ });
       }
     })();
     return () => { alive = false; };
@@ -73,6 +75,7 @@ function Login() {
       <Card className="p-6 sm:p-8">
         <Logo />
         <h1 className="mt-6 text-2xl font-semibold text-ink dark:text-white">{mfa ? t('Two-step sign-in') : t('Welcome back')}</h1>
+        {!mfa && <SecurityNotice className="mt-5" />}
         <form onSubmit={submit} className="mt-6 space-y-4">
           {!mfa ? (
             <>

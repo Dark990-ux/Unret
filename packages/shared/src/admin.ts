@@ -6,6 +6,7 @@ export const ADMIN_PERMISSIONS = {
   'dashboard.view': 'See the admin dashboard',
   'tickets.manage': 'Answer support tickets',
   'users.view': 'See users and their activity',
+  'users.export': 'Download the list of all accounts with their contact details',
   'users.manage': 'Help users: verify email, reset two-factor login, send password reset, message them',
   'users.suspend': 'Suspend and reactivate accounts',
   'conversations.read': 'Read conversations that are part of a case',

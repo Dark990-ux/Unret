@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Injectable, Module, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Header, Injectable, Module, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
@@ -391,6 +391,131 @@ export class AdminService {
     };
   }
 
+  // ── Accounts report: who uses UNRET, where, and how ──
+
+  /** Counts only, no personal details: safe for everyone with analytics access. Deleted (anonymised) accounts are left out. */
+  async accountsReport(days = 30) {
+    const since = new Date(Date.now() - days * 864e5);
+    const ago = (d: number) => new Date(Date.now() - d * 864e5);
+    const live = { status: { not: 'DELETED' as const } };
+    const n = (rows: { n: bigint | number }[]) => Number(rows[0]?.n ?? 0);
+    const [
+      total, active, suspended, deleted, admins, pros, newToday, new7, new30, newPeriod, newProsPeriod,
+      seen7, seen30, neverSeen, emailOk, phoneOk, mfa, proTypes, visibility, paused, verifiedPros,
+      customerCities, proCities, languages, countries, devices, services, daily, withJob, withRequest,
+    ] = await Promise.all([
+      this.prisma.user.count({ where: live }),
+      this.prisma.user.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.user.count({ where: { status: 'SUSPENDED' } }),
+      this.prisma.user.count({ where: { status: 'DELETED' } }),
+      this.prisma.user.count({ where: { ...live, role: 'ADMIN' } }),
+      this.prisma.professionalProfile.count({ where: { user: live } }),
+      this.prisma.user.count({ where: { ...live, createdAt: { gte: ago(1) } } }),
+      this.prisma.user.count({ where: { ...live, createdAt: { gte: ago(7) } } }),
+      this.prisma.user.count({ where: { ...live, createdAt: { gte: ago(30) } } }),
+      this.prisma.user.count({ where: { ...live, createdAt: { gte: since } } }),
+      this.prisma.professionalProfile.count({ where: { user: live, createdAt: { gte: since } } }),
+      this.prisma.user.count({ where: { ...live, lastLoginAt: { gte: ago(7) } } }),
+      this.prisma.user.count({ where: { ...live, lastLoginAt: { gte: ago(30) } } }),
+      this.prisma.user.count({ where: { ...live, lastLoginAt: null } }),
+      this.prisma.user.count({ where: { ...live, emailVerifiedAt: { not: null } } }),
+      this.prisma.user.count({ where: { ...live, phoneVerifiedAt: { not: null } } }),
+      this.prisma.user.count({ where: { ...live, mfaEnabled: true } }),
+      this.prisma.professionalProfile.groupBy({ by: ['accountType'], where: { user: live }, _count: true }),
+      this.prisma.professionalProfile.groupBy({ by: ['visibility'], where: { user: live }, _count: true }),
+      this.prisma.professionalProfile.count({ where: { user: live, acceptingRequests: false } }),
+      this.prisma.professionalProfile.count({ where: { user: live, verifications: { some: { type: 'IDENTITY', status: 'APPROVED' } } } }),
+      // City names typed by people differ in case and spaces: group them together.
+      this.prisma.$queryRaw<{ city: string | null; n: bigint }[]>`
+        SELECT INITCAP(NULLIF(TRIM(u.city), '')) AS city, COUNT(*)::bigint AS n FROM "User" u
+        WHERE u.status <> 'DELETED' AND u.role = 'USER' AND NOT EXISTS (SELECT 1 FROM "ProfessionalProfile" p WHERE p."userId" = u.id)
+        GROUP BY 1 ORDER BY n DESC LIMIT 25`,
+      this.prisma.$queryRaw<{ city: string | null; n: bigint }[]>`
+        SELECT INITCAP(NULLIF(TRIM(p.city), '')) AS city, COUNT(*)::bigint AS n FROM "ProfessionalProfile" p JOIN "User" u ON u.id = p."userId"
+        WHERE u.status <> 'DELETED' GROUP BY 1 ORDER BY n DESC LIMIT 25`,
+      this.prisma.user.groupBy({ by: ['preferredLanguage'], where: live, _count: true }),
+      this.prisma.user.groupBy({ by: ['countryCode'], where: live, _count: true }),
+      this.prisma.$queryRaw<{ platform: string; n: bigint }[]>`
+        SELECT d.platform, COUNT(DISTINCT d."userId")::bigint AS n FROM "PushDevice" d JOIN "User" u ON u.id = d."userId"
+        WHERE u.status <> 'DELETED' GROUP BY d.platform ORDER BY n DESC`,
+      this.prisma.professionalService.groupBy({ by: ['categoryId'], where: { professional: { user: live } }, _count: true, orderBy: { _count: { categoryId: 'desc' } }, take: 15 }),
+      this.prisma.$queryRaw<{ day: Date; customers: bigint; pros: bigint }[]>`
+        SELECT date_trunc('day', u."createdAt") AS day,
+               COUNT(*) FILTER (WHERE p.id IS NULL)::bigint AS customers, COUNT(p.id)::bigint AS pros
+        FROM "User" u LEFT JOIN "ProfessionalProfile" p ON p."userId" = u.id
+        WHERE u.status <> 'DELETED' AND u.role = 'USER' AND u."createdAt" >= ${since}
+        GROUP BY 1 ORDER BY 1`,
+      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(DISTINCT "customerId")::bigint AS n FROM "Job"`,
+      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(DISTINCT "customerId")::bigint AS n FROM "ServiceRequest" WHERE "publishedAt" IS NOT NULL`,
+    ]);
+    const cats = await this.prisma.serviceCategory.findMany({ where: { id: { in: services.map((s) => s.categoryId) } }, include: { translations: true } });
+    const catName = (id: string) => { const c = cats.find((x) => x.id === id); return { ro: c?.translations.find((t) => t.locale === 'ro')?.name ?? c?.slug ?? id, en: c?.translations.find((t) => t.locale === 'en')?.name ?? c?.slug ?? id }; };
+    const customersOnly = total - pros - admins;
+    // One row per day, including days nobody signed up, so the chart has no gaps.
+    const byDay = new Map(daily.map((d) => [d.day.toISOString().slice(0, 10), d]));
+    const series: { day: string; customers: number; pros: number }[] = [];
+    for (let t = new Date(since.toISOString().slice(0, 10)).getTime(); t <= Date.now(); t += 864e5) {
+      const k = new Date(t).toISOString().slice(0, 10), d = byDay.get(k);
+      series.push({ day: k, customers: Number(d?.customers ?? 0), pros: Number(d?.pros ?? 0) });
+    }
+    const cities = (rows: { city: string | null; n: bigint }[]) => rows.map((r) => ({ city: r.city, count: Number(r.n) }));
+    return {
+      periodDays: days,
+      generatedAt: new Date().toISOString(),
+      accounts: { total, active, suspended, deleted, admins, professionals: pros, customersOnly },
+      newAccounts: { today: newToday, last7: new7, last30: new30, inPeriod: newPeriod, professionalsInPeriod: newProsPeriod, series },
+      activity: { signedIn7d: seen7, signedIn30d: seen30, neverSignedIn: neverSeen, customersWithRequest: n(withRequest), customersWithJob: n(withJob) },
+      trust: { emailVerified: emailOk, phoneVerified: phoneOk, twoFactor: mfa, verifiedProfessionals: verifiedPros },
+      professionals: {
+        individual: proTypes.find((x) => x.accountType === 'INDIVIDUAL')?._count ?? 0,
+        company: proTypes.find((x) => x.accountType !== 'INDIVIDUAL')?._count ?? 0,
+        public: visibility.find((x) => x.visibility === 'PUBLIC')?._count ?? 0,
+        limited: visibility.find((x) => x.visibility === 'LIMITED')?._count ?? 0,
+        hidden: visibility.find((x) => x.visibility === 'HIDDEN')?._count ?? 0,
+        paused,
+        topServices: services.map((s) => ({ categoryId: s.categoryId, name: catName(s.categoryId), professionals: s._count })),
+      },
+      cities: { customers: cities(customerCities), professionals: cities(proCities) },
+      languages: languages.map((l) => ({ language: l.preferredLanguage, count: l._count })).sort((a, b) => b.count - a.count),
+      countries: countries.map((c) => ({ country: c.countryCode, count: c._count })).sort((a, b) => b.count - a.count),
+      devices: devices.map((d) => ({ platform: d.platform, users: Number(d.n) })),
+    };
+  }
+
+  /** Every account as a spreadsheet. It holds personal details, so only owners may download it, and each download is logged. */
+  async accountsCsv(admin: AuthUser, ip?: string) {
+    const rows = await this.prisma.user.findMany({
+      where: { status: { not: 'DELETED' } }, orderBy: { createdAt: 'asc' }, take: 100000,
+      select: {
+        name: true, email: true, phone: true, role: true, adminRole: true, status: true, city: true, countryCode: true, preferredLanguage: true,
+        emailVerifiedAt: true, phoneVerifiedAt: true, mfaEnabled: true, createdAt: true, lastLoginAt: true,
+        professional: { select: { accountType: true, businessName: true, city: true, visibility: true, ratingAvg: true, ratingCount: true, completedJobs: true, services: { select: { categoryId: true } } } },
+        _count: { select: { requests: true, customerJobs: true } },
+      },
+    });
+    const cats = await this.prisma.serviceCategory.findMany({ include: { translations: { where: { locale: 'ro' } } } });
+    const catName = new Map(cats.map((c) => [c.id, c.translations[0]?.name ?? c.slug]));
+    const cell = (v: unknown) => {
+      if (v === null || v === undefined) return '';
+      let s = v instanceof Date ? v.toISOString().replace('T', ' ').slice(0, 16) : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // never let a cell run as a formula in Excel
+      return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const yes = (b: unknown) => (b ? 'da' : 'nu');
+    const head = ['Nume', 'Email', 'Telefon', 'Tip cont', 'Stare', 'Oraș', 'Țară', 'Limbă', 'Email confirmat', 'Telefon confirmat', 'Autentificare în doi pași', 'Înscris la', 'Ultima autentificare',
+      'Profesionist: tip', 'Profesionist: firmă', 'Profesionist: oraș', 'Profesionist: vizibil', 'Profesionist: servicii', 'Nota medie', 'Recenzii', 'Lucrări finalizate (profesionist)', 'Cereri trimise', 'Lucrări ca client'];
+    const kind = (r: (typeof rows)[number]) => (r.role === 'ADMIN' ? `Administrator${r.adminRole ? ` (${r.adminRole})` : ''}` : r.professional ? 'Profesionist' : 'Client');
+    const lines = rows.map((r) => [
+      r.name, r.email, r.phone, kind(r), r.status === 'ACTIVE' ? 'activ' : 'suspendat', r.city, r.countryCode, r.preferredLanguage, yes(r.emailVerifiedAt), yes(r.phoneVerifiedAt), yes(r.mfaEnabled), r.createdAt, r.lastLoginAt,
+      r.professional ? (r.professional.accountType === 'INDIVIDUAL' ? 'persoană' : 'firmă') : '', r.professional?.businessName, r.professional?.city,
+      r.professional ? { PUBLIC: 'public', LIMITED: 'limitat', HIDDEN: 'ascuns' }[r.professional.visibility] : '',
+      r.professional?.services.map((s) => catName.get(s.categoryId) ?? '').filter(Boolean).join(' / '),
+      r.professional?.ratingCount ? r.professional.ratingAvg.toFixed(1) : '', r.professional?.ratingCount, r.professional?.completedJobs, r._count.requests, r._count.customerJobs,
+    ].map(cell).join(','));
+    await this.audit.log({ actorId: admin.id, action: 'admin.accounts.export', entityType: 'User', metadata: { rows: rows.length }, ip });
+    return '\uFEFF' + [head.join(','), ...lines].join('\r\n');
+  }
+
   /** Simple, explainable fraud and risk indicators for manual review. */
   async fraudIndicators() {
     const [highCancellation, manyReports, burstReviews, sharedPhones] = await Promise.all([
@@ -488,6 +613,20 @@ export class AdminController {
   @Get('analytics')
   analytics(@Query('days') days = '30') {
     return this.admin.analytics(Math.min(Math.max(Number(days) || 30, 1), 365));
+  }
+
+  @Permission('analytics.view')
+  @Get('accounts-report')
+  accountsReport(@Query('days') days = '30') {
+    return this.admin.accountsReport(Math.min(Math.max(Number(days) || 30, 1), 365));
+  }
+
+  @Permission('users.export')
+  @Get('accounts.csv')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="unret-accounts.csv"')
+  accountsCsv(@CurrentUser() u: AuthUser, @ClientIp() ip: string) {
+    return this.admin.accountsCsv(u, ip);
   }
 
   @Permission('fraud.view')

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { hero, useTheme } from '@/components/theme';
 import { Alert, Button, Field, Input, Row, Screen, Text } from '@/components/ui';
+import { SecurityNotice } from '@/components/security-notice';
 import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 
@@ -30,6 +31,7 @@ export default function Login() {
         <Text variant="big">{t('Welcome back')}</Text>
         <Text color={th.soft}>{t('The right professional for every job.')}</Text>
       </View>
+      {!mfa && <SecurityNotice />}
       {!mfa ? (
         <>
           <Field label={t('Email or phone')}><Input value={id} onChangeText={setId} autoCapitalize="none" autoComplete="username" keyboardType="email-address" accessibilityLabel={t('Email or phone')} /></Field>
