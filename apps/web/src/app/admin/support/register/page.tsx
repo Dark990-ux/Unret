@@ -71,7 +71,7 @@ function Register() {
           </Select></label>
         <label className="text-sm"><span className="mb-1 block text-ink-muted">{t('Type')}</span>
           <Select value={f.kind} onChange={(e) => set('kind', e.target.value)} aria-label={t('Type')}>
-            <option value="">{t('All')}</option><option value="problem">{t('Problem report')}</option><option value="question">{t('Question')}</option><option value="contact">{t('Contact')}</option>
+            <option value="">{t('All')}</option><option value="problem">{t('Problem report')}</option><option value="question">{t('Question')}</option><option value="contact">{t('Contact')}</option><option value="feedback">{t('Feedback')}</option>
           </Select></label>
         <label className="text-sm"><span className="mb-1 block text-ink-muted">{t('Search')}</span><Input value={f.q} onChange={(e) => set('q', e.target.value)} placeholder={t('#number, name, words in messages')} aria-label={t('Search')} /></label>
       </Card>

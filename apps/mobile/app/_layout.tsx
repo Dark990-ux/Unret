@@ -53,6 +53,7 @@ function Nav() {
         <Stack.Screen name="pro/requests/[id]" options={{ title: tr('Request details') }} />
         <Stack.Screen name="pro/onboard" options={{ title: tr('Offer your services') }} />
         <Stack.Screen name="help/index" options={{ title: tr('Help & support') }} />
+        <Stack.Screen name="feedback" options={{ title: tr('Feedback'), presentation: 'modal' }} />
         <Stack.Screen name="help/new" options={{ title: tr('Write to UNRET') }} />
         <Stack.Screen name="help/[id]" options={{ title: tr('Support') }} />
         <Stack.Screen name="pro/profile" options={{ title: tr('Edit profile') }} />

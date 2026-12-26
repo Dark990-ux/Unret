@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { useAppConfig } from '@/components/beta';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Switch, View } from 'react-native';
 import { COMPANY, CONSUMER_LINKS, LOCALES } from '@unret/shared';
@@ -19,6 +20,7 @@ export default function Account() {
   const { t, intl, locale, setLocale } = useT();
   const th = useTheme();
   const { me, mode, setMode, logout, reload } = useAuth();
+  const beta = useAppConfig();
   const avail = useApi<any>(me?.professional && mode === 'professional' ? '/availability/me' : null);
   const summary = useApi<AccountSummary>(me ? '/users/me/summary' : null);
   // Coming back from Settings: show the new numbers and checklist.
@@ -180,6 +182,7 @@ export default function Account() {
           <Button small title={t('Help & support')} onPress={() => router.push('/help')} />
           <Button small variant="outline" title={t('Report a problem')} onPress={() => router.push({ pathname: '/help/new', params: { kind: 'problem' } })} />
         </Row>
+        {beta?.beta && <Button title={`💬 ${t('Send feedback')}`} variant="outline" onPress={() => router.push({ pathname: '/feedback', params: { from: 'account' } })} />}
       </Card>
       {/* Legal and privacy (the documents live on the website). */}
       <Card>

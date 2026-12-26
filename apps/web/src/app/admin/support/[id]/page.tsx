@@ -61,7 +61,7 @@ function StaffTicket() {
   return (
     <>
       <PageHeader title={tk.subject} back={{ href: '/admin/support', label: t('Support tickets') }}
-        actions={<div className="flex flex-wrap gap-2">{!['RESOLVED', 'CLOSED'].includes(tk.status) && <Button onClick={() => changeStatus('RESOLVED')}>✓ {t('Mark as solved')}</Button>}<Button variant="outline" onClick={saveRecord}><Download className="h-4 w-4" />{t('Download record')}</Button></div>} subtitle={<span className="flex flex-wrap items-center gap-2">{ticketRef(tk.number)} · {cat ? `${cat[1]} ${t(cat[2])}` : tk.category} · {t(tk.kind === 'problem' ? 'Problem report' : tk.kind === 'contact' ? 'Contact' : 'Question')} · {dateTime(tk.createdAt, intl)}</span>} />
+        actions={<div className="flex flex-wrap gap-2">{!['RESOLVED', 'CLOSED'].includes(tk.status) && <Button onClick={() => changeStatus('RESOLVED')}>✓ {t('Mark as solved')}</Button>}<Button variant="outline" onClick={saveRecord}><Download className="h-4 w-4" />{t('Download record')}</Button></div>} subtitle={<span className="flex flex-wrap items-center gap-2">{ticketRef(tk.number)} · {cat ? `${cat[1]} ${t(cat[2])}` : tk.category} · {t(tk.kind === 'problem' ? 'Problem report' : tk.kind === 'contact' ? 'Contact' : tk.kind === 'feedback' ? 'Feedback' : tk.kind === 'automatic' ? 'Automatic check' : 'Question')} · {dateTime(tk.createdAt, intl)}</span>} />
       {err && <div className="mb-4"><Alert>{err}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <Card className="space-y-5 p-5">

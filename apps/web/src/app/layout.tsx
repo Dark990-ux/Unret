@@ -9,6 +9,7 @@ import { ConsentBanner } from '@/components/consent';
 import { THEME_SCRIPT } from '@/components/theme';
 import { SkipLink } from '@/components/skip-link';
 import { RouteTitle } from '@/components/route-title';
+import { FeedbackButton } from '@/components/beta';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Footer />
           <NotificationToasts />
           <ErrorReporter />
+          <FeedbackButton />
           <ConsentBanner />
           <ConnectionBanner />
         </Providers>

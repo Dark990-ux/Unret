@@ -13,7 +13,7 @@ import { EmailChannel } from '../notifications/channels';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 
-const KINDS = ['question', 'problem', 'contact', 'automatic'] as const;
+const KINDS = ['question', 'problem', 'contact', 'automatic', 'feedback'] as const;
 /** Kinds people can choose ("automatic" tickets are opened by UNRET itself, e.g. payment checks). */
 const PERSON_KINDS = ['question', 'problem', 'contact'] as const;
 const CATEGORIES = ['account', 'payments', 'job', 'technical', 'safety', 'suggestion', 'other'] as const;
@@ -35,6 +35,17 @@ class GuestContactDto {
   @IsIn(CATEGORIES) category: (typeof CATEGORIES)[number];
   @IsString() @Length(3, 140) subject: string;
   @IsString() @Length(10, 5000) message: string;
+  /** Honeypot: real people leave it empty */
+  @IsOptional() @IsString() website?: string;
+}
+/** "Send feedback" button, on every screen during the beta: signed in or not. */
+class FeedbackDto {
+  @IsIn(['good', 'ok', 'bad']) mood: 'good' | 'ok' | 'bad';
+  @IsString() @Length(3, 2000) message: string;
+  @IsOptional() @IsString() @MaxLength(500) pageUrl?: string;
+  @IsOptional() @IsIn(['web', 'ios', 'android']) platform?: string;
+  /** Visitors without an account may leave an address for a reply */
+  @IsOptional() @IsEmail() @MaxLength(200) email?: string;
   /** Honeypot: real people leave it empty */
   @IsOptional() @IsString() website?: string;
 }
@@ -158,6 +169,28 @@ export class SupportService {
     await this.event(this.prisma, t.id, null, 'created', { to: t.category, note: 'Contact form (no account)' });
     await this.email.send({ to: t.email!, subject: `We received your message ${this.ref(t.number)}`, body: `Hi ${t.name},\n\nThank you for contacting UNRET. We will reply to this email address, usually within one working day.\n\nYour message: "${t.subject}"` }).catch(() => undefined);
     await this.notifyStaff(t, `New contact message ${this.ref(t.number)}`, `${t.subject} · from ${t.name} (no account)`);
+    return { ok: true, number: t.number };
+  }
+
+  /** Feedback lands in the support inbox as its own kind; unhappy feedback alerts the team, the rest waits for review. */
+  async feedback(user: AuthUser | undefined, dto: FeedbackDto) {
+    if (dto.website) return { ok: true }; // bot
+    const email = user ? null : dto.email?.trim().toLowerCase() ?? null;
+    const since = new Date(Date.now() - 3600e3);
+    const recent = await this.prisma.supportTicket.count({ where: { kind: 'feedback', createdAt: { gt: since }, ...(user ? { userId: user.id } : email ? { email } : { userId: null, email: null }) } });
+    if (recent >= (user || email ? 10 : 30)) throw new BadRequestException('Thank you! You already sent a lot of feedback in the last hour. Please try again later.');
+    const face = { good: '😊', ok: '😐', bad: '😟' }[dto.mood];
+    const text = dto.message.trim().replace(/\s+/g, ' ');
+    const t = await this.prisma.supportTicket.create({
+      data: {
+        userId: user?.id ?? null, email, name: user ? null : 'Visitor', kind: 'feedback', category: dto.mood === 'bad' ? 'technical' : 'suggestion',
+        subject: `${face} ${text.length > 100 ? text.slice(0, 99) + '…' : text}`, priority: dto.mood === 'bad' ? 'NORMAL' : 'LOW',
+        pageUrl: dto.pageUrl ?? null,
+        messages: { create: { authorId: user?.id ?? null, body: `${dto.message.trim()}\n\n— ${face} ${dto.mood} · ${dto.platform ?? 'web'}${dto.pageUrl ? ` · ${dto.pageUrl}` : ''}` } },
+      },
+    });
+    await this.event(this.prisma, t.id, user?.id ?? null, 'created', { to: t.category, note: 'Feedback button' });
+    if (dto.mood === 'bad') await this.notifyStaff(t, `Unhappy feedback ${this.ref(t.number)}`, t.subject);
     return { ok: true, number: t.number };
   }
 
@@ -516,6 +549,13 @@ export class SupportController {
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('feedback')
+  feedback(@CurrentUser() u: AuthUser | undefined, @Body() dto: FeedbackDto) {
+    return this.s.feedback(u, dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('contact')
   contact(@Body() dto: GuestContactDto) {
     return this.s.guestContact(dto);
@@ -594,6 +634,18 @@ export class AdminSupportController {
   }
 }
 
+/** Settings the website and app read at start: whether this server is a beta, and for which city. */
+@ApiTags('app')
+@Controller('app')
+export class AppInfoController {
+  @Public()
+  @Get('config')
+  config() {
+    const beta = ['on', 'yes', 'true', '1'].includes(String(process.env.BETA_MODE ?? '').toLowerCase());
+    return { beta, betaCity: beta ? process.env.BETA_CITY?.trim() || null : null };
+  }
+}
+
 @Global()
-@Module({ controllers: [SupportController, AdminSupportController], providers: [SupportService], exports: [SupportService] })
+@Module({ controllers: [SupportController, AdminSupportController, AppInfoController], providers: [SupportService], exports: [SupportService] })
 export class SupportModule {}

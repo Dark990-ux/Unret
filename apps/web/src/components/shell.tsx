@@ -14,6 +14,7 @@ import { useT, LOCALES } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { useRealtime } from '@/lib/realtime';
 import { ThemeButton, ThemeSwitch } from './theme';
+import { BetaBadge } from './beta';
 import { Avatar, Button, PageLoader, cx } from './ui';
 
 export function Logo({ className }: { className?: string }) {
@@ -83,6 +84,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-surface-line bg-white/90 backdrop-blur dark:border-white/10 dark:bg-[#0c0c1d]/90">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
         <Logo />
+        <BetaBadge />
         <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label={t('Main')}>
           {links.map((l) => (
             <Link key={l.href} href={l.href} className={cx('rounded-lg px-3 py-2 text-sm font-medium', pathname === l.href.split('?')[0] ? 'text-brand-700 dark:text-brand-300' : 'text-ink-soft hover:text-ink dark:text-white/70 dark:hover:text-white')}>{l.label}</Link>

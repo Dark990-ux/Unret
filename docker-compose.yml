@@ -65,6 +65,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       EMAIL_FROM: ${EMAIL_FROM:-UNRET <no-reply@unret.ro>}
+      # Beta: a "Beta" label and a "Feedback" button on every screen. Set BETA_MODE=off for the public launch.
+      BETA_MODE: ${BETA_MODE:-on}
+      BETA_CITY: ${BETA_CITY:-}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
     volumes: [uploads:/data/uploads]
     ports: ["4000:4000"]

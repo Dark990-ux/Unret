@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { BetaPill } from '@/components/beta';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, View } from 'react-native';
 import { MyPro, MyProCard } from '@/components/my-pros';
@@ -57,7 +58,7 @@ function Header({ subtitle, children }: { subtitle: string; children?: React.Rea
         ))}
       </View>
       <View style={{ padding: 16, paddingBottom: 20, gap: 6 }}>
-        <ModeSwitch />
+        <Row style={{ gap: 8, flexWrap: 'wrap' }}><ModeSwitch /><BetaPill /></Row>
         <Row style={{ justifyContent: 'space-between' }}>
           <Text variant="title" color={hero.text}>{t('Hi, {name}', { name: me?.name.split(' ')[0] ?? '' })}</Text>
           <Pressable onPress={() => router.push('/notifications')} accessibilityRole="button" accessibilityLabel={t('Notifications')} hitSlop={10} style={{ marginRight: 46 }}><Text style={{ fontSize: 22, color: hero.text }}>🔔</Text></Pressable>

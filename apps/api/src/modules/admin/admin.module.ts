@@ -391,6 +391,57 @@ export class AdminService {
     };
   }
 
+  // ── Beta scorecard: the numbers that say whether the beta works, each with its target ──
+
+  async betaScorecard(days = 30) {
+    const since = new Date(Date.now() - days * 864e5);
+    const [offered24h, hired, published, firstOffer, rating, repeat, customers60, prosWeekly, prosAll, feedback] = await Promise.all([
+      this.prisma.$queryRaw<{ n: bigint }[]>`
+        SELECT COUNT(*)::bigint AS n FROM "ServiceRequest" r
+        WHERE r."publishedAt" >= ${since} AND r."publishedAt" <= now() - interval '24 hours'
+          AND EXISTS (SELECT 1 FROM "Offer" o WHERE o."requestId" = r.id AND o."createdAt" <= r."publishedAt" + interval '24 hours')`,
+      this.prisma.serviceRequest.count({ where: { publishedAt: { gte: since }, job: { isNot: null } } }),
+      this.prisma.$queryRaw<{ all: bigint; old: bigint }[]>`
+        SELECT COUNT(*)::bigint AS all, COUNT(*) FILTER (WHERE "publishedAt" <= now() - interval '24 hours')::bigint AS old
+        FROM "ServiceRequest" WHERE "publishedAt" >= ${since}`,
+      this.prisma.$queryRaw<{ minutes: number | null }[]>`
+        SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (f.first - r."publishedAt")) / 60)::float AS minutes
+        FROM "ServiceRequest" r JOIN (SELECT "requestId", MIN("createdAt") AS first FROM "Offer" GROUP BY "requestId") f ON f."requestId" = r.id
+        WHERE r."publishedAt" >= ${since}`,
+      this.prisma.review.aggregate({ where: { createdAt: { gte: since } }, _avg: { overall: true }, _count: true }),
+      // Customers whose first job ended at least 60 days ago (or in the period), and who hired again within 60 days.
+      this.prisma.$queryRaw<{ n: bigint }[]>`
+        SELECT COUNT(*)::bigint AS n FROM (
+          SELECT "customerId", MIN("createdAt") AS first FROM "Job" GROUP BY "customerId") f
+        WHERE f.first >= ${since} AND EXISTS (SELECT 1 FROM "Job" j WHERE j."customerId" = f."customerId" AND j."createdAt" > f.first AND j."createdAt" <= f.first + interval '60 days')`,
+      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*)::bigint AS n FROM (SELECT "customerId", MIN("createdAt") AS first FROM "Job" GROUP BY "customerId") f WHERE f.first >= ${since}`,
+      this.prisma.$queryRaw<{ n: bigint }[]>`
+        SELECT COUNT(*)::bigint AS n FROM "ProfessionalProfile" p JOIN "User" u ON u.id = p."userId"
+        WHERE u.status = 'ACTIVE' AND (u."lastLoginAt" >= now() - interval '7 days'
+          OR EXISTS (SELECT 1 FROM "Offer" o WHERE o."professionalId" = p.id AND o."createdAt" >= now() - interval '7 days'))`,
+      this.prisma.professionalProfile.count({ where: { user: { status: 'ACTIVE' } } }),
+      this.prisma.$queryRaw<{ good: bigint; bad: bigint; all: bigint }[]>`
+        SELECT COUNT(*) FILTER (WHERE subject LIKE '😊%')::bigint AS good, COUNT(*) FILTER (WHERE subject LIKE '😟%')::bigint AS bad, COUNT(*)::bigint AS all
+        FROM "SupportTicket" WHERE kind = 'feedback' AND "createdAt" >= ${since}`,
+    ]);
+    const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null);
+    const all = Number(published[0].all), old = Number(published[0].old);
+    const f = feedback[0], mood = { good: Number(f.good), bad: Number(f.bad), ok: Number(f.all) - Number(f.good) - Number(f.bad) };
+    const m = firstOffer[0]?.minutes;
+    return {
+      periodDays: days,
+      metrics: [
+        { id: 'offer24h', value: pct(Number(offered24h[0].n), old), unit: '%', target: 80, better: 'higher', basis: old },
+        { id: 'firstOffer', value: m == null ? null : Math.round(m), unit: 'min', target: 240, better: 'lower', basis: all },
+        { id: 'hired', value: pct(hired, all), unit: '%', target: 40, better: 'higher', basis: all },
+        { id: 'rating', value: rating._count ? Math.round((rating._avg.overall ?? 0) * 10) / 10 : null, unit: '★', target: 4.5, better: 'higher', basis: rating._count },
+        { id: 'repeat', value: pct(Number(repeat[0].n), Number(customers60[0].n)), unit: '%', target: 20, better: 'higher', basis: Number(customers60[0].n) },
+        { id: 'prosWeekly', value: pct(Number(prosWeekly[0].n), prosAll), unit: '%', target: 60, better: 'higher', basis: prosAll },
+      ],
+      feedback: mood,
+    };
+  }
+
   // ── Accounts report: who uses UNRET, where, and how ──
 
   /** Counts only, no personal details: safe for everyone with analytics access. Deleted (anonymised) accounts are left out. */
@@ -613,6 +664,12 @@ export class AdminController {
   @Get('analytics')
   analytics(@Query('days') days = '30') {
     return this.admin.analytics(Math.min(Math.max(Number(days) || 30, 1), 365));
+  }
+
+  @Permission('analytics.view')
+  @Get('beta-scorecard')
+  betaScorecard(@Query('days') days = '30') {
+    return this.admin.betaScorecard(Math.min(Math.max(Number(days) || 30, 1), 365));
   }
 
   @Permission('analytics.view')

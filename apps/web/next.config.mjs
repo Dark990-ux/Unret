@@ -1,8 +1,14 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 /** @type {import('next').NextConfig} */
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
 const nextConfig = {
   reactStrictMode: true,
+  // A small self-contained server for Docker: only the files the site needs (see the Dockerfile).
+  output: 'standalone',
+  outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   // socket.io polling uses /socket.io/?… — keep the trailing slash so the proxy matches.
   skipTrailingSlashRedirect: true,
   transpilePackages: ['@unret/shared'],

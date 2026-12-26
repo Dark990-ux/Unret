@@ -36,6 +36,8 @@ nano .env
 Make each random value with `openssl rand -hex 32` (a different one for each line). Put your own email and a
 strong password in `ADMIN_EMAIL` / `ADMIN_PASSWORD`: that is your administrator account.
 Without the `SMTP_*` settings nobody receives emails (password resets, notifications); see [email.md](email.md).
+Put the beta's city in `BETA_CITY` (shown as "Beta · City" next to the logo). Testers send feedback with the
+**Feedback** button; you read it in **Administration → Support**. The full launch list is in [beta-launch.md](beta-launch.md).
 
 ## 4. Start
 

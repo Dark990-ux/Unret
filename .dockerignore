@@ -6,3 +6,4 @@
 **/uploads
 .git
 *.bundle
+**/dist-seed

@@ -57,6 +57,9 @@ services:
       # One address for everything: the website forwards /api/v1 and /socket.io to the API.
       PUBLIC_API_URL: https://${DOMAIN:?set DOMAIN in .env}
       WEB_ORIGIN: https://${DOMAIN}
+      # Beta: a "Beta" label and a "Feedback" button on every screen. Set BETA_MODE=off for the public launch.
+      BETA_MODE: ${BETA_MODE:-on}
+      BETA_CITY: ${BETA_CITY:-}
       PUBLIC_WEB_URL: https://${DOMAIN}
       # Beta: payments are simulated, nobody pays real money. Switch to Stripe test mode with PAYMENT_PROVIDER=stripe.
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
