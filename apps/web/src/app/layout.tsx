@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   description: 'UNRET te pune în legătură cu profesioniști și firme de servicii. Postezi cererea gratuit, compari oferte și alegi cu încredere.',
   manifest: '/manifest.webmanifest',
   applicationName: 'UNRET',
+  // "Add to Home Screen" on iPhone and Android: opens full screen with the UNRET icon, like an app.
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'UNRET', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = { themeColor: '#2b2fd6', width: 'device-width', initialScale: 1 };

@@ -65,6 +65,7 @@ pnpm --filter @unret/mobile dev             # Expo: iOS simulator, Android emula
 
 ## Before going live
 
+- **Put it online and share it (simplest):** one command sets up the server, GitHub builds the Android app; see [docs/share-the-app.md](docs/share-the-app.md).
 - **Beta test server:** a public site for testers with HTTPS and simulated payments, step by step in [docs/beta.md](docs/beta.md). The whole launch plan, with what the app does for it (feedback button, beta scorecard), is in [docs/beta-launch.md](docs/beta-launch.md).
 - **Settings:** with `NODE_ENV=production` the API refuses to start with example secrets or simulated payments. See [docs/production.md](docs/production.md) for the full list.
 - **Payments:** Stripe Connect is built in ([docs/payments.md](docs/payments.md)); it needs a live Stripe account.

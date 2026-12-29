@@ -1,0 +1,113 @@
+# Builds the Android app (an APK file people install directly) and publishes it at a fixed public link:
+#   https://github.com/Dark990-ux/Unret/releases/download/android/unret.apk
+# Start it from GitHub: Actions → "Android app" → Run workflow, and type your UNRET address.
+# Optional secret ANDROID_SIGNING_PASSWORD (16+ characters, never change it): without it every build has a new
+# signature and people must uninstall the old app before installing a new one. See docs/share-the-app.md.
+name: Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      server:
+        description: "Your UNRET address, e.g. https://49-12-3-4.sslip.io"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-app
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Build the Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check the address
+        id: addr
+        env:
+          SERVER: ${{ inputs.server }}
+        run: |
+          url="$(echo "$SERVER" | tr -d '[:space:]')"; url="${url%/}"
+          case "$url" in https://*) ;; *) echo "::error::The address must start with https:// (it is: $url)"; exit 1;; esac
+          if ! curl -fsS --max-time 20 "$url/api/v1/app/config"; then
+            echo "::warning::$url does not answer right now. The app is built anyway, but it only works once the server is online."
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @unret/shared build
+
+      - name: Signing key
+        id: key
+        env:
+          ANDROID_SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_SIGNING_PASSWORD" ]; then
+            echo "::warning::No ANDROID_SIGNING_PASSWORD secret: this build gets a one-off signature. People must uninstall the previous UNRET app before installing it."
+            ANDROID_SIGNING_PASSWORD="$(openssl rand -hex 24)"; echo "fixed=no" >> "$GITHUB_OUTPUT"
+          else echo "fixed=yes" >> "$GITHUB_OUTPUT"; fi
+          pip install -q "cryptography>=44"
+          out="$(ANDROID_SIGNING_PASSWORD="$ANDROID_SIGNING_PASSWORD" python apps/mobile/scripts/android-signing-key.py "$RUNNER_TEMP/unret.p12")"
+          pass="$(echo "$out" | sed -n 's/^store_password=//p')"
+          echo "::add-mask::$pass"
+          echo "store_password=$pass" >> "$GITHUB_OUTPUT"
+          echo "$out" | grep cert_sha256
+
+      - name: Prepare the Android project
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_API_URL: ${{ steps.addr.outputs.url }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          CI: "1"
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build the APK
+        working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ steps.addr.outputs.url }}
+          NODE_ENV: production
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+        run: >
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          -Pandroid.injected.signing.store.file="$RUNNER_TEMP/unret.p12"
+          -Pandroid.injected.signing.store.password="${{ steps.key.outputs.store_password }}"
+          -Pandroid.injected.signing.key.alias=unret
+          -Pandroid.injected.signing.key.password="${{ steps.key.outputs.store_password }}"
+
+      - name: Publish at the download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.addr.outputs.url }}
+          FIXED: ${{ steps.key.outputs.fixed }}
+        run: |
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk unret.apk
+          ls -lh unret.apk
+          notes="UNRET for Android, build ${{ github.run_number }} ($(date -u +%F)), connects to $URL.
+          Install: open the link on an Android phone, download, tap the file and allow installing from this source."
+          [ "$FIXED" = yes ] || notes="$notes
+          This build has a one-off signature: uninstall the previous UNRET app first."
+          if gh release view android >/dev/null 2>&1; then
+            gh release edit android --title "UNRET Android app" --notes "$notes"
+          else
+            gh release create android --title "UNRET Android app" --notes "$notes" --latest
+          fi
+          gh release upload android unret.apk --clobber
+          echo "### Download: https://github.com/${{ github.repository }}/releases/download/android/unret.apk" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unret-android
+          path: unret.apk

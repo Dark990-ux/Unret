@@ -15,8 +15,11 @@ module.exports = ({ config }) => {
       : null;
     if (problem) throw new Error(`Cannot build the "${profile}" app: ${problem}. Set it in eas.json (build.${profile}.env).`);
   }
+  // Android build number: every build on GitHub gets a higher one, so phones install it as an update.
+  const versionCode = Number(process.env.ANDROID_VERSION_CODE) || undefined;
   return {
     ...config,
+    ...(versionCode ? { android: { ...config.android, versionCode } } : {}),
     extra: { ...config.extra, ...(api ? { apiUrl: api } : {}), ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}) },
   };
 };

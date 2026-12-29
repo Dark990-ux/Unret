@@ -1,5 +1,8 @@
 # Beta test server
 
+> **Quickest way:** [share-the-app.md](share-the-app.md) does all of this with one installer command and builds the
+> Android app on GitHub. This page explains the same setup by hand.
+
 A public UNRET site for testers: real accounts, chat and notifications, **simulated payments** (nobody pays real money),
 HTTPS with a free certificate. It uses `docker-compose.beta.yml`.
 
