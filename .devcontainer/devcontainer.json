@@ -1,0 +1,18 @@
+{
+  // Try UNRET online without a server: GitHub → Code → Codespaces → Create codespace (docs/try-it-online.md).
+  "name": "UNRET demo",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "forwardPorts": [3000, 8081, 8025],
+  "portsAttributes": {
+    "3000": { "label": "Website", "onAutoForward": "openBrowserOnce" },
+    "8081": { "label": "App (phone view)", "onAutoForward": "silent" },
+    "8025": { "label": "Emails (test inbox)", "onAutoForward": "silent" },
+    "4000": { "label": "Server", "onAutoForward": "silent" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "silent" },
+  // Builds and starts everything each time the codespace starts (the first time takes 10–15 minutes).
+  "postStartCommand": "bash scripts/codespace.sh",
+  "customizations": { "codespaces": { "openFiles": ["docs/try-it-online.md"] } }
+}

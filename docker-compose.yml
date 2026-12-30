@@ -53,9 +53,10 @@ services:
       FILE_SIGNING_SECRET: demo-file-secret-change-me
       STORAGE_DIR: /data/uploads
       PUBLIC_API_URL: ""
-      WEB_ORIGIN: http://localhost:3000,http://localhost:8081
-      # Payments: "mock" simulates payments. For Stripe, put these in a .env file next to this file (see docs/payments.md).
-      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000,http://localhost:8081}
+      # Payments: "none" = customers pay professionals directly (the free launch). "mock" simulates card payments;
+      # for Stripe put PAYMENT_PROVIDER=stripe and the keys in a .env file next to this file (see docs/payments.md).
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-none}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       # Email: by default every email goes to the local Mailpit inbox (http://localhost:8025).
