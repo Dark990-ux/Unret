@@ -3,6 +3,7 @@
 import { COMPANY, isPlaceholder } from '@unret/shared';
 import { Container } from '@/components/shell';
 import { useT } from '@/lib/i18n';
+import { useAppConfig } from './beta';
 
 export type LegalSection = { h: string; p?: string[]; list?: string[]; table?: string[][] };
 
@@ -10,8 +11,9 @@ export type LegalSection = { h: string; p?: string[]; list?: string[]; table?: s
 export function LegalDoc({ ro, en, updated, draft }: { ro: { title: string; intro?: string; sections: LegalSection[] }; en: { title: string; intro?: string; sections: LegalSection[] }; updated: string; draft?: boolean }) {
   const { locale } = useT();
   const d = locale === 'ro' ? ro : en;
-  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => (COMPANY as Record<string, string>)[k] ?? `{${k}}`);
-  const missing = Object.values(COMPANY).some(isPlaceholder);
+  const co: Record<string, string> = { ...COMPANY, ...(useAppConfig()?.company ?? {}) };
+  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => co[k] ?? `{${k}}`);
+  const missing = Object.values(co).some(isPlaceholder);
   return (
     <Container className="max-w-3xl">
       <h1 className="text-3xl font-semibold tracking-tight text-ink dark:text-white">{d.title}</h1>

@@ -13,11 +13,37 @@ import { AuthService } from '../auth/auth.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SupportService } from '../support/support.module';
 import { ProfessionalsService } from '../professionals/professionals.service';
+import { UsersModule } from '../users/users.module';
+import { UsersService } from '../users/users.service';
+import { onlinePaymentsOn } from '../../common/online-payments';
 
 class UsersQuery extends PageQuery {
   @IsOptional() @IsString() q?: string;
   @IsOptional() @IsIn(['ACTIVE', 'SUSPENDED', 'DELETED']) status?: string;
   @IsOptional() @IsIn(['customer', 'professional', 'admin']) type?: string;
+}
+class EditUserDto {
+  @IsOptional() @IsString() @Length(2, 120) name?: string;
+  /** Empty string removes it (only when the person still has a phone to sign in with). */
+  @IsOptional() @IsString() @MaxLength(200) email?: string;
+  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsBoolean() emailVerified?: boolean;
+  /** Why (shown in the audit log), e.g. "Ticket #1012, asked to change her email". */
+  @IsString() @Length(3, 300) reason: string;
+}
+class DeleteUserDto {
+  @IsString() @Length(5, 300) reason: string;
+  /** The person's email or name typed again, so an account is never deleted by mistake. */
+  @IsString() confirm: string;
+}
+class HideProfileDto {
+  @IsBoolean() hidden: boolean;
+  @IsOptional() @IsString() @MaxLength(300) reason?: string;
+}
+class RequestsQuery extends PageQuery {
+  @IsOptional() @IsString() q?: string;
+  /** waiting: posted and still open; none: open with no offer yet. */
+  @IsOptional() @IsIn(['waiting', 'none', 'hired', 'closed']) state?: string;
 }
 class SuspendDto {
   @IsString() @Length(5, 500) reason: string;
@@ -66,7 +92,7 @@ class CountryDto {
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private jobs: JobsService, private pros: ProfessionalsService, private notifications: NotificationsService, private support: SupportService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private jobs: JobsService, private pros: ProfessionalsService, private notifications: NotificationsService, private support: SupportService, private usersSvc: UsersService) {}
 
   async users(q: UsersQuery) {
     const where: Prisma.UserWhereInput = {
@@ -93,18 +119,24 @@ export class AdminService {
       where: { id },
       select: {
         id: true, name: true, email: true, phone: true, role: true, status: true, suspendedReason: true, countryCode: true, preferredLanguage: true,
-        createdAt: true, lastLoginAt: true, mfaEnabled: true,
+        createdAt: true, lastLoginAt: true, mfaEnabled: true, emailVerifiedAt: true, phoneVerifiedAt: true,
         professional: { include: { services: { include: { category: { select: { slug: true } } } }, verifications: { select: { id: true, type: true, status: true, createdAt: true } }, company: true } },
         requests: { orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, title: true, status: true, createdAt: true } },
         customerJobs: { orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, status: true, agreedPriceMinor: true, currency: true, createdAt: true } },
       },
     });
     if (!u) throw new NotFoundException();
-    const [reportsAgainst, auditTrail] = await Promise.all([
-      this.prisma.report.findMany({ where: { targetId: { in: [id, u.professional?.id ?? '-'] } }, orderBy: { createdAt: 'desc' } }),
-      this.prisma.auditLog.findMany({ where: { OR: [{ actorId: id }, { entityId: id }] }, orderBy: { createdAt: 'desc' }, take: 50 }),
+    const proId = u.professional?.id ?? '-';
+    const [reportsAgainst, auditTrail, tickets, reviewsGiven, reviewsReceived, proJobs, disputes] = await Promise.all([
+      this.prisma.report.findMany({ where: { targetId: { in: [id, proId] } }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.auditLog.findMany({ where: { OR: [{ actorId: id }, { entityId: id }, ...(u.professional ? [{ entityId: proId }] : [])] }, orderBy: { createdAt: 'desc' }, take: 50 }),
+      this.prisma.supportTicket.findMany({ where: { userId: id }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, number: true, subject: true, status: true, kind: true, createdAt: true } }),
+      this.prisma.review.findMany({ where: { customerId: id }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, overall: true, text: true, status: true, createdAt: true, jobId: true } }),
+      this.prisma.review.findMany({ where: { professionalId: proId }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, overall: true, text: true, status: true, createdAt: true, jobId: true } }),
+      this.prisma.job.findMany({ where: { professionalId: proId }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, status: true, agreedPriceMinor: true, currency: true, createdAt: true } }),
+      this.prisma.dispute.findMany({ where: { job: { OR: [{ customerId: id }, { professionalId: proId }] } }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, status: true, jobId: true, createdAt: true } }),
     ]);
-    return { ...u, reportsAgainst, auditTrail };
+    return { ...u, reportsAgainst, auditTrail, tickets, reviewsGiven, reviewsReceived, proJobs, disputes };
   }
 
   async suspend(admin: AuthUser, id: string, reason: string, ip?: string) {
@@ -129,6 +161,86 @@ export class AdminService {
     return { ok: true };
   }
 
+  // ── Changing an account ──
+
+  async editUser(admin: AuthUser, id: string, dto: EditUserDto, ip?: string) {
+    const u = await this.prisma.user.findUnique({ where: { id } });
+    if (!u || u.status === 'DELETED') throw new NotFoundException('User not found');
+    const data: Prisma.UserUpdateInput = {};
+    const changed: Record<string, unknown> = {};
+    if (dto.name !== undefined && dto.name.trim() !== u.name) { data.name = dto.name.trim(); changed.name = { from: u.name, to: data.name }; }
+    if (dto.email !== undefined) {
+      const email = dto.email.trim().toLowerCase() || null;
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('This is not a valid email address');
+      if (email !== u.email) {
+        if (!email && !u.phone) throw new BadRequestException('The person needs an email or a phone number to sign in');
+        if (email && (await this.prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' }, id: { not: id } } }))) throw new BadRequestException('Another account already uses this email');
+        data.email = email; data.emailVerifiedAt = null; changed.email = { from: u.email, to: email };
+      }
+    }
+    if (dto.phone !== undefined) {
+      const phone = dto.phone.replace(/[\s().-]/g, '') || null;
+      if (phone && !/^\+?\d{8,15}$/.test(phone)) throw new BadRequestException('This is not a valid phone number');
+      if (phone !== u.phone) {
+        if (!phone && !(data.email ?? u.email)) throw new BadRequestException('The person needs an email or a phone number to sign in');
+        if (phone && (await this.prisma.user.findFirst({ where: { phone, id: { not: id } } }))) throw new BadRequestException('Another account already uses this phone number');
+        data.phone = phone; data.phoneVerifiedAt = null; changed.phone = { from: u.phone, to: phone };
+      }
+    }
+    if (dto.emailVerified !== undefined && (data.email ?? u.email)) {
+      const was = !!u.emailVerifiedAt && data.email === undefined;
+      if (dto.emailVerified !== was) { data.emailVerifiedAt = dto.emailVerified ? new Date() : null; changed.emailVerified = dto.emailVerified; }
+    }
+    if (!Object.keys(changed).length) return this.user(id);
+    await this.prisma.user.update({ where: { id }, data });
+    await this.audit.log({ actorId: admin.id, action: 'admin.user.edit', entityType: 'User', entityId: id, metadata: { reason: dto.reason, changed }, ip });
+    if (changed.email || changed.phone) await this.notifications.notify({ userId: id, type: 'SUPPORT_UPDATED', title: 'Your account details were changed', body: 'UNRET support changed the email or phone number of your account, as you asked. If you did not ask for this, reply to us from Help right away.', data: { url: '/help' } });
+    return this.user(id);
+  }
+
+  async deleteUser(admin: AuthUser, id: string, dto: DeleteUserDto, ip?: string) {
+    const u = await this.prisma.user.findUnique({ where: { id } });
+    if (!u || u.status === 'DELETED') throw new NotFoundException('User not found');
+    if (u.role === 'ADMIN') throw new BadRequestException('Remove the person from the admin team first');
+    const typed = dto.confirm.trim().toLowerCase();
+    if (typed !== (u.email ?? '').toLowerCase() && typed !== u.name.trim().toLowerCase()) throw new BadRequestException('Type the person’s email or name exactly to confirm');
+    const active = await this.usersSvc.activeJobs(id);
+    if (active) throw new BadRequestException(`This person has ${active} job(s) still open. Cancel or complete them first (Jobs page).`);
+    await this.usersSvc.anonymize(id, admin.id, 'admin.user.delete', { reason: dto.reason, email: u.email });
+    return { ok: true };
+  }
+
+  async hideProfile(admin: AuthUser, id: string, dto: HideProfileDto, ip?: string) {
+    const pro = await this.prisma.professionalProfile.findUnique({ where: { userId: id } });
+    if (!pro) throw new NotFoundException('This person has no professional profile');
+    if (dto.hidden && (dto.reason ?? '').trim().length < 5) throw new BadRequestException('Write why the profile is hidden (at least 5 characters)');
+    await this.prisma.professionalProfile.update({ where: { id: pro.id }, data: dto.hidden ? { adminHiddenAt: new Date(), adminHiddenReason: dto.reason!.trim() } : { adminHiddenAt: null, adminHiddenReason: null } });
+    const visibility = await this.pros.recomputeVisibility(pro.id);
+    await this.audit.log({ actorId: admin.id, action: dto.hidden ? 'admin.profile.hide' : 'admin.profile.show', entityType: 'ProfessionalProfile', entityId: pro.id, metadata: { reason: dto.reason ?? null, userId: id }, ip });
+    await this.notifications.notify({ userId: id, type: 'SUPPORT_UPDATED', title: dto.hidden ? 'Your profile is hidden from search' : 'Your profile is visible again', body: dto.hidden ? `UNRET support hid your professional profile: ${dto.reason!.trim()}. Write to us from Help if you have questions.` : 'UNRET support made your professional profile visible in search again.', data: { url: '/help' } });
+    return { visibility };
+  }
+
+  // ── Requests ──
+
+  /** Posted requests, newest first: the ones waiting for an offer are where the team can help most during the beta. */
+  async requestsList(q: RequestsQuery) {
+    const open: Prisma.ServiceRequestWhereInput = { status: { in: ['PUBLISHED', 'OFFERS_RECEIVED'] } };
+    const where: Prisma.ServiceRequestWhereInput = {
+      status: { not: 'DRAFT' },
+      ...(q.state === 'waiting' ? open : q.state === 'none' ? { ...open, offers: { none: {} } } : q.state === 'hired' ? { status: 'OFFER_ACCEPTED' } : q.state === 'closed' ? { status: { in: ['CANCELLED', 'EXPIRED'] } } : {}),
+      ...(q.q ? { OR: [{ id: q.q }, { title: { contains: q.q, mode: 'insensitive' } }, { city: { contains: q.q, mode: 'insensitive' } }, { customer: { OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q, mode: 'insensitive' } }] } }] } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.serviceRequest.findMany({
+        where, orderBy: { publishedAt: 'desc' }, ...paginate(q),
+        select: { id: true, title: true, status: true, city: true, publishedAt: true, createdAt: true, customer: { select: { id: true, name: true } }, category: { select: { slug: true, translations: { select: { locale: true, name: true } } } }, _count: { select: { offers: true } } },
+      }),
+      this.prisma.serviceRequest.count({ where }),
+    ]);
+    return pageResult(rows.map((r) => ({ id: r.id, title: r.title, status: r.status, city: r.city, category: r.category.slug, categoryNames: Object.fromEntries(r.category.translations.map((x) => [x.locale, x.name])), customer: r.customer, offers: r._count.offers, publishedAt: r.publishedAt ?? r.createdAt })), total, q);
+  }
+
   // ── Dashboard ──
 
   /** Everything that needs a person, in one place; each queue only for staff allowed to act on it. */
@@ -140,15 +252,17 @@ export class AdminService {
       can('content.moderate') ? this.prisma.report.count({ where: { status: 'OPEN' } }) : null,
       can('disputes.manage') ? this.prisma.dispute.count({ where: { status: { in: ['OPEN', 'UNDER_REVIEW'] } } }) : null,
       can('verifications.manage') ? this.prisma.verification.count({ where: { status: 'PENDING' } }) : null,
-      can('payments.view') ? this.prisma.payment.count({ where: { status: 'FAILED', createdAt: { gt: weekAgo } } }) : null,
-      can('payments.view') ? this.prisma.payment.count({ where: { payoutStatus: 'HELD', status: 'SUCCEEDED', job: { status: 'COMPLETED' }, createdAt: { lt: dayAgo } } }) : null,
+      // Online payment queues only mean something while payments go through UNRET.
+      can('payments.view') && onlinePaymentsOn() ? this.prisma.payment.count({ where: { status: 'FAILED', createdAt: { gt: weekAgo } } }) : null,
+      can('payments.view') && onlinePaymentsOn() ? this.prisma.payment.count({ where: { payoutStatus: 'HELD', status: 'SUCCEEDED', job: { status: 'COMPLETED' }, createdAt: { lt: dayAgo } } }) : null,
       this.prisma.user.count({ where: { createdAt: { gt: dayAgo } } }),
       this.prisma.serviceRequest.count({ where: { publishedAt: { gt: dayAgo } } }),
       this.prisma.job.count({ where: { status: { in: ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'] } } }),
       can('tickets.manage') ? this.prisma.supportTicket.findMany({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } }, orderBy: [{ priority: 'desc' }, { lastMessageAt: 'desc' }], take: 6, include: { user: { select: { name: true } } } }) : [],
     ]);
+    const unanswered = can('jobs.manage') || can('content.moderate') ? await this.prisma.serviceRequest.count({ where: { status: 'PUBLISHED', offers: { none: {} }, publishedAt: { lt: dayAgo } } }) : null;
     const errors = can('errors.view') ? { open: await this.prisma.errorGroup.count({ where: { status: 'OPEN' } }), last24h: await this.prisma.errorEvent.count({ where: { createdAt: { gt: dayAgo } } }) } : null;
-    return { tickets, reports, disputes, verifications, failedPayments, stuckPayouts, errors, today: { newUsers, newRequests, activeJobs }, recentTickets };
+    return { tickets, reports, disputes, verifications, failedPayments, stuckPayouts, unanswered, errors, today: { newUsers, newRequests, activeJobs }, recentTickets };
   }
 
   // ── Helping users ──
@@ -660,6 +774,30 @@ export class AdminController {
     return this.admin.closeRequest(u, id, dto.note, ip);
   }
 
+  @Permission('users.edit')
+  @Patch('users/:id')
+  editUser(@CurrentUser() admin: AuthUser, @Param('id') id: string, @Body() dto: EditUserDto, @ClientIp() ip: string) {
+    return this.admin.editUser(admin, id, dto, ip);
+  }
+
+  @Permission('users.delete')
+  @Post('users/:id/delete')
+  deleteUser(@CurrentUser() admin: AuthUser, @Param('id') id: string, @Body() dto: DeleteUserDto, @ClientIp() ip: string) {
+    return this.admin.deleteUser(admin, id, dto, ip);
+  }
+
+  @Permission('users.suspend')
+  @Post('users/:id/profile-visibility')
+  hideProfile(@CurrentUser() admin: AuthUser, @Param('id') id: string, @Body() dto: HideProfileDto, @ClientIp() ip: string) {
+    return this.admin.hideProfile(admin, id, dto, ip);
+  }
+
+  @Permission('jobs.manage', 'content.moderate')
+  @Get('requests')
+  requests(@Query() q: RequestsQuery) {
+    return this.admin.requestsList(q);
+  }
+
   @Permission('analytics.view')
   @Get('analytics')
   analytics(@Query('days') days = '30') {
@@ -801,5 +939,5 @@ export class AdminController {
   }
 }
 
-@Module({ imports: [AuthModule], controllers: [AdminController], providers: [AdminService] })
+@Module({ imports: [AuthModule, UsersModule], controllers: [AdminController], providers: [AdminService] })
 export class AdminModule {}

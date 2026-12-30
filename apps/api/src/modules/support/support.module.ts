@@ -634,18 +634,6 @@ export class AdminSupportController {
   }
 }
 
-/** Settings the website and app read at start: whether this server is a beta, and for which city. */
-@ApiTags('app')
-@Controller('app')
-export class AppInfoController {
-  @Public()
-  @Get('config')
-  config() {
-    const beta = ['on', 'yes', 'true', '1'].includes(String(process.env.BETA_MODE ?? '').toLowerCase());
-    return { beta, betaCity: beta ? process.env.BETA_CITY?.trim() || null : null };
-  }
-}
-
 @Global()
-@Module({ controllers: [SupportController, AdminSupportController, AppInfoController], providers: [SupportService], exports: [SupportService] })
+@Module({ controllers: [SupportController, AdminSupportController], providers: [SupportService], exports: [SupportService] })
 export class SupportModule {}

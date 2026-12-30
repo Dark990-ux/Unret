@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { useAppConfig } from '@/components/beta';
 
 /** Where UNRET sends the money customers pay through the app. */
 export default function PayoutAccountScreen() {
@@ -29,8 +30,11 @@ export default function PayoutAccountScreen() {
   const [f, setF] = useState({ holderName: '', iban: '', showToCustomers: true });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const online = useAppConfig()?.onlinePayments;
   if (q.loading || ps.loading) return <Loader />;
   const c = ps.data?.connect;
+  // Without online payments UNRET sends no money: the IBAN is only shown to customers who pay by transfer.
+  const transfersOnly = !!c || online === false;
   const acc = q.data ?? null;
   const live = f.iban.replace(/\s/g, '').length >= 15 ? checkIban(f.iban) : null;
   const put = async (body: any) => { setBusy(true); setErr(null); try { q.setData(await api('/payments/payout-account', { method: 'PUT', body })); setEditing(false); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
@@ -52,7 +56,7 @@ export default function PayoutAccountScreen() {
       )}
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Text variant="h2">🏦 {c ? t('IBAN for bank transfers') : t('Payout account (IBAN)')}</Text>
+          <Text variant="h2">🏦 {transfersOnly ? t('IBAN for bank transfers') : t('Payout account (IBAN)')}</Text>
           {acc ? <Badge tone="green">{t('Active')}</Badge> : <Badge tone="amber">{t('Not added')}</Badge>}
         </Row>
         {acc && !editing && (
@@ -70,7 +74,7 @@ export default function PayoutAccountScreen() {
         )}
         {form && (
           <View style={{ gap: 12 }}>
-            {!acc && <Text variant="small">{c ? t('Optional: customers who pay you by bank transfer see this IBAN on the job page.') : t('Add the bank account where UNRET sends the money customers pay through the app. Deposits are sent when you start the work, the rest when the job is completed.')}</Text>}
+            {!acc && <Text variant="small">{transfersOnly ? t('Optional: customers who pay you by bank transfer see this IBAN on the job page.') : t('Add the bank account where UNRET sends the money customers pay through the app. Deposits are sent when you start the work, the rest when the job is completed.')}</Text>}
             <Field label={t('Account holder name')} required><Input value={f.holderName} onChangeText={(holderName) => setF({ ...f, holderName })} autoComplete="name" accessibilityLabel={t('Account holder name')} /></Field>
             <Field label="IBAN" required hint={live ? (live.valid ? `✓ ${t('Valid IBAN')}${live.bankCode ? ` · ${live.bankCode}` : ''}` : `✗ ${t(live.reason)}`) : 'RO49 AAAA 1B31 0075 9384 0000'}>
               <Input value={f.iban} onChangeText={(v) => setF({ ...f, iban: formatIban(v) })} autoCapitalize="characters" autoCorrect={false} accessibilityLabel="IBAN" />

@@ -3,6 +3,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { PaymentMethod, ServiceMode, Urgency } from '@prisma/client';
 import { PageQuery } from '../../common/pagination';
+import { IsPaymentMethod } from '../../common/online-payments';
 
 export class CreateRequestDto {
   @ApiProperty() @IsString() categoryId: string;
@@ -27,7 +28,7 @@ export class CreateRequestDto {
   @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) budgetMinMinor?: number;
   @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) budgetMaxMinor?: number;
   @ApiProperty({ enum: Urgency }) @IsOptional() @IsEnum(Urgency) urgency?: Urgency;
-  @ApiProperty({ enum: ['TRANSFER', 'CASH', 'PLATFORM'], required: false, description: 'How the customer intends to pay' }) @IsOptional() @IsIn(['TRANSFER', 'CASH', 'PLATFORM']) paymentMethod?: PaymentMethod;
+  @ApiProperty({ enum: ['TRANSFER', 'CASH', 'PLATFORM'], required: false, description: 'How the customer intends to pay' }) @IsOptional() @IsPaymentMethod() paymentMethod?: PaymentMethod;
   @ApiProperty({ required: false, type: [String] }) @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) attachmentKeys?: string[];
   @ApiProperty({ required: false, description: 'Publish immediately (otherwise saved as draft)' }) @IsOptional() @IsBoolean() publish?: boolean;
 }
@@ -53,7 +54,7 @@ export class UpdateRequestDto {
   @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) budgetMinMinor?: number;
   @IsOptional() @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) budgetMaxMinor?: number;
   @IsOptional() @IsEnum(Urgency) urgency?: Urgency;
-  @IsOptional() @IsIn(['TRANSFER', 'CASH', 'PLATFORM']) paymentMethod?: PaymentMethod;
+  @IsOptional() @IsPaymentMethod() paymentMethod?: PaymentMethod;
 }
 
 export class ListRequestsQuery extends PageQuery {

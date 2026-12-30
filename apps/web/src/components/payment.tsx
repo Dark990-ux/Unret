@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { dateTime, majorToMinor, money } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Alert, Badge, Button, Field, Input, Tone, cx } from './ui';
+import { useAppConfig } from './beta';
 
 export type Method = 'TRANSFER' | 'CASH' | 'PLATFORM';
 export const METHODS: { value: Method; icon: string; title: string; text: string }[] = [
@@ -17,9 +18,12 @@ export const methodIcon = (m: string | null | undefined) => (m === 'CASH' ? 'ðŸ’
 
 export function PaymentMethodPicker({ value, onChange, name = 'payment-method' }: { value: Method | null; onChange: (m: Method) => void; name?: string }) {
   const { t } = useT();
+  // Without online payments (free launch) the customer pays the professional directly: cash or transfer.
+  const online = useAppConfig()?.onlinePayments ?? true;
+  const methods = METHODS.filter((m) => online || m.value !== 'PLATFORM');
   return (
-    <div role="radiogroup" aria-label={t('How will you pay?')} className="grid gap-2 sm:grid-cols-3">
-      {METHODS.map((m) => {
+    <div role="radiogroup" aria-label={t('How will you pay?')} className={cx('grid gap-2', methods.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+      {methods.map((m) => {
         const on = value === m.value;
         return (
           <label key={m.value} className={cx('flex cursor-pointer gap-3 rounded-xl border p-3 text-sm transition-colors', on ? 'border-2 border-brand-600 bg-brand-50 dark:bg-brand-900/30' : 'border-surface-line hover:border-brand-400 dark:border-white/15')}>
@@ -179,7 +183,7 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
         {rows.map(([k, v, strong]) => (<Fragment key={k}><dt className="text-ink-muted">{k}</dt><dd className={cx('text-right tabular-nums', strong ? 'font-bold text-ink dark:text-white' : 'text-ink dark:text-white')}>{v}</dd></Fragment>))}
       </dl>
       {deposit && job.depositNote && <p className="text-xs text-ink-muted">ðŸ’° {t('Deposit for')}: {job.depositNote}</p>}
-      {isCustomer && s.remainingMinor > 0 && !usedDiscount && (platform ? can('pay_online') : can('change_payment_method')) && (
+      {isCustomer && job.onlinePayments !== false && s.remainingMinor > 0 && !usedDiscount && (platform ? can('pay_online') : can('change_payment_method')) && (
         <CouponField jobId={job.id} coupon={coupon} platform={platform} onUpdated={onUpdated} />
       )}
       <p className="text-sm text-ink-soft dark:text-white/70">{text}</p>

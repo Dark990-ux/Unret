@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell, Briefcase, Calendar, ChevronDown, ClipboardList, Globe, Inbox, LayoutDashboard, LogOut, Menu, MessageSquare,
-  Search, Settings, Shield, ShieldCheck, Star, User, Users, Wallet, X, Heart, BarChart3, PieChart, FolderTree, Flag, Scale, CreditCard, ScrollText, Landmark, AlertTriangle, Building2, Plus, Archive, Bug, LifeBuoy, UserCog,
+  Search, Settings, Shield, ShieldCheck, Star, User, Users, Wallet, X, Heart, BarChart3, PieChart, FolderTree, Flag, Scale, CreditCard, ScrollText, Landmark, AlertTriangle, Building2, Plus, Archive, Bug, LifeBuoy, UserCog, Megaphone, SlidersHorizontal,
   FileText, Gift,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -14,7 +14,7 @@ import { useT, LOCALES } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { useRealtime } from '@/lib/realtime';
 import { ThemeButton, ThemeSwitch } from './theme';
-import { BetaBadge } from './beta';
+import { BetaBadge, useAppConfig } from './beta';
 import { Avatar, Button, PageLoader, cx } from './ui';
 
 export function Logo({ className }: { className?: string }) {
@@ -187,6 +187,8 @@ function MenuItem({ href, onClick, icon, children }: { href?: string; onClick?: 
 
 export function Footer() {
   const { t } = useT();
+  // Company details: what the owner saved in Administration → Site settings (the built-in ones until the page loads).
+  const co = { ...COMPANY, ...(useAppConfig()?.company ?? {}) };
   return (
     <footer className="mt-20 border-t border-surface-line bg-surface-sunk/60 dark:border-white/10 dark:bg-white/[0.02]">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
@@ -203,8 +205,8 @@ export function Footer() {
       <div className="border-t border-surface-line dark:border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <p className="text-xs leading-relaxed text-ink-muted" data-testid="company-details">
-            {COMPANY.legalName} · {t('Fiscal code')} {COMPANY.cui} · {t('Trade register')} {COMPANY.tradeRegister} · {COMPANY.address} · {COMPANY.email}
-            {Object.values(COMPANY).some(isPlaceholder) && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">{t('company details to complete')}</span>}
+            {co.legalName} · {t('Fiscal code')} {co.cui} · {t('Trade register')} {co.tradeRegister} · {co.address} · {co.email}
+            {Object.values(co).some((v) => isPlaceholder(String(v))) && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">{t('company details to complete')}</span>}
           </p>
           <div className="flex flex-wrap gap-2">
             <a href={CONSUMER_LINKS.anpcSal} target="_blank" rel="noopener noreferrer" data-testid="anpc-sal"
@@ -308,6 +310,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { href: '/admin/support', label: t('Support'), icon: <LifeBuoy className="h-4 w-4" />, perm: 'tickets.manage' },
     { href: '/admin/support/register', label: t('Problem register'), icon: <Archive className="h-4 w-4" />, perm: ['tickets.manage', 'audit.view'] },
     { href: '/admin/users', label: t('Users'), icon: <Users className="h-4 w-4" />, perm: 'users.view' },
+    { href: '/admin/requests', label: t('Requests'), icon: <ClipboardList className="h-4 w-4" />, perm: ['jobs.manage', 'content.moderate'] },
     { href: '/admin/jobs', label: t('Jobs'), icon: <Briefcase className="h-4 w-4" />, perm: 'jobs.manage' },
     { href: '/admin/disputes', label: t('Disputes'), icon: <Scale className="h-4 w-4" />, perm: 'disputes.manage' },
     { href: '/admin/reports', label: t('Reports'), icon: <Flag className="h-4 w-4" />, perm: 'content.moderate' },
@@ -321,6 +324,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { href: '/admin/categories', label: t('Categories'), icon: <FolderTree className="h-4 w-4" />, perm: 'catalog.manage' },
     { href: '/admin/countries', label: t('Countries'), icon: <Landmark className="h-4 w-4" />, perm: 'catalog.manage' },
     { href: '/admin/team', label: t('Admin team'), icon: <UserCog className="h-4 w-4" />, perm: 'dashboard.view' },
+    { href: '/admin/broadcast', label: t('Message to everyone'), icon: <Megaphone className="h-4 w-4" />, perm: 'users.broadcast' },
+    { href: '/admin/site', label: t('Site settings'), icon: <SlidersHorizontal className="h-4 w-4" />, perm: 'settings.manage' },
     { href: '/admin/errors', label: t('Errors'), icon: <Bug className="h-4 w-4" />, perm: 'errors.view' },
     { href: '/admin/audit', label: t('Audit log'), icon: <ScrollText className="h-4 w-4" />, perm: 'audit.view' },
   ];

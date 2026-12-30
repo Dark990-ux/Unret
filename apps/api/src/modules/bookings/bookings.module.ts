@@ -16,6 +16,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { RequestsModule } from '../requests/requests.module';
 import { PhoneService } from '../phone/phone.module';
 import { RequestsService } from '../requests/requests.service';
+import { IsPaymentMethod } from '../../common/online-payments';
 
 /** Bookings must start at least this many hours from now, so the professional can get there. */
 export const INSTANT_MIN_LEAD_HOURS = Number(process.env.INSTANT_MIN_LEAD_HOURS ?? 3);
@@ -40,7 +41,7 @@ class BookDto {
   @IsOptional() @IsString() @MaxLength(300) addressText?: string;
   /** Anything the professional should know ("3rd floor, the socket in the kitchen"). */
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
-  @IsIn(['TRANSFER', 'CASH', 'PLATFORM']) paymentMethod: PaymentMethod;
+  @IsPaymentMethod() paymentMethod: PaymentMethod;
 }
 
 /**

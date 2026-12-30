@@ -230,7 +230,7 @@ export class ProfessionalsService {
     });
     const c = this.completeness(p);
     let visibility: ProfileVisibility = c.allDone ? 'PUBLIC' : c.essentialsDone ? 'LIMITED' : 'HIDDEN';
-    if (p.user.status !== 'ACTIVE') visibility = 'HIDDEN';
+    if (p.user.status !== 'ACTIVE' || p.adminHiddenAt) visibility = 'HIDDEN';
     if (visibility !== p.visibility) await this.prisma.professionalProfile.update({ where: { id: pid }, data: { visibility } });
     return visibility;
   }

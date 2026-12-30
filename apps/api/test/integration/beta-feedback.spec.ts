@@ -7,9 +7,9 @@ beforeAll(async () => { process.env.BETA_MODE = 'on'; process.env.BETA_CITY = 'C
 afterAll(async () => { delete process.env.BETA_MODE; delete process.env.BETA_CITY; await api.close(); });
 
 it('tells the website and app that this is a beta, and for which city', async () => {
-  expect(await api.ok('/app/config')).toEqual({ beta: true, betaCity: 'Cluj-Napoca' });
+  expect(await api.ok('/app/config')).toMatchObject({ beta: true, betaCity: 'Cluj-Napoca', notice: null });
   process.env.BETA_MODE = 'off';
-  expect(await api.ok('/app/config')).toEqual({ beta: false, betaCity: null });
+  expect(await api.ok('/app/config')).toMatchObject({ beta: false, betaCity: null });
   process.env.BETA_MODE = 'on';
 });
 

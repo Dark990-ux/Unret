@@ -3,7 +3,7 @@
 > **Quickest way:** [share-the-app.md](share-the-app.md) does all of this with one installer command and builds the
 > Android app on GitHub. This page explains the same setup by hand.
 
-A public UNRET site for testers: real accounts, chat and notifications, **simulated payments** (nobody pays real money),
+A public UNRET site for testers: real accounts, chat and notifications, **no payments through UNRET** (customers pay professionals directly),
 HTTPS with a free certificate. It uses `docker-compose.beta.yml`.
 
 ## What you need
@@ -80,5 +80,6 @@ Expo gives a link to an installable Android file (APK) you can send to testers. 
 
 ## Before real customers
 
-The beta allows simulated payments. For the real launch follow [production.md](production.md): Stripe, SMS,
-company details and the reviewed legal texts.
+The beta runs with `PAYMENT_PROVIDER=none`: customers pay professionals directly. For a test site with simulated card
+payments set `PAYMENT_PROVIDER=mock` and `ALLOW_SIMULATED_PAYMENTS=yes`. For card payments through UNRET follow
+[payments.md](payments.md) and [production.md](production.md).

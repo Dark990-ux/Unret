@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { ONLINE_PAYMENTS_OFF } from '../../common/online-payments';
 import { randomUUID } from 'crypto';
 
 export interface CreateIntentInput {
@@ -89,4 +90,21 @@ export class MockPaymentProvider implements PaymentProvider {
   parseWebhook() {
     return null;
   }
+}
+
+/**
+ * PAYMENT_PROVIDER=none: no online payments. Customers pay professionals directly (cash or transfer) and UNRET
+ * only records what was agreed and confirmed. Anything that would move money through UNRET is refused.
+ */
+@Injectable()
+export class NoPaymentProvider implements PaymentProvider {
+  readonly name = 'none';
+  readonly usesPayeeAccounts = false;
+  private off(): never { throw new BadRequestException(ONLINE_PAYMENTS_OFF); }
+  async createIntent(): Promise<PaymentIntent> { return this.off(); }
+  async paymentStatus() { return 'PENDING' as const; }
+  async cancelIntent() { /* nothing to close */ }
+  async refund(): Promise<{ ok: boolean }> { return this.off(); }
+  async payout(): Promise<{ reference: string }> { return this.off(); }
+  parseWebhook() { return null; }
 }

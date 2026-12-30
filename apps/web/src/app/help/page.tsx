@@ -8,6 +8,10 @@ import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { useAppConfig } from '@/components/beta';
+
+/** Without online payments (free launch): how paying works then. */
+const DIRECT_PAY_ANSWER = 'You pay the professional directly, by cash, card or bank transfer, as you agree in the offer. The professional confirms in the app when the money arrives. UNRET does not take payments and charges no fee.';
 
 const FAQ: [string, string][] = [
   ['How do I get offers for a job?', 'Post a request with a clear description and photos. Matching professionals near you send offers; you compare them and accept the one you like.'],
@@ -20,6 +24,7 @@ export default function HelpPage() {
   const { t, intl } = useT();
   const { me } = useAuth();
   const tickets = useApi<{ items: any[] }>(me ? '/support/tickets' : null);
+  const online = useAppConfig()?.onlinePayments ?? true;
   return (
     <Container className="max-w-4xl">
       <PageHeader title={t('Help & support')} subtitle={t('Find an answer, or write to the team that runs UNRET. We usually reply within one working day.')} />
@@ -62,7 +67,7 @@ export default function HelpPage() {
       <section className="mt-8">
         <h2 className="mb-3 font-semibold text-ink dark:text-white">{t('Common questions')}</h2>
         <Card className="divide-y divide-surface-line dark:divide-white/10">
-          {FAQ.map(([q, a]) => (
+          {FAQ.map(([q, a0]) => [q, q === 'How do payments work?' && !online ? DIRECT_PAY_ANSWER : a0]).map(([q, a]) => (
             <details key={q} className="group p-4">
               <summary className="cursor-pointer list-none font-medium text-ink marker:hidden dark:text-white">{t(q)}<span className="float-right text-ink-muted group-open:rotate-90">›</span></summary>
               <p className="mt-2 text-sm text-ink-soft dark:text-white/70">{t(a)}</p>

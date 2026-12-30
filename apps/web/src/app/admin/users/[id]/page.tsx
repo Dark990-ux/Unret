@@ -34,7 +34,7 @@ function UserDetail() {
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="p-5">
           <h2 className="mb-3 font-semibold">{t('Account')}</h2>
-          <KeyValue items={[[t('Email'), u.email ?? '—'], [t('Phone'), u.phone ?? '—'], [t('Country'), u.countryCode], [t('Language'), u.preferredLanguage], [t('Joined'), dateTime(u.createdAt, intl)], [t('Last login'), dateTime(u.lastLoginAt, intl)], [t('Role'), t(codeWord(u.role, ROLE_WORDS))], ['MFA', u.mfaEnabled ? t('Enabled') : t('Disabled')]]} />
+          <KeyValue items={[[t('Email'), u.email ?? '—'], [t('Phone'), u.phone ?? '—'], [t('Country'), u.countryCode], [t('Language'), u.preferredLanguage], [t('Joined'), dateTime(u.createdAt, intl)], [t('Last login'), dateTime(u.lastLoginAt, intl)], [t('Role'), t(codeWord(u.role, ROLE_WORDS))], ['MFA', u.mfaEnabled ? t('Enabled') : t('Disabled')], [t('Email confirmed'), u.email ? (u.emailVerifiedAt ? `✓ ${dateTime(u.emailVerifiedAt, intl)}` : t('No')) : '—'], [t('Phone confirmed'), u.phone ? (u.phoneVerifiedAt ? '✓' : t('No')) : '—'], ...(u.professional?.adminHiddenAt ? [[t('Hidden by UNRET'), u.professional.adminHiddenReason ?? '✓'] as [string, string]] : [])]} />
         </Card>
         {u.professional && (
           <Card className="p-5">
@@ -44,6 +44,8 @@ function UserDetail() {
           </Card>
         )}
         <HelpTools u={u} onDone={reload} />
+        <AccountTools u={u} onDone={reload} />
+        <ActivityCards u={u} />
         <Card className="p-5">
           <h2 className="mb-3 font-semibold">{t('Recent requests and jobs')}</h2>
           <ul className="space-y-1.5 text-sm">
@@ -123,5 +125,106 @@ function HelpTools({ u, onDone }: { u: any; onDone: () => void }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** The owner's tools: correct someone's details, hide a professional profile, delete an account. Every change is logged. */
+function AccountTools({ u, onDone }: { u: any; onDone: () => void }) {
+  const { t } = useT();
+  const { me } = useAuth();
+  const perms: string[] = (me as any)?.adminPermissions ?? [];
+  const can = (p: string) => perms.includes(p);
+  const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
+  const [edit, setEdit] = useState<{ name: string; email: string; phone: string; emailVerified: boolean; reason: string } | null>(null);
+  const [hide, setHide] = useState<string | null>(null);
+  const [del, setDel] = useState<{ step: 1 | 2; reason: string; confirm: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<any>, ok: string, after?: () => void) => {
+    setBusy(true); setMsg(null);
+    try { await fn(); setMsg({ tone: 'green', text: ok }); after?.(); onDone(); } catch (e) { setMsg({ tone: 'red', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  const isPro = !!u.professional;
+  if (u.status === 'DELETED' || u.role === 'ADMIN' || (!can('users.edit') && !can('users.delete') && !(isPro && can('users.suspend')))) return null;
+  const hidden = !!u.professional?.adminHiddenAt;
+  return (
+    <Card className="space-y-4 p-5 xl:col-span-2" data-testid="account-tools">
+      <h2 className="font-semibold">{t('Change this account')}</h2>
+      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      <div className="flex flex-wrap gap-2">
+        {can('users.edit') && <Button size="sm" variant="outline" onClick={() => setEdit({ name: u.name, email: u.email ?? '', phone: u.phone ?? '', emailVerified: !!u.emailVerifiedAt, reason: '' })}>✏️ {t('Edit name, email or phone')}</Button>}
+        {isPro && can('users.suspend') && (hidden
+          ? <Button size="sm" variant="outline" loading={busy} onClick={() => run(() => api(`/admin/users/${u.id}/profile-visibility`, { body: { hidden: false } }), t('The profile is visible in search again.'))}>👁️ {t('Show the profile in search again')}</Button>
+          : <Button size="sm" variant="outline" onClick={() => setHide('')}>🙈 {t('Hide the profile from search')}</Button>)}
+        {can('users.delete') && <Button size="sm" variant="danger" onClick={() => setDel({ step: 1, reason: '', confirm: '' })}>🗑️ {t('Delete account')}</Button>}
+      </div>
+
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={t('Edit name, email or phone')}>
+        {edit && (
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => api(`/admin/users/${u.id}`, { method: 'PATCH', body: edit }), t('Saved. The person was told about the change.'), () => setEdit(null)); }}>
+            <Field label={t('Name')} required><Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} minLength={2} required /></Field>
+            <Field label={t('Email')}><Input type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></Field>
+            <Field label={t('Phone')}><Input value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.emailVerified} onChange={(e) => setEdit({ ...edit, emailVerified: e.target.checked })} className="h-4 w-4 accent-brand-700" />{t('The email is confirmed (only if you checked it belongs to this person)')}</label>
+            <Field label={t('Why? (saved in the audit log)')} required><Input value={edit.reason} onChange={(e) => setEdit({ ...edit, reason: e.target.value })} placeholder={t('e.g. Ticket #1012, asked to change her email')} required minLength={3} /></Field>
+            <Alert tone="amber">{t('Change an email or phone only after you are sure who you are talking to: whoever has them can sign in.')}</Alert>
+            <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setEdit(null)}>{t('Cancel')}</Button><Button type="submit" loading={busy} disabled={edit.reason.trim().length < 3}>{t('Save')}</Button></div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={hide !== null} onClose={() => setHide(null)} title={t('Hide the profile from search')}>
+        <div className="space-y-3">
+          <p className="text-sm text-ink-soft">{t('Nobody finds this professional in search or gets them in matches until you show the profile again. Their account, jobs and messages keep working. They are told why.')}</p>
+          <Field label={t('Reason (the professional sees it)')} required><Textarea value={hide ?? ''} onChange={(e) => setHide(e.target.value)} /></Field>
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setHide(null)}>{t('Cancel')}</Button><Button variant="danger" loading={busy} disabled={(hide ?? '').trim().length < 5} onClick={() => run(() => api(`/admin/users/${u.id}/profile-visibility`, { body: { hidden: true, reason: hide } }), t('The profile is hidden from search.'), () => setHide(null))}>{t('Hide profile')}</Button></div>
+        </div>
+      </Modal>
+
+      <Modal open={!!del} onClose={() => setDel(null)} title={t('Delete account')}>
+        {del && (del.step === 1 ? (
+          <div className="space-y-3">
+            <Alert tone="red">{t('This action is irreversible. The name, email, phone, photos and addresses are removed for good; jobs, payments and reviews stay without the personal details. Use it when the person asks, or when the law requires it.')}</Alert>
+            <Field label={t('Why? (saved in the audit log)')} required><Input value={del.reason} onChange={(e) => setDel({ ...del, reason: e.target.value })} placeholder={t('e.g. Asked by email on 12 January')} /></Field>
+            <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setDel(null)}>{t('Cancel')}</Button><Button variant="danger" disabled={del.reason.trim().length < 5} onClick={() => setDel({ ...del, step: 2 })}>{t('Continue')}</Button></div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-ink-soft">{t('To confirm, type the person’s email or name exactly:')} <b>{u.email ?? u.name}</b></p>
+            <Input value={del.confirm} onChange={(e) => setDel({ ...del, confirm: e.target.value })} autoComplete="off" aria-label={t('Email or name')} />
+            <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setDel({ ...del, step: 1 })}>‹ {t('Back')}</Button><Button variant="danger" loading={busy} disabled={![u.email ?? '', u.name].map((x: string) => x.toLowerCase()).includes(del.confirm.trim().toLowerCase()) || !del.confirm.trim()} onClick={() => run(() => api(`/admin/users/${u.id}/delete`, { body: { reason: del.reason, confirm: del.confirm } }), t('The account was deleted.'), () => setDel(null))}>{t('Delete for good')}</Button></div>
+          </div>
+        ))}
+      </Modal>
+    </Card>
+  );
+}
+
+/** What the person did on UNRET: support tickets, reviews, jobs as a professional, disputes. */
+function ActivityCards({ u }: { u: any }) {
+  const { t, intl } = useT();
+  const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  return (
+    <>
+      <Card className="p-5">
+        <h2 className="mb-3 font-semibold">{t('Support tickets')} ({u.tickets.length})</h2>
+        {u.tickets.length ? <ul className="space-y-1.5 text-sm">{u.tickets.map((x: any) => <li key={x.id} className="flex justify-between gap-2"><Link href={`/admin/support/${x.id}`} className="truncate text-brand-700">#{x.number} · {x.subject}</Link><StatusBadge status={x.status} /></li>)}</ul> : <p className="text-sm text-ink-muted">{t('None')}</p>}
+      </Card>
+      <Card className="p-5">
+        <h2 className="mb-3 font-semibold">{t('Disputes')} ({u.disputes.length})</h2>
+        {u.disputes.length ? <ul className="space-y-1.5 text-sm">{u.disputes.map((x: any) => <li key={x.id} className="flex justify-between gap-2"><Link href={`/jobs/${x.jobId}`} className="text-brand-700">{t('Job')} · {dateTime(x.createdAt, intl)}</Link><StatusBadge status={x.status} /></li>)}</ul> : <p className="text-sm text-ink-muted">{t('None')}</p>}
+      </Card>
+      {u.professional && (
+        <Card className="p-5">
+          <h2 className="mb-3 font-semibold">{t('Jobs as a professional')} ({u.proJobs.length})</h2>
+          {u.proJobs.length ? <ul className="space-y-1.5 text-sm">{u.proJobs.map((j: any) => <li key={j.id} className="flex justify-between gap-2"><Link href={`/jobs/${j.id}`} className="text-brand-700">{t('Job')} · {money(j.agreedPriceMinor, j.currency, intl)} · {dateTime(j.createdAt, intl)}</Link><StatusBadge status={j.status} /></li>)}</ul> : <p className="text-sm text-ink-muted">{t('None')}</p>}
+        </Card>
+      )}
+      <Card className="p-5">
+        <h2 className="mb-3 font-semibold">{u.professional ? t('Reviews received') : t('Reviews written')} ({(u.professional ? u.reviewsReceived : u.reviewsGiven).length})</h2>
+        {(u.professional ? u.reviewsReceived : u.reviewsGiven).length ? (
+          <ul className="space-y-2 text-sm">{(u.professional ? u.reviewsReceived : u.reviewsGiven).map((r: any) => <li key={r.id}><span className="text-amber-500" aria-label={`${r.overall}/5`}>{stars(r.overall)}</span> <StatusBadge status={r.status} /> <span className="text-ink-soft">{r.text ?? ''}</span></li>)}</ul>
+        ) : <p className="text-sm text-ink-muted">{t('None')}</p>}
+      </Card>
+    </>
   );
 }

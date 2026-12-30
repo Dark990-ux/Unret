@@ -20,8 +20,9 @@ import { PAYMENT_PROVIDER, PayoutsService } from './payouts.service';
 import { StripePaymentProvider } from './stripe.provider';
 import { CouponsService } from '../coupons/coupons.module';
 import { CodeDto } from '../coupons/coupons.module';
-import { MockPaymentProvider, PaymentProvider } from './provider';
+import { MockPaymentProvider, NoPaymentProvider, PaymentProvider } from './provider';
 import { isProduction } from '../../common/production-check';
+import { IsPaymentMethod, onlinePaymentsOn } from '../../common/online-payments';
 
 type Part = 'deposit' | 'balance' | 'full';
 class PartDto {
@@ -47,7 +48,7 @@ class MarkPaidDto {
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 class MethodDto {
-  @IsEnum(PaymentMethod) method: PaymentMethod;
+  @IsPaymentMethod() method: PaymentMethod;
 }
 class RefundDto {
   @IsInt() @Min(1) @Max(MAX_MONEY_MINOR) amountMinor: number;
@@ -204,6 +205,7 @@ export class PaymentsService {
 
   /** Coupon code for the job's payment through UNRET (checked against the amount still to pay). */
   async applyCoupon(user: AuthUser, jobId: string, code: string) {
+    if (!onlinePaymentsOn()) throw new BadRequestException('Discount codes work only with payments through UNRET, which are not available.');
     const { job, role } = await this.jobs.access(user, jobId);
     if (role !== 'customer') throw new ForbiddenException('Only the customer can use a code');
     if (!PAYABLE_JOB.includes(job.status)) throw new BadRequestException('This job cannot be paid');
@@ -569,6 +571,7 @@ export class PaymentsController {
       inject: [ConfigService, MockPaymentProvider],
       useFactory: (config: ConfigService, mock: MockPaymentProvider) => {
         const name = config.get('PAYMENT_PROVIDER') ?? 'mock';
+        if (name === 'none') return new NoPaymentProvider();
         if (name === 'mock') {
           if (isProduction() && process.env.ALLOW_SIMULATED_PAYMENTS !== 'yes') throw new Error('Simulated payments (PAYMENT_PROVIDER=mock) are not allowed in production. Use PAYMENT_PROVIDER=stripe (see docs/payments.md).');
           return mock;
@@ -578,7 +581,7 @@ export class PaymentsController {
           if (!key) throw new Error('PAYMENT_PROVIDER=stripe needs STRIPE_SECRET_KEY (see docs/payments.md)');
           return new StripePaymentProvider(key, config.get<string>('STRIPE_WEBHOOK_SECRET'), config.get<string>('STRIPE_API_BASE') || undefined);
         }
-        throw new Error(`Unknown PAYMENT_PROVIDER "${name}". Use "mock" or "stripe".`);
+        throw new Error(`Unknown PAYMENT_PROVIDER "${name}". Use "none", "mock" or "stripe".`);
       },
     },
   ],

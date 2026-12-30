@@ -9,6 +9,9 @@ import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 import { useRealtime } from '@/lib/realtime';
 import { ticketRef } from '@/lib/support';
+import { useAppConfig } from '@/components/beta';
+
+const DIRECT_PAY_ANSWER = 'You pay the professional directly, by cash, card or bank transfer, as you agree in the offer. The professional confirms in the app when the money arrives. UNRET does not take payments and charges no fee.';
 
 const FAQ: [string, string][] = [
   ['How do I get offers for a job?', 'Post a request with a clear description and photos. Matching professionals near you send offers; you compare them and accept the one you like.'],
@@ -20,6 +23,7 @@ const FAQ: [string, string][] = [
 export default function Help() {
   const th = useTheme();
   const { t, intl } = useT();
+  const online = useAppConfig()?.onlinePayments ?? true;
   const { me } = useAuth();
   const tickets = useApi<{ items: any[] }>(me ? '/support/tickets' : null);
   useRealtime('support', () => tickets.reload());
@@ -55,7 +59,7 @@ export default function Help() {
       )}
       <Section title={t('Common questions')}>
         <Card style={{ gap: 0 }}>
-          {FAQ.map(([q, a], i) => (
+          {FAQ.map(([q, a0]) => [q, q === 'How do payments work?' && !online ? DIRECT_PAY_ANSWER : a0]).map(([q, a], i) => (
             <Pressable key={q} onPress={() => setOpen(open === q ? null : q)} accessibilityRole="button" style={{ paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: th.line, gap: 6 }}>
               <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}><Text variant="label" style={{ flex: 1 }}>{t(q)}</Text><Text style={{ color: th.muted }}>{open === q ? '−' : '+'}</Text></Row>
               {open === q && <Text variant="small">{t(a)}</Text>}

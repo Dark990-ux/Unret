@@ -7,10 +7,14 @@ import { money } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Alert, Badge, Button, Card, Checkbox, Field, Input } from './ui-exports';
 import { formatIban } from './payment';
+import { useAppConfig } from './beta';
 
 /** Professional's bank account (IBAN) where UNRET sends online payments; optionally shown to customers paying by transfer. */
-export function PayoutAccountCard({ transfersOnly = false }: { transfersOnly?: boolean }) {
+export function PayoutAccountCard({ transfersOnly: only = false }: { transfersOnly?: boolean }) {
   const { t, intl } = useT();
+  // Without online payments UNRET sends no money: the IBAN is only shown to customers who pay by transfer.
+  const online = useAppConfig()?.onlinePayments;
+  const transfersOnly = only || online === false;
   const [acc, setAcc] = useState<any | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const [f, setF] = useState({ holderName: '', iban: '', showToCustomers: true });

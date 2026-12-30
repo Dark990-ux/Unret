@@ -23,6 +23,10 @@ export const ADMIN_PERMISSIONS = {
   'audit.view': 'See the audit log',
   'team.manage': 'Add and remove administrators',
   'errors.view': 'See errors from the app, website and server, and mark them fixed',
+  'users.edit': 'Change a person’s name, email or phone, and mark the email confirmed',
+  'users.delete': 'Delete an account for good (when the person asks, or by law)',
+  'users.broadcast': 'Send a message to everyone, all customers or all professionals',
+  'settings.manage': 'Change site settings: beta label, notice banner, company details',
 } as const;
 export type AdminPermission = keyof typeof ADMIN_PERMISSIONS;
 

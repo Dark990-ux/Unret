@@ -2,6 +2,7 @@ import { MAX_MONEY_MINOR } from '../../common/money';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min } from 'class-validator';
 import { OfferPriceType, PaymentMethod } from '@prisma/client';
+import { IsPaymentMethod } from '../../common/online-payments';
 
 export class OfferTermsDto {
   @ApiProperty({ description: 'Price in minor units (e.g. bani for RON)' }) @IsInt() @Min(0) @Max(MAX_MONEY_MINOR) priceMinor: number;
@@ -31,7 +32,7 @@ export class ReviseOfferDto extends OfferTermsDto {
 export class AcceptOfferDto {
   @ApiProperty({ description: 'Revision number the customer is accepting (guards against accepting a stale version)' })
   @IsInt() @Min(1) revision: number;
-  @ApiProperty({ enum: ['TRANSFER', 'CASH', 'PLATFORM'] }) @IsOptional() @IsIn(['TRANSFER', 'CASH', 'PLATFORM']) paymentMethod?: PaymentMethod;
+  @ApiProperty({ enum: ['TRANSFER', 'CASH', 'PLATFORM'] }) @IsOptional() @IsPaymentMethod() paymentMethod?: PaymentMethod;
 }
 
 export class ReasonDto {

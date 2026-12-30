@@ -67,6 +67,16 @@ and emails work without that.
 
 ## Before real customers and real money
 
-The installer starts the **beta**: payments are simulated, and every screen has a "Beta" label and a "Feedback"
-button. For the real launch follow [production.md](production.md): company details, Stripe, legal texts reviewed
-by a lawyer, then set `BETA_MODE=off` in `/opt/unret/.env` and run the installer again.
+The installer starts UNRET **free**: customers pay professionals directly (cash, card or bank transfer), no money
+goes through UNRET, and nobody pays a fee (`PAYMENT_PROVIDER=none`). Every screen has a "Beta" label and a
+"Feedback" button.
+
+Before you invite people:
+
+1. **Administration → Site settings**: fill in the company details (they appear at the bottom of every page and
+   in the terms). The same page shows what the server is connected to.
+2. **Email**: without it, nobody can reset a forgotten password. The installer asks for it; you can add it later
+   (`SMTP_*` in `/opt/unret/.env`, see [email.md](email.md)) and run the installer again.
+3. Have a lawyer read **Terms** and **Privacy** (both are drafts written from what the app really does).
+4. When the beta ends, switch the "Beta" label off in **Site settings**. To take card payments later, see
+   [payments.md](payments.md).

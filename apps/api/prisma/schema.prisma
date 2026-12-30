@@ -331,6 +331,9 @@ model ProfessionalProfile {
   emergencyAvailable Boolean                 @default(false)
   acceptingRequests  Boolean                 @default(true) // "temporarily pause new requests"
   visibility         ProfileVisibility       @default(HIDDEN)
+  /// Hidden from search by the UNRET team (with the reason); stays hidden until the team shows it again.
+  adminHiddenAt      DateTime?
+  adminHiddenReason  String?
   timezone           String                  @default("Europe/Bucharest")
   // Denormalized reputation counters — recomputed by ReviewsService / JobsService.
   ratingAvg          Float                   @default(0)
@@ -1534,4 +1537,12 @@ model UsedChallenge {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+/// Site settings the owner changes from Administration → Site settings (beta label, notice banner, company details).
+model SiteSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
 }

@@ -61,9 +61,10 @@ services:
       BETA_MODE: ${BETA_MODE:-on}
       BETA_CITY: ${BETA_CITY:-}
       PUBLIC_WEB_URL: https://${DOMAIN}
-      # Beta: payments are simulated, nobody pays real money. Switch to Stripe test mode with PAYMENT_PROVIDER=stripe.
-      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
-      ALLOW_SIMULATED_PAYMENTS: ${ALLOW_SIMULATED_PAYMENTS:-yes}
+      # Payments: "none" = customers pay professionals directly, no money goes through UNRET (free launch).
+      # "mock" simulates online payments for a test site; "stripe" takes real card payments (docs/payments.md).
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-none}
+      ALLOW_SIMULATED_PAYMENTS: ${ALLOW_SIMULATED_PAYMENTS:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       # No demo accounts with a published password; the first administrator comes from .env.

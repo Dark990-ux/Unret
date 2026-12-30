@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, Briefcase, CreditCard, Flag, LifeBuoy, Scale, ShieldCheck, UserPlus, Bug } from 'lucide-react';
+import { AlertTriangle, Briefcase, CreditCard, Flag, LifeBuoy, Scale, ShieldCheck, UserPlus, Bug, ClipboardList } from 'lucide-react';
 import { Card, PageHeader, PageLoader, StatusBadge, cx } from '@/components/ui-exports';
 import { AdminShell } from '@/components/shell';
 import { ticketRef } from '@/components/support';
@@ -37,6 +37,7 @@ function Overview() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {o.tickets && queue('/admin/support', <LifeBuoy className="h-4 w-4" />, 'Open tickets', o.tickets.open, t('{n} not assigned · {m} yours', { n: o.tickets.unassigned, m: o.tickets.mine }))}
         {o.tickets && queue('/admin/support?priority=URGENT', <AlertTriangle className="h-4 w-4" />, 'Urgent tickets', o.tickets.urgent, undefined, true)}
+        {queue('/admin/requests', <ClipboardList className="h-4 w-4" />, 'Requests with no offer (24h+)', o.unanswered ?? null, t('Tell a professional about them'), (o.unanswered ?? 0) > 0)}
         {queue('/admin/disputes', <Scale className="h-4 w-4" />, 'Open disputes', o.disputes, undefined, true)}
         {queue('/admin/reports', <Flag className="h-4 w-4" />, 'Reports to review', o.reports)}
         {queue('/admin/verifications', <ShieldCheck className="h-4 w-4" />, 'Verifications waiting', o.verifications)}

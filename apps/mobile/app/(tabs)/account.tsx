@@ -13,6 +13,7 @@ import { money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
 import Constants from 'expo-constants';
+import { WEB_ORIGIN } from '@/lib/api-origin';
 
 const openSection = (section: SettingsSection) => router.push({ pathname: '/settings', params: { section } });
 
@@ -21,6 +22,7 @@ export default function Account() {
   const th = useTheme();
   const { me, mode, setMode, logout, reload } = useAuth();
   const beta = useAppConfig();
+  const co = { ...COMPANY, ...(beta?.company ?? {}) };
   const avail = useApi<any>(me?.professional && mode === 'professional' ? '/availability/me' : null);
   const summary = useApi<AccountSummary>(me ? '/users/me/summary' : null);
   // Coming back from Settings: show the new numbers and checklist.
@@ -188,9 +190,9 @@ export default function Account() {
       <Card>
         <Text variant="h2">⚖️ {t('Legal and privacy')}</Text>
         {([['Terms of service', '/terms'], ['Privacy policy', '/privacy'], ['Cookie policy', '/cookies'], ['Download my data', '/settings']] as const).map(([l, path]) => (
-          <Button key={path} title={t(l)} variant="ghost" onPress={() => Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL || 'https://unret.ro'}${path}`)} style={{ justifyContent: 'flex-start' }} />
+          <Button key={path} title={t(l)} variant="ghost" onPress={() => Linking.openURL(`${WEB_ORIGIN}${path}`)} style={{ justifyContent: 'flex-start' }} />
         ))}
-        <Text variant="small">{COMPANY.legalName} · {t('Fiscal code')} {COMPANY.cui} · {COMPANY.tradeRegister}</Text>
+        <Text variant="small">{co.legalName} · {t('Fiscal code')} {co.cui} · {co.tradeRegister}</Text>
         <Text variant="small" color={th.brand} onPress={() => Linking.openURL(CONSUMER_LINKS.anpcSal)}>ANPC · {t('Alternative dispute resolution (SAL)')} ›</Text>
       </Card>
       <Button title={t('Sign out')} variant="outline" onPress={async () => { await logout(); router.replace('/login'); }} />

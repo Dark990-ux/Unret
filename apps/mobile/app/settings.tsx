@@ -13,10 +13,11 @@ import { EmailAddressSection } from '@/components/email-change';
 import { SecuritySection } from '@/components/security';
 import { useT } from '@/lib/i18n';
 import type { SettingsSection } from '@/lib/account';
+import { WEB_ORIGIN } from '@/lib/api-origin';
 
 const LABELS: Record<string, string> = {
   NEW_MATCHING_REQUEST: 'New matching request', NEW_OFFER: 'New offer', NEW_MESSAGE: 'New message', APPOINTMENT_APPROACHING: 'Appointment reminder',
-  JOB_STATUS_CHANGED: 'Job updates', PRO_ON_THE_WAY: 'Professional on the way', REBOOK_REMINDER: 'Book again reminders', OFFERS_WAITING: 'Offers waiting for you', REVIEW_REMINDER: 'Review reminders', DRAFT_REMINDER: 'Unfinished requests', REQUESTS_DIGEST: 'Morning summary of new requests', PROFILE_REMINDER: 'Profile tips', REVIEW_RECEIVED: 'Review received', PAYMENT_TO_CONFIRM: 'Payment to confirm', PAYMENT_REMINDER: 'Payment reminders after a job', SUPPORT_UPDATED: 'Replies from UNRET support', OFFER_REVISED: 'Offer revised', OFFER_REJECTED: 'Offer declined', AVAILABILITY_OPENED: 'A professional you follow is free', REFERRAL_UPDATED: 'Colleagues you invited',
+  JOB_STATUS_CHANGED: 'Job updates', PRO_ON_THE_WAY: 'Professional on the way', REBOOK_REMINDER: 'Book again reminders', OFFERS_WAITING: 'Offers waiting for you', REVIEW_REMINDER: 'Review reminders', DRAFT_REMINDER: 'Unfinished requests', REQUESTS_DIGEST: 'Morning summary of new requests', PROFILE_REMINDER: 'Profile tips', REVIEW_RECEIVED: 'Review received', PAYMENT_TO_CONFIRM: 'Payment to confirm', PAYMENT_REMINDER: 'Payment reminders after a job', SUPPORT_UPDATED: 'Replies from UNRET support', ANNOUNCEMENT: 'News from UNRET', OFFER_REVISED: 'Offer revised', OFFER_REJECTED: 'Offer declined', AVAILABILITY_OPENED: 'A professional you follow is free', REFERRAL_UPDATED: 'Colleagues you invited',
 };
 
 const TITLES: Record<SettingsSection, string> = { profile: 'Personal details', addresses: 'Addresses', notifications: 'Notification settings', security: 'Security & sign-in', privacy: 'Privacy & data' };
@@ -124,7 +125,7 @@ export default function Settings() {
         <Card>
           <Text variant="small">{t('Download a copy of your personal data, or delete your account. Records needed by the other party or required by law (completed jobs, payments) are kept in anonymised form.')}</Text>
           {/* The download is made on the website (Settings → Your data), where the file can be saved. */}
-          <Button variant="outline" title={t('Export my data')} onPress={() => Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL || 'https://unret.ro'}/settings`)} />
+          <Button variant="outline" title={t('Export my data')} onPress={() => Linking.openURL(`${WEB_ORIGIN}/settings`)} />
           {delPw === null ? (
             <Button variant="danger" title={t('Delete account')} onPress={() => setDelPw('')} />
           ) : (

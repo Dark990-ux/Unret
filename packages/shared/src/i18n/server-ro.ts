@@ -176,6 +176,13 @@ export const SERVER_RO: [string, string][] = [
   ['Opened by UNRET — needs someone from the team.', 'Deschisă de UNRET — are nevoie de cineva din echipă.'],
   ['New error ({w})', 'Eroare nouă ({w})'],
   ['An error came back ({w})', 'O eroare a reapărut ({w})'],
+  // Account changes by the UNRET team
+  ["Your account details were changed", "Datele contului tău au fost schimbate"],
+  ["UNRET support changed the email or phone number of your account, as you asked. If you did not ask for this, reply to us from Help right away.", "Echipa UNRET a schimbat emailul sau numărul de telefon al contului tău, cum ai cerut. Dacă nu ai cerut asta, scrie-ne imediat din pagina Ajutor."],
+  ["Your profile is hidden from search", "Profilul tău este ascuns la căutare"],
+  ["UNRET support hid your professional profile: {r}. Write to us from Help if you have questions.", "Echipa UNRET ți-a ascuns profilul de profesionist: {r}. Scrie-ne din pagina Ajutor dacă ai întrebări."],
+  ["Your profile is visible again", "Profilul tău este din nou vizibil"],
+  ["UNRET support made your professional profile visible in search again.", "Echipa UNRET ți-a făcut din nou vizibil profilul la căutare."],
 ];
 
 type Compiled = { re: RegExp; names: string[]; ro: string; literal: number };

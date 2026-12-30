@@ -73,6 +73,16 @@ if [ ! -f .env ]; then
   generated=""
   if [ -z "$admin_password" ]; then admin_password="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)"; generated=1; fi
   [ "${#admin_password}" -ge 12 ] || die "The password needs at least 12 characters."
+  echo
+  echo "Email (strongly recommended): without it nobody can reset a forgotten password."
+  echo "A free Brevo account works: brevo.com → SMTP & API → SMTP. Press Enter to skip and add it later."
+  smtp_user="${SMTP_USER:-$(ask "Email service login (e.g. 1a2b3c@smtp-brevo.com)")}"
+  smtp_host=""; smtp_pass=""; email_from="UNRET <no-reply@unret.ro>"
+  if [ -n "$smtp_user" ]; then
+    smtp_host="${SMTP_HOST:-$(ask "Email server" "smtp-relay.brevo.com")}"
+    smtp_pass="${SMTP_PASS:-$(ask_secret "Email service key (SMTP key)")}"
+    email_from="${EMAIL_FROM:-$(ask "Send emails from (an address you confirmed at the email service)" "UNRET <$admin_email>")}"
+  fi
   umask 077
   cat > .env <<EOF
 # Made by scripts/install-server.sh on $(date -u +%F). Keep this file private; never share or upload it.
@@ -88,15 +98,14 @@ ADMIN_EMAIL=$admin_email
 ADMIN_NAME=UNRET Admin
 ADMIN_PASSWORD=$admin_password
 # Email for password resets and notifications (see docs/email.md). Empty: emails only go to the log.
-SMTP_HOST=
+SMTP_HOST=$smtp_host
 SMTP_PORT=587
-SMTP_USER=
-SMTP_PASS=
-EMAIL_FROM=UNRET <no-reply@unret.ro>
+SMTP_USER=$smtp_user
+SMTP_PASS=$smtp_pass
+EMAIL_FROM=$email_from
 EMAIL_VERIFICATION=
-# Beta: simulated payments, nobody pays real money.
-PAYMENT_PROVIDER=mock
-ALLOW_SIMULATED_PAYMENTS=yes
+# Payments: customers pay professionals directly (cash or transfer); no money goes through UNRET.
+PAYMENT_PROVIDER=none
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 SMS_PROVIDER=
@@ -134,6 +143,9 @@ cat <<EOF
 EOF
 if [ -n "${generated:-}" ]; then
   printf '  Administrator password:    \033[1m%s\033[0m   ← write it down now, it is shown only once\n' "$admin_password"
+fi
+if ! grep -qE '^SMTP_HOST=.+' .env; then
+  printf '\n  \033[1;33m!\033[0m Emails are off: password resets do not work yet. Add SMTP_* in %s/.env (see docs/email.md),\n    then run this installer again.\n' "$DIR"
 fi
 cat <<EOF
 

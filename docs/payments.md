@@ -1,6 +1,13 @@
 # Payments with Stripe Connect
 
-UNRET supports three ways to pay for a job:
+UNRET supports three ways to pay for a job. Choose which ones are on with `PAYMENT_PROVIDER`:
+
+| `PAYMENT_PROVIDER` | What customers see |
+|---|---|
+| `none` | **Free launch**: only cash and card / bank transfer to the professional. No "Through UNRET", no discount codes, no fees. |
+| `mock` | All three, with simulated card payments (test sites only; also needs `ALLOW_SIMULATED_PAYMENTS=yes` in production). |
+| `stripe` | All three, with real card payments through Stripe (see below). |
+
 
 | Method | Who handles the money | Confirmation |
 |---|---|---|

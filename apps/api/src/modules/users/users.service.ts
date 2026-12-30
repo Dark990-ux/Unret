@@ -109,7 +109,17 @@ export class UsersService {
       },
     });
     if (active > 0) throw new BadRequestException('Please complete or cancel your active jobs before deleting your account');
+    await this.anonymize(userId, userId, 'user.delete');
+    return { ok: true };
+  }
 
+  /** Jobs still running for this person (as customer or professional): an account cannot be deleted while any is open. */
+  activeJobs(userId: string) {
+    return this.prisma.job.count({ where: { status: { in: ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'DISPUTED'] }, OR: [{ customerId: userId }, { professional: { userId } }] } });
+  }
+
+  /** Removes the personal data of an account (by the person, or by the UNRET team on request). */
+  async anonymize(userId: string, actorId: string, action: string, metadata?: object) {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
@@ -128,9 +138,8 @@ export class UsersService {
         where: { userId },
         data: { visibility: 'HIDDEN', acceptingRequests: false, biography: null, businessName: 'Deleted professional', baseLat: null, baseLng: null },
       });
-      await this.audit.log({ actorId: userId, action: 'user.delete', entityType: 'User', entityId: userId }, tx);
+      await this.audit.log({ actorId, action, entityType: 'User', entityId: userId, metadata }, tx);
     });
-    return { ok: true };
   }
 
   async saved(userId: string) {

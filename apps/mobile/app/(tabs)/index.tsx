@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { BetaPill } from '@/components/beta';
+import { BetaPill, NoticeCard } from '@/components/beta';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, View } from 'react-native';
 import { MyPro, MyProCard } from '@/components/my-pros';
@@ -15,6 +15,7 @@ import { money, timeAgo } from '@/lib/format';
 import { useRealtime } from '@/lib/realtime';
 import { PhoneGate } from '@/components/phone-verify';
 import { jobNeedsMe, requestHasOffersToChoose } from '@/lib/work';
+import { WEB_ORIGIN } from '@/lib/api-origin';
 
 export default function Home() {
   const { mode } = useAuth();
@@ -65,6 +66,7 @@ function Header({ subtitle, children }: { subtitle: string; children?: React.Rea
         </Row>
         <Text color={th.heroSub}>{subtitle}</Text>
         {children ? <View style={{ marginTop: 10 }}>{children}</View> : null}
+        <NoticeCard />
       </View>
     </SafeAreaView>
   );
@@ -145,7 +147,7 @@ function ProHome() {
   };
   const flash = (x: string) => { setNote(x); setTimeout(() => setNote(null), 2500); };
   const share = async () => {
-    const url = `${process.env.EXPO_PUBLIC_WEB_URL || 'https://unret.ro'}/pros/${p.id}`;
+    const url = `${WEB_ORIGIN}/pros/${p.id}`;
     const message = t('{name} on UNRET: {url}', { name: p.displayName, url });
     try { await Share.share({ message, url, title: p.displayName }); }
     catch { try { await (globalThis as any).navigator.clipboard.writeText(url); flash(t('Link to your profile copied')); } catch { flash(url); } }

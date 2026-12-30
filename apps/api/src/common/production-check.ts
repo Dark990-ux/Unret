@@ -45,7 +45,8 @@ export function productionProblems(env: NodeJS.ProcessEnv = process.env): { erro
   // Payments: the simulator lets anyone mark a job as paid, so it is refused unless explicitly allowed for a demo site.
   const provider = env.PAYMENT_PROVIDER;
   const allowSimulated = env.ALLOW_SIMULATED_PAYMENTS === 'yes';
-  if (!provider) errors.push('PAYMENT_PROVIDER is not set. Use PAYMENT_PROVIDER=stripe with STRIPE_SECRET_KEY (see docs/payments.md).');
+  if (!provider) errors.push('PAYMENT_PROVIDER is not set. Use PAYMENT_PROVIDER=none (customers pay professionals directly) or stripe with STRIPE_SECRET_KEY (see docs/payments.md).');
+  else if (provider === 'none') { /* free launch: no money goes through UNRET, nothing to check */ }
   else if (provider === 'mock' && !allowSimulated) {
     errors.push('PAYMENT_PROVIDER=mock simulates payments: anyone could mark a job as paid. Use stripe, or set ALLOW_SIMULATED_PAYMENTS=yes only for a demo site with no real customers.');
   } else if (provider === 'mock') warnings.push('Payments are SIMULATED (ALLOW_SIMULATED_PAYMENTS=yes). Never use this with real customers.');

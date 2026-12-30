@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card, Field, Input, Row, Text, Tone } from './ui'
 import { api } from '@/lib/api';
 import { dateTime, majorToMinor, money } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { useAppConfig } from './beta';
 
 export type Method = 'TRANSFER' | 'CASH' | 'PLATFORM';
 export const METHODS: { value: Method; icon: string; title: string; text: string }[] = [
@@ -19,9 +20,11 @@ export const methodIcon = (m: string | null | undefined) => (m === 'CASH' ? '�
 export function PaymentMethodPicker({ value, onChange }: { value: Method | null; onChange: (m: Method) => void }) {
   const th = useTheme();
   const { t } = useT();
+  // Without online payments (free launch) the customer pays the professional directly: cash or transfer.
+  const online = useAppConfig()?.onlinePayments ?? true;
   return (
     <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={t('How will you pay?')}>
-      {METHODS.map((m) => {
+      {METHODS.filter((m) => online || m.value !== 'PLATFORM').map((m) => {
         const on = value === m.value;
         return (
           <Pressable key={m.value} onPress={() => onChange(m.value)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={t(m.title)}
@@ -188,7 +191,7 @@ export function PaymentPanel({ job, onUpdated }: { job: any; onUpdated: (j: any)
         ))}
       </View>
       {deposit && job.depositNote ? <Text variant="small">💰 {t('Deposit for')}: {job.depositNote}</Text> : null}
-      {isCustomer && s.remainingMinor > 0 && !usedDiscount && (platform ? can('pay_online') : can('change_payment_method')) && <CouponField jobId={job.id} coupon={coupon} platform={platform} onUpdated={onUpdated} />}
+      {isCustomer && job.onlinePayments !== false && s.remainingMinor > 0 && !usedDiscount && (platform ? can('pay_online') : can('change_payment_method')) && <CouponField jobId={job.id} coupon={coupon} platform={platform} onUpdated={onUpdated} />}
       <Text variant="small" style={{ color: th.soft }}>{text}</Text>
       {returned === 'cancelled' && <Alert tone="amber">{t('Payment cancelled. You were not charged.')}</Alert>}
       {returned === 'success' && pendingId && <Alert tone="blue">{t('Thank you! Confirming your payment…')}</Alert>}

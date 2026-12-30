@@ -5,9 +5,11 @@ import { Button, Card } from '@/components/ui';
 import { Container } from '@/components/shell';
 import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
+import { useAppConfig } from '@/components/beta';
 
 export default function BecomeAPro() {
   const { t } = useT();
+  const online = useAppConfig()?.onlinePayments ?? true;
   const { me } = useAuth();
   const cta = me ? (me.professional ? '/pro' : '/pro/onboard') : '/register?next=/pro/onboard';
   const features = [
@@ -24,7 +26,7 @@ export default function BecomeAPro() {
         <h1 className="text-balance text-4xl font-semibold tracking-tight text-ink dark:text-white">{t('Grow your business with UNRET')}</h1>
         <p className="mx-auto mt-4 max-w-2xl text-lg text-ink-soft dark:text-white/70">{t('Registration takes two minutes. Complete your profile at your own pace — you start receiving requests as soon as the essentials are in place.')}</p>
         <Button size="lg" className="mt-8" href={cta}>{t('Start offering services')}</Button>
-        <p className="mx-auto mt-4 max-w-xl text-sm text-ink-muted" data-testid="free-note">{t('Free for professionals: no subscription and no monthly fee. UNRET keeps 10% only of payments a customer makes by card through UNRET.')}</p>
+        <p className="mx-auto mt-4 max-w-xl text-sm text-ink-muted" data-testid="free-note">{online ? t('Free for professionals: no subscription and no monthly fee. UNRET keeps 10% only of payments a customer makes by card through UNRET.') : t('Free for professionals: no subscription, no monthly fee and no commission. Customers pay you directly.')}</p>
       </div>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {features.map(([Icon, title, text], i) => {

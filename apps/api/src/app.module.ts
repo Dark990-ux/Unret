@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { SupportModule } from './modules/support/support.module';
+import { SiteModule } from './modules/site/site.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { UserThrottlerGuard } from './common/user-throttler.guard';
 import { AuditModule } from './common/audit.service';
@@ -110,6 +111,7 @@ import { VerificationsModule } from './modules/verifications/verifications.modul
     AdminModule,
     SchedulerModule,
     SupportModule,
+    SiteModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -94,6 +94,8 @@ export const NotificationType = {
   REFERRAL_UPDATED: 'REFERRAL_UPDATED',
   /** Support ticket replies and status changes (and admin team notices). */
   SUPPORT_UPDATED: 'SUPPORT_UPDATED',
+  /** A message from the UNRET team to everyone (Administration → Message to everyone). */
+  ANNOUNCEMENT: 'ANNOUNCEMENT',
   /** Administrators: a new kind of error appeared (or a fixed one came back). */
   ERROR_ALERT: 'ERROR_ALERT',
 } as const;

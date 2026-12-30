@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useApi } from '@/lib/hooks';
 import { useT } from '@/lib/i18n';
+import { WEB_ORIGIN } from '@/lib/api-origin';
 
 /** Two-step sign-in with an authenticator app, and the account's passkeys. */
 export function SecuritySection() {
@@ -112,7 +113,7 @@ export function SecuritySection() {
           </Row>
         ))}
         <Text variant="small">{t('For now, add and use passkeys on the UNRET website (Settings → Passkeys). Signing in to the app with a passkey is coming.')}</Text>
-        <Button small variant="outline" title={t('Open the website')} onPress={() => Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL || 'https://unret.ro'}/settings#passkeys`)} />
+        <Button small variant="outline" title={t('Open the website')} onPress={() => Linking.openURL(`${WEB_ORIGIN}/settings#passkeys`)} />
       </Card>
     </Section>
   );

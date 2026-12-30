@@ -24,6 +24,7 @@ import { REBOOK_AFTER_DAYS } from '@unret/shared';
 import { canRateCustomer } from '../customer-ratings/rules';
 import { CouponsService } from '../coupons/coupons.module';
 import { DisputeDto, JobsQuery, LocationDto, OnMyWayDto, ProposeChangeDto } from './jobs.dto';
+import { onlinePaymentsOn } from '../../common/online-payments';
 
 type Tx = Prisma.TransactionClient;
 export type JobRole = 'customer' | 'professional' | 'admin';
@@ -245,6 +246,7 @@ export class JobsService {
       payment: summary,
       paymentCheck: this.paymentCheckView(j, summary, role),
       paymentProvider: process.env.PAYMENT_PROVIDER || 'mock',
+      onlinePayments: onlinePaymentsOn(),
       payTo: role === 'customer' && ['TRANSFER', 'DIRECT'].includes(j.paymentMethod) && summary.remainingMinor > 0 ? await this.payTo(j.professionalId) : null,
       ...CLEAR_POSITION,
       arrival: arrivalView(j),
@@ -252,7 +254,7 @@ export class JobsService {
       customerRating: undefined,
       customerRated: !!j.customerRating,
       canRateCustomer: role === 'professional' && canRateCustomer(j),
-      coupon: role === 'customer' && summary.remainingMinor >= 0 ? await this.coupons.forJob(user.id, { id: j.id, currency: j.currency }, ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].includes(j.status) ? summary.remainingMinor : 0, (await this.prisma.user.findUniqueOrThrow({ where: { id: j.customerId }, select: { country: { select: { platformFeeBps: true } } } })).country.platformFeeBps, summary.paidMinor === 0 ? summary.depositMinor : 0) : null,
+      coupon: role === 'customer' && summary.remainingMinor >= 0 && onlinePaymentsOn() ? await this.coupons.forJob(user.id, { id: j.id, currency: j.currency }, ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].includes(j.status) ? summary.remainingMinor : 0, (await this.prisma.user.findUniqueOrThrow({ where: { id: j.customerId }, select: { country: { select: { platformFeeBps: true } } } })).country.platformFeeBps, summary.paidMinor === 0 ? summary.depositMinor : 0) : null,
       allowedActions: this.allowedActions({ ...j, summary }, role, user.id),
     };
   }
@@ -286,7 +288,7 @@ export class JobsService {
     if (payable && role === 'customer' && direct && j.paymentMethod !== 'CASH' && p.remainingMinor > 0 && !p.awaiting) a.push('mark_paid');
     if ((payable || j.status === 'DISPUTED') && role === 'professional' && direct && p.remainingMinor > 0) a.push('confirm_payment');
     // Also while a payment page is open: starting a new one first checks the old page with the provider (no double charge).
-    if (payable && role === 'customer' && !direct && p.remainingMinor > 0) {
+    if (payable && role === 'customer' && !direct && p.remainingMinor > 0 && onlinePaymentsOn()) {
       if (p.depositMinor > 0 && p.paidMinor === 0) a.push('pay_deposit');
       a.push('pay_online');
     }
